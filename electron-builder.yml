@@ -7,9 +7,10 @@ files:
   - data/starters/**
   - skills/**
   - package.json
-  - LICENSE
-  - THIRD-PARTY.md
   - "!node_modules/**"
+extraFiles:
+  - { from: LICENSE, to: LICENSE.txt }
+  - THIRD-PARTY.md
 electronLanguages: [en-US]
 win:
   target: [{ target: nsis, arch: [x64] }]

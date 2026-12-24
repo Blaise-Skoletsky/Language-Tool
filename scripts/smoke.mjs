@@ -1,56 +1,96 @@
 // Opens the real desktop app with an empty data folder and walks through the first minutes.
 // Pass a path to test a packaged app: node scripts/smoke.mjs "release/win-unpacked/Language Tool.exe"
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { _electron } from 'playwright-core';
+import { join, resolve } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
 
-const data = mkdtempSync(join(tmpdir(), 'language-tool-'));
-mkdirSync('test-output', { recursive: true });
+const step = (name) => console.log(`${process.uptime().toFixed(1)} s  ${name}`);
 const packaged = process.argv[2];
-const step = (name) => console.log(`${(process.uptime()).toFixed(1)} s  ${name}`);
-setTimeout(() => {
-  console.error('Gave up after 90 seconds.');
-  process.exit(1);
-}, 90_000).unref();
-step('starting');
-const app = await _electron.launch({
-  ...(packaged ? { executablePath: packaged } : {}),
-  args: [...(process.platform === 'linux' ? ['--no-sandbox'] : []), '--use-fake-device-for-media-stream', ...(packaged ? [] : ['.'])],
-  env: { ...process.env, LANGUAGE_TOOL_DATA: data },
-});
-const child = app.process();
-try {
-  const page = await app.firstWindow();
-  step('window open');
-  const errors = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  await page.click('.pick:has-text("French")');
-  await page.click('text=Continue');
-  await page.click('.pick:has-text("None yet")');
-  await page.click('.setup >> text=Continue');
-  await page.click('text=Start learning');
-  await page.click('text=Start lesson');
-  await page.waitForSelector('.bigterm:has-text("bonjour")');
-  await page.screenshot({ path: 'test-output/lesson.png' });
-
-  step('lesson open');
-  const facts = await page.evaluate(async () => ({
-    isolated: crossOriginIsolated,
-    node: typeof globalThis.require,
-    mic: await navigator.mediaDevices.getUserMedia({ audio: true }).then((s) => s.getTracks().length, (e) => e.name),
-    camera: await navigator.mediaDevices.getUserMedia({ video: true }).then(() => 'allowed', () => 'refused'),
-    outside: await fetch('https://example.com').then(() => 'allowed', () => 'refused'),
-  }));
-  step(JSON.stringify(facts));
-  assert.deepEqual(facts, { isolated: true, node: 'undefined', mic: 1, camera: 'refused', outside: 'refused' });
-  assert.deepEqual(errors, []);
-  console.log('The desktop app opens, starts a lesson and can use the microphone.');
-} finally {
-  step('closing');
-  await Promise.race([app.close(), new Promise((r) => setTimeout(r, 10_000))]);
+const data = mkdtempSync(join(tmpdir(), 'language-tool-'));
+const program = packaged ? resolve(packaged) : (await import('electron')).default;
+const args = [...(packaged ? [] : ['.']), '--remote-debugging-port=0', '--use-fake-device-for-media-stream', ...(process.platform === 'linux' ? ['--no-sandbox'] : [])];
+const child = spawn(program, args, { env: { ...process.env, LANGUAGE_TOOL_DATA: data }, stdio: ['ignore', 'inherit', 'pipe'] });
+let log = '';
+child.stderr.on('data', (d) => (log += d));
+const late = setTimeout(() => {
+  console.error(`Gave up after 90 seconds.\n${log}`);
   child.kill();
-  rmSync(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  process.exit(1);
+}, 90_000);
+
+/** Tries until there is a result. */
+async function until(what, get) {
+  for (let i = 0; i < 150; i++) {
+    if (child.exitCode !== null) throw new Error(`The app closed with code ${child.exitCode}.\n${log}`);
+    const found = await get();
+    if (found) return found;
+    await wait(200);
+  }
+  throw new Error(`Waited 30 seconds for ${what}.\n${log}`);
 }
-process.exit();
+
+const port = await until('the app to start', () => log.match(/DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)/)?.[1]);
+const target = await until('the window', async () => {
+  const pages = await fetch(`http://127.0.0.1:${port}/json/list`).then((r) => r.json(), () => []);
+  return pages.find((p) => p.type === 'page' && p.url.startsWith('app://'));
+});
+const socket = new WebSocket(target.webSocketDebuggerUrl);
+await new Promise((done, fail) => {
+  socket.onopen = done;
+  socket.onerror = fail;
+});
+const waiting = new Map();
+const errors = [];
+socket.onmessage = ({ data: raw }) => {
+  const m = JSON.parse(raw);
+  if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
+  waiting.get(m.id)?.(m.result ?? m.error);
+  waiting.delete(m.id);
+};
+let id = 0;
+const send = (method, params = {}) => new Promise((done) => {
+  waiting.set(++id, done);
+  socket.send(JSON.stringify({ id, method, params }));
+});
+async function run(code) {
+  const out = await send('Runtime.evaluate', { expression: code, awaitPromise: true, returnByValue: true });
+  if (out.exceptionDetails) throw new Error(out.exceptionDetails.exception?.description ?? 'The page failed.');
+  return out.result.value;
+}
+const click = (text) => until(`"${text}"`, () => run(`(() => {
+  const b = [...document.querySelectorAll('button:not(:disabled)')].find((b) => b.innerText.includes(${JSON.stringify(text)}));
+  b?.click();
+  return !!b;
+})()`));
+
+await send('Runtime.enable');
+step('window open');
+for (const text of ['French', 'Continue', 'None yet', 'Continue', 'Start learning', 'Start lesson']) await click(text);
+await until('the first word', () => run(`document.querySelector('.bigterm')?.innerText === 'bonjour'`));
+step('lesson open');
+const { data: picture } = await send('Page.captureScreenshot');
+mkdirSync('test-output', { recursive: true });
+writeFileSync('test-output/lesson.png', Buffer.from(picture, 'base64'));
+
+const facts = await run(`(async () => ({
+  isolated: crossOriginIsolated,
+  node: typeof globalThis.require,
+  mic: await navigator.mediaDevices.getUserMedia({ audio: true }).then((s) => s.getTracks().length, (e) => e.name),
+  camera: await navigator.mediaDevices.getUserMedia({ video: true }).then(() => 'allowed', () => 'refused'),
+  outside: await fetch('https://example.com').then(() => 'allowed', () => 'refused'),
+}))()`);
+assert.deepEqual(facts, { isolated: true, node: 'undefined', mic: 1, camera: 'refused', outside: 'refused' });
+assert.deepEqual(errors, []);
+step('microphone allowed, camera and other sites refused');
+
+clearTimeout(late);
+socket.close();
+const gone = new Promise((done) => child.once('exit', done));
+child.kill();
+await gone;
+await wait(500); // Windows lets go of the files a moment later.
+rmSync(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+console.log('The desktop app works.');
