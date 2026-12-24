@@ -15,6 +15,11 @@ export interface ListWord {
   band: number;
   /** Level in the HSK version used before 2026, or 0. */
   oldLevel: number;
+  /** Set for the hand-picked words that open the lesson path, in their order. */
+  starter?: number;
+  example?: string;
+  exampleMeaning?: string;
+  notes?: string;
 }
 
 export interface Band {
@@ -72,6 +77,7 @@ export function wordList(code: string): WordList | null {
       };
     }
   }
+  if (list) addStarters(list, code);
   cache.set(code, list);
   return list;
 }
@@ -86,4 +92,27 @@ export function keyOf(term: string, code: string): string {
   const s = term.normalize('NFKC').toLocaleLowerCase().replace(/[’‘`]/g, "'").replace(/[([（【][^)\]）】]*[)\]）】]/g, ' ').replace(/[^\p{L}\p{M}\p{N}' -]+/gu, ' ').replace(/\s+/g, ' ').trim();
   const bare = ARTICLES[code] ? s.replace(ARTICLES[code], '') : s;
   return bare || s;
+}
+
+/** The list for a learner. Its meanings are in English, so the AI writes them for speakers of other languages. */
+export function listFor(lang: { code: string; nativeCode: string }): WordList | null {
+  const list = wordList(lang.code);
+  if (!list || lang.nativeCode === 'en') return list;
+  return { ...list, words: list.words.map((w) => ({ ...w, meaning: '', example: '', exampleMeaning: '', notes: '' })) };
+}
+
+/** The most common words are mostly grammar, so the first lessons follow a hand-made list. */
+function addStarters(list: WordList, code: string): void {
+  let raw: string;
+  try {
+    raw = readFileSync(join(root, 'data', 'starters', `${code}.txt`), 'utf8');
+  } catch {
+    return;
+  }
+  const byTerm = new Map(list.words.map((w) => [w.term, w]));
+  raw.split('\n').filter((l) => l && !l.startsWith('#')).forEach((line, i) => {
+    const [term, meaning, emoji, example, exampleMeaning, notes] = line.split('|').map((s) => s.trim());
+    const word = byTerm.get(term);
+    if (word) Object.assign(word, { starter: i, meaning: meaning || word.meaning, emoji: emoji || word.emoji, example, exampleMeaning, notes });
+  });
 }

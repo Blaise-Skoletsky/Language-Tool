@@ -118,3 +118,20 @@ test('French words count with or without their article', async () => {
   assert.deepEqual(tokens.filter((t: any) => t.word).map((t: any) => t.text), ["J'", 'aime', 'ma', 'maison', 'et', "l'", 'eau']);
   assert.equal(tokens.find((t: any) => t.text === 'maison').stage, 'known');
 });
+
+test('Chinese sentences are cut into listed words', async () => {
+  const { call } = app();
+  const lang = await call('POST', '/api/languages', { code: 'zh', nativeCode: 'en' });
+  const [tokens] = await call('POST', `/api/languages/${lang.id}/tokens`, { texts: ['他是老师，我想去图书馆。'] });
+  assert.deepEqual(tokens.filter((t: any) => t.word).map((t: any) => t.text), ['他', '是', '老师', '我', '想', '去', '图书馆']);
+});
+
+test('the first lessons need no AI', async () => {
+  const { call } = app();
+  for (const code of ['zh', 'fr']) {
+    const lang = await call('POST', '/api/languages', { code, nativeCode: 'en' });
+    const { words } = await call('POST', `/api/languages/${lang.id}/lesson`, { number: 1 });
+    assert.equal(words.length, 8);
+    for (const w of words) assert.ok(w.meaning && w.example && w.exampleMeaning, w.term);
+  }
+});

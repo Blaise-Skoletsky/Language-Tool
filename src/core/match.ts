@@ -51,10 +51,13 @@ function fuzzy(heard: string, wanted: string[]): Verdict {
   return best >= 0.6 ? 'close' : 'wrong';
 }
 
-/** Compares a whole spoken sentence. Recognition slips on a word or two, so this is more forgiving. */
-export function checkSentence(heardRaw: string, text: string, code: string): Check {
+/**
+ * Compares a whole spoken sentence. Recognition slips on a word or two, so this is more forgiving.
+ * `tones` also compares Mandarin tones, to check the computer voice before a learner copies it.
+ */
+export function checkSentence(heardRaw: string, text: string, code: string, tones = false): Check {
   const sound = (s: string) => {
-    if (code === 'zh') return pinyin(digits(norm(s), ZH_NUMBERS).replace(/ /g, ''), { toneType: 'none' });
+    if (code === 'zh') return pinyin(digits(norm(s), ZH_NUMBERS).replace(/ /g, ''), { toneType: tones ? 'num' : 'none' });
     const n = norm(s).replace(/['-]/g, ' ');
     return code === 'ja' || code === 'yue' || code === 'th' ? hiragana(n.replace(/ /g, '')) : n;
   };

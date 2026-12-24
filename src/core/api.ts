@@ -12,9 +12,9 @@ import { finishCheckpoint, finishLesson, noteLevel, openCheckpoint, openLesson, 
 import { listenSet, writeListening } from './listening.ts';
 import { tokenize, WordIndex } from './text.ts';
 import { LANGUAGES } from './languages.ts';
-import { setDataRoot, wordList } from './lists.ts';
+import { setDataRoot, listFor, wordList } from './lists.ts';
 import { checkMeaning, checkSentence, checkWord } from './match.ts';
-import { attachPicture, ensureAudio, findRecording, mediaPath, queueMedia, saveMedia, searchPictures, setPicture } from './media.ts';
+import { attachPicture, ensureAudio, fetchPicture, findRecording, mediaPath, queueMedia, saveMedia, searchPictures, setPicture } from './media.ts';
 import { placementResult, placementTest } from './placement.ts';
 import { findTexts, finishText, getText, listLinks, listTexts, lookUp, openText, pasteText, writeText } from './reading.ts';
 import { nextCard, review, start, stats, syncSkills, undo } from './scheduler.ts';
@@ -122,7 +122,7 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
       let added = 0;
       db.tx(() => {
         const deckId = body.deck ? words.ensureDeck(db, id, String(body.deck)) : undefined;
-        const dictionary = new Map((wordList(lang.code)?.words ?? []).map((w) => [w.term, w]));
+        const dictionary = new Map((listFor(lang)?.words ?? []).map((w) => [w.term, w]));
         for (const w of (body.words as any[]).slice(0, 20_000)) {
           const term = String(w.term ?? '').trim();
           if (!term) continue;
@@ -169,6 +169,11 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
     },
     'POST /api/words/:id/start': ({ id, body }) => start(db, id, side(body.side)),
     'GET /api/words/:id/pictures': ({ id, query }) => searchPictures(query.get('q')?.trim() || words.getWord(db, id).meaning.split(/[;,(]/)[0]),
+    // Search results are shown through the app, because its page may not load anything from the web.
+    'GET /api/thumb': async ({ query }) => {
+      const picture = await fetchPicture(query.get('url') ?? '');
+      return new Response(picture as BodyInit, { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'max-age=86400' } });
+    },
     'PUT /api/words/:id/picture': ({ id, body }) => (body.thumb ? setPicture(db, id, body) : attachPicture(db, id, null)),
     'POST /api/words/:id/picture': async ({ id, req, query }) => {
       const data = new Uint8Array(await req.arrayBuffer());
@@ -241,7 +246,7 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
     'GET /api/languages/:id/word': ({ id, query }) => {
       const lang = words.getLanguage(db, id);
       const term = query.get('term') ?? '';
-      const listed = wordList(lang.code)?.words.find((w) => w.term === term && w.meaning);
+      const listed = listFor(lang)?.words.find((w) => w.term === term && w.meaning);
       return { word: words.findWord(db, lang, term), listed: listed ? { surface: term, base: listed.term, reading: listed.reading, meaning: listed.meaning } : null };
     },
     'GET /api/languages/:id/say': async ({ id, query }) => {
@@ -299,7 +304,7 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
       db.run('INSERT OR REPLACE INTO clips VALUES (?, ?, ?, ?)', lang, text, file, query.get('verified') === '1' ? 1 : 0);
       return {};
     },
-    'POST /api/compare': ({ body }) => checkSentence(String(body.heard ?? ''), String(body.text ?? ''), String(body.lang ?? '')),
+    'POST /api/compare': ({ body }) => checkSentence(String(body.heard ?? ''), String(body.text ?? ''), String(body.lang ?? ''), !!body.tones),
     'GET /api/media/:id': ({ id }) => {
       const m = db.get('SELECT * FROM media WHERE id = ?', id);
       const path = m && mediaPath(db, m.file);

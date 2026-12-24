@@ -248,12 +248,16 @@ export async function searchPictures(query: string): Promise<PictureChoice[]> {
 
 const text = (html: unknown) => String(html ?? '').replace(/<[^>]+>/g, '').trim();
 
-export async function setPicture(db: Db, wordId: number, choice: PictureChoice): Promise<Word> {
-  const url = new URL(choice.thumb);
-  if (url.protocol !== 'https:' || url.hostname !== 'upload.wikimedia.org') throw new UserError('That picture cannot be used.');
+export async function fetchPicture(address: string): Promise<Uint8Array> {
+  const url = URL.parse(address);
+  if (!url || url.protocol !== 'https:' || url.hostname !== 'upload.wikimedia.org') throw new UserError('That picture cannot be used.');
   const res = await get(url);
   if (!res.ok) throw new UserError('That picture could not be downloaded. Try another one.', 502);
-  const media = saveMedia(db, new Uint8Array(await res.arrayBuffer()), url.pathname, { kind: 'person', ...choice });
+  return new Uint8Array(await res.arrayBuffer());
+}
+
+export async function setPicture(db: Db, wordId: number, choice: PictureChoice): Promise<Word> {
+  const media = saveMedia(db, await fetchPicture(choice.thumb), new URL(choice.thumb).pathname, { kind: 'person', ...choice });
   return attachPicture(db, wordId, media);
 }
 

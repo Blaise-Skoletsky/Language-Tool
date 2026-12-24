@@ -1,6 +1,6 @@
 import { Db, UserError } from './db.ts';
 import { pay } from './game.ts';
-import { keyOf, wordList, type ListWord } from './lists.ts';
+import { keyOf, listFor, wordList, type ListWord } from './lists.ts';
 import { describeWords } from './decks.ts';
 import { queueMedia } from './media.ts';
 import { start } from './scheduler.ts';
@@ -22,12 +22,13 @@ export interface PathUnit {
 }
 
 function lessonWords(db: Db, lang: Language): ListWord[][] {
-  const list = wordList(lang.code);
+  const list = listFor(lang);
   if (!list) throw new UserError(`There are no lessons for ${lang.name} yet. Make a deck instead.`);
   const skipped = new Set(db.all('SELECT key FROM skipped WHERE lang_id = ?', lang.id).map((r) => r.key));
   const out: ListWord[][] = [];
+  const first = list.words.filter((w) => w.starter !== undefined).sort((a, b) => a.starter! - b.starter!);
   for (let b = 0; b < list.bands.length; b++) {
-    const words = list.words.filter((w) => w.band === b);
+    const words = [...(b ? [] : first), ...list.words.filter((w) => w.band === b && w.starter === undefined)];
     // Slices are cut before skipped words are dropped, so lessons never shift under the learner.
     for (let i = 0; i < words.length; i += LESSON) out.push(words.slice(i, i + LESSON).filter((w) => !skipped.has(keyOf(w.term, lang.code))));
   }

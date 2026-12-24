@@ -265,5 +265,5 @@ export function chooseLevel(db: Db, lang: Language, band: number, unsure: string
 }
 
 export function addListWord(db: Db, lang: Language, w: ListWord, deckId?: number): { id: number; added: boolean } {
-  return addWord(db, lang, { term: w.term, reading: w.reading, meaning: w.meaning, emoji: w.emoji, kind: 'word' }, { deckId, rough: true });
+  return addWord(db, lang, { ...w, exampleReading: w.example ? safeReading(lang.code, w.example, '') : '', kind: 'word' }, { deckId, rough: w.starter === undefined });
 }

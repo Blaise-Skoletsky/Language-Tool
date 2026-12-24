@@ -1,5 +1,5 @@
 import { Db } from './db.ts';
-import { keyOf } from './lists.ts';
+import { keyOf, wordList } from './lists.ts';
 import { norm } from './match.ts';
 import type { GlossEntry, Language, Stage, Token } from './types.ts';
 
@@ -42,6 +42,30 @@ export class WordIndex {
 
 const NO_SPACES = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Khmer}\p{Script=Lao}\p{Script=Myanmar}]/u;
 
+const lists = new WeakMap<object, Set<string>>();
+function listed(code: string): Set<string> {
+  const list = wordList(code);
+  if (!list) return new Set();
+  if (!lists.has(list)) lists.set(list, new Set(list.words.map((w) => w.term)));
+  return lists.get(list)!;
+}
+
+/** The built-in splitter leaves pairs such as 他是 whole. Cuts them into the fewest listed words, if that covers everything. */
+function split(text: string, own: (w: string) => boolean, list: Set<string>): string[] {
+  const chars = [...text];
+  if (chars.length < 2 || own(text) || list.has(text)) return [text];
+  const best: (string[] | null)[] = [[]];
+  for (let end = 1; end <= chars.length; end++) {
+    best[end] = null;
+    for (let start = 0; start < end; start++) {
+      const w = chars.slice(start, end).join('');
+      const before = best[start];
+      if (before && (own(w) || list.has(w)) && before.length + 1 < (best[end]?.length ?? Infinity)) best[end] = [...before, w];
+    }
+  }
+  return best[chars.length] ?? [text];
+}
+
 /** Splits text into words, preferring the glossary's and the learner's own words over the built-in splitter. */
 export function tokenize(text: string, lang: Language, index: WordIndex, glossary: GlossEntry[] = []): Token[] {
   const gloss = new Map(glossary.map((g) => [norm(g.surface), g]));
@@ -75,7 +99,7 @@ export function tokenize(text: string, lang: Language, index: WordIndex, glossar
       for (let j = i + 1; j < Math.min(segments.length, i + 5) && segments[j].isWordLike; j++) {
         joined += segments[j].segment;
         if ([...joined].length > 12) break;
-        if (gloss.has(norm(joined)) || index.find(joined)) best = j - i;
+        if (gloss.has(norm(joined)) || index.find(joined) || (lang.code === 'zh' && listed('zh').has(joined))) best = j - i;
       }
       if (best) {
         out.push(token(segments.slice(i, i + best + 1).map((x) => x.segment).join(''), true));
@@ -83,7 +107,8 @@ export function tokenize(text: string, lang: Language, index: WordIndex, glossar
         continue;
       }
     }
-    out.push(token(s.segment, true));
+    const pieces = lang.code === 'zh' ? split(s.segment, (w) => gloss.has(norm(w)) || !!index.find(w), listed(lang.code)) : [s.segment];
+    for (const w of pieces) out.push(token(w, true));
   }
   return out;
 }

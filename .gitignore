@@ -4,3 +4,4 @@ release/
 .env*
 *.log
 test-output/
+.data/

@@ -4,7 +4,7 @@ import { ask } from './ai/cli.ts';
 import { list, obj, str, type Schema } from './ai/schema.ts';
 import { Db, UserError } from './db.ts';
 import { languageInfo } from './languages.ts';
-import { keyOf, wordList, type ListWord } from './lists.ts';
+import { keyOf, listFor, wordList, type ListWord } from './lists.ts';
 import { norm } from './match.ts';
 import { queueMedia, searchSentences, type Tatoeba } from './media.ts';
 import { tokenize, WordIndex } from './text.ts';
@@ -105,7 +105,7 @@ function complete(p: Partial<Plan>): Plan {
 }
 
 async function planDeck(db: Db, lang: Language, request: string): Promise<Plan> {
-  const words = wordList(lang.code);
+  const words = listFor(lang);
   const bands = words?.bands.map((b) => b.label) ?? [];
   const old = lang.code === 'zh' ? ['Old HSK 1', 'Old HSK 2', 'Old HSK 3', 'Old HSK 4', 'Old HSK 5', 'Old HSK 6'] : [];
   const kinds = words ? ['level', 'common', 'web', 'topic'] : ['web', 'topic'];
@@ -178,7 +178,7 @@ async function wordDeck(db: Db, root: string, lang: Language, plan: Plan, reques
     if (plan.source === 'web') {
       job.step = 'Looking for the word list';
       const found = await webList(db, lang, plan, request);
-      const known = new Map((wordList(lang.code)?.words ?? []).map((w) => [w.term, w]));
+      const known = new Map((listFor(lang)?.words ?? []).map((w) => [w.term, w]));
       terms = found.terms.map((term) => known.get(term) ?? { term, reading: '', meaning: '', emoji: '', rank: 0, band: -1, oldLevel: 0 });
       note = ` The list came from ${found.source}.`;
     } else terms = pickWords(lang.code, plan);
