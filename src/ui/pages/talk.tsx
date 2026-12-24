@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { TOPICS as UNIT_TOPICS } from '../../shared/topics.ts';
+import type { PathUnit } from '../../core/lessons.ts';
 import type { ChatTurn, Difficulty, GlossEntry } from '../../core/types.ts';
 import { del, get, post } from '../api.ts';
 import { plural, useApp, useLoad, useStored, tag, glyphs } from '../context.ts';
@@ -10,8 +10,10 @@ import { say, stopSound, type VoiceKind } from '../speech.ts';
 const TOPICS = ['My day', 'Ordering food', 'Weekend plans', 'My family', 'Travel', 'Work or school', 'Films and music', 'Surprise me'];
 
 export function Talk() {
-  const { lang, run, place } = useApp();
-  const unit = place.topic && UNIT_TOPICS[place.topic].title; // The unit on the path comes first.
+  const { lang, home, run } = useApp();
+  // What the unit on the path is about comes first.
+  const { data: trail } = useLoad(() => (home?.hasLists ? get<{ units: PathUnit[]; current: number }>(`/languages/${lang.id}/path`) : Promise.resolve(null)), [lang.id, home?.hasLists]);
+  const unit = trail?.units.find((u) => u.number === trail.current)?.title;
   const [chat, setChat] = useState<{ id: number; turns: ChatTurn[] } | null>(null);
   const [starting, setStarting] = useState(false);
   const [topic, setTopic] = useState('');

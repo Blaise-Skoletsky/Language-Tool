@@ -1,4 +1,3 @@
-import type { Topic } from '../shared/topics.ts';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { StepKind } from '../core/lessons.ts';
 import type { Language, Side } from '../core/types.ts';
@@ -31,9 +30,6 @@ export interface AppContext {
   /** Runs an action and shows its error, if any. */
   run: <T>(action: () => Promise<T>) => Promise<T | undefined>;
   addLanguage: () => void;
-  /** The unit whose scene is behind the page. */
-  place: { unit: number; topic: Topic | null };
-  showPlace: (unit: number, topic: Topic | null) => void;
   /** Shows a word in the dictionary, over whatever is open. */
   openWord: (term: string) => void;
   /** Opens a part of a unit. It is ticked off when that activity is finished. */

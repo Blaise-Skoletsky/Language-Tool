@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { StepKind } from '../core/lessons.ts';
-import type { Topic } from '../shared/topics.ts';
 import type { DictEntry, Language, StudyCard } from '../core/types.ts';
 import { get, post, put, type AppState, type Home } from './api.ts';
 import { Context, type AppContext, type Focus, type Page } from './context.ts';
 import { Icon, type IconName } from './icons.tsx';
 import { Burst, Waiting } from './parts.tsx';
-import { Scene } from './scene.tsx';
 import { chime, clip, effects, speech, speechReady, stopSound } from './speech.ts';
 import { Cards } from './pages/cards.tsx';
 import { Dictionary, Entry } from './pages/dictionary.tsx';
@@ -38,7 +36,6 @@ export function App() {
   const [adding, setAdding] = useState(false);
   const [welcome, setWelcome] = useState(false);
   const [shop, setShop] = useState(false);
-  const [place, setPlace] = useState<{ unit: number; topic: Topic | null }>({ unit: 1, topic: null });
   const [looked, setLooked] = useState<DictEntry | null>(null);
   const step = useRef<{ unit: number; kind: StepKind } | null>(null);
   const [fatal, setFatal] = useState('');
@@ -157,7 +154,7 @@ export function App() {
     });
   };
   const openWord = (term: string) => setLooked({ term, traditional: '', reading: '', meaning: '', level: '', wordId: null, source: '' });
-  const ctx: AppContext = { state, lang, home, version, refresh, reload, go, focus: setFocus, toast, run, reward, startStep, finishStep, openWord, addLanguage: () => setAdding(true), place, showPlace: (unit, topic) => setPlace((p) => (p.unit === unit && p.topic === topic ? p : { unit, topic })) };
+  const ctx: AppContext = { state, lang, home, version, refresh, reload, go, focus: setFocus, toast, run, reward, startStep, finishStep, openWord, addLanguage: () => setAdding(true) };
   return (
     <Context.Provider value={ctx}>
       {welcome ? (home ? <Welcome onDone={() => setWelcome(false)} /> : <div className="setup"><Waiting>Opening</Waiting></div>) : (
@@ -185,11 +182,8 @@ export function App() {
               <NavButton item={['settings', 'Settings', 'settings']} page={page} go={go} />
             </div>
           </nav>
-          <div className="forest">
-            <Scene key={place.unit} {...place} quiet={page !== 'today'} />
-            <div className="stage" key={`${page}-${lang.id}`}>
-              {!home && page !== 'settings' ? <div className="page"><Waiting>Opening</Waiting></div> : { today: <Today />, cards: <Cards />, talk: <Talk />, read: <Read />, dictionary: <Dictionary />, settings: <Settings /> }[page]}
-            </div>
+          <div className="stage" key={`${page}-${lang.id}`}>
+            {!home && page !== 'settings' ? <div className="page"><Waiting>Opening</Waiting></div> : { today: <Today />, cards: <Cards />, talk: <Talk />, read: <Read />, dictionary: <Dictionary />, settings: <Settings /> }[page]}
           </div>
         </div>
       )}

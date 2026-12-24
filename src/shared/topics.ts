@@ -1,5 +1,5 @@
-// What a unit of the lesson path is about. The words of a unit, its scene, and
-// the texts, sentences and talks made for it all follow the topic.
+// What a unit of the lesson path is about. The words of a unit and the texts,
+// sentences and talks made for it all follow the topic.
 // data/topics.json refers to these by position, so new ones go at the end.
 
 export const TOPICS = {

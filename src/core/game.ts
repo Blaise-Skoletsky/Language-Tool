@@ -11,7 +11,7 @@ export const SHOP = [
   { id: 'freeze', name: 'Day off', about: 'Keeps your streak if you miss one day', price: 80 },
   { id: 'theme:ember', name: 'Ember', about: 'Warm copper', price: 150 },
   { id: 'theme:orchid', name: 'Orchid', about: 'Violet and rose', price: 150 },
-  { id: 'theme:moss', name: 'Charcoal', about: 'Plain dark grey', price: 150 },
+  { id: 'theme:moss', name: 'Moss', about: 'Deep forest green', price: 150 },
 ] as const;
 
 export function pay(db: Db, langId: number, reason: Reason, now = Date.now()): number {
