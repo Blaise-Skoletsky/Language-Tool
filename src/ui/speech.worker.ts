@@ -9,7 +9,11 @@ import { mandarinPhonemes } from '../shared/mandarin.ts';
 // The models come through the app, which keeps them on disk.
 env.allowLocalModels = false;
 env.useBrowserCache = false;
-env.remoteHost = `${self.location.origin}/api/models/`;
+// The library skips files whose address is not http, so it is given one and each request is sent to the app instead.
+const HOST = 'https://models.invalid/';
+const MODELS = `${self.location.origin}/api/models/`;
+env.remoteHost = HOST;
+env.fetch = (url: string | URL | Request, init?: RequestInit) => fetch(String(url).replace(HOST, MODELS), init);
 const wasm = env.backends.onnx!.wasm!;
 wasm.wasmPaths = { mjs: new URL(ortModule, self.location.origin).href, wasm: new URL(ortWasm, self.location.origin).href };
 wasm.numThreads = self.crossOriginIsolated ? Math.max(1, Math.min(8, navigator.hardwareConcurrency - 1)) : 1;
@@ -59,7 +63,7 @@ const voice = (model: string) =>
 
 const style = (model: string, name: string) =>
   keep(`${model}/${name}`, async () => {
-    const res = await fetch(`${env.remoteHost}${model}/resolve/main/voices/${name}.bin`);
+    const res = await fetch(`${MODELS}${model}/resolve/main/voices/${name}.bin`);
     if (!res.ok) throw new Error('voice');
     return new Float32Array(await res.arrayBuffer());
   });

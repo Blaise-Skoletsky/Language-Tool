@@ -228,7 +228,7 @@ rt { font: 500 0.42em var(--body); color: var(--soft); user-select: none; }
 .reader .sent { border-radius: 8px; }
 .reader .sent { position: relative; }
 .reader .tools { position: relative; display: inline-block; width: 0; height: 1em; vertical-align: middle; opacity: 0; transition: opacity 0.12s; }
-.reader .tools > span { position: absolute; left: 0; top: 50%; translate: 0 -50%; display: flex; background: var(--raised); border-radius: 10px; padding: 3px; z-index: 2; }
+.reader .tools > span { position: absolute; left: 0; bottom: 70%; display: flex; background: var(--raised); border-radius: 10px; padding: 3px; z-index: 2; }
 .reader .tools button { background: none; border: 0; padding: 5px; cursor: pointer; color: var(--sound); display: flex; border-radius: 7px; }
 .reader .sent:hover .tools, .tools:focus-within { opacity: 1; }
 .reader .trans { display: block; font-size: 16px; line-height: 1.5; color: var(--soft); padding-bottom: 8px; }

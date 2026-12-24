@@ -67,7 +67,7 @@ export function SpeechDownload() {
       <p className="soft">Your voice is checked on this computer and never sent anywhere. Real recordings are used where they exist, and a computer voice fills the gaps.</p>
       {at ? <><div className="bar"><i style={{ width: `${at.total ? (100 * at.loaded) / at.total : 2}%` }} /></div><span className="small soft">{at.total ? `${mb(at.loaded)} of ${mb(at.total)} MB` : 'Starting'}</span></>
         : ready ? <span className="row" style={{ color: 'var(--right)' }}><Icon name="check" /> Speech is ready for {lang.name}</span>
-        : <button className="btn main" onClick={start}>Download speech, about 400 MB</button>}
+        : <button className="btn main" onClick={start}>Download speech, about 350 MB</button>}
     </div>
   );
 }

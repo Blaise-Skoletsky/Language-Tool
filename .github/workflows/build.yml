@@ -1,0 +1,41 @@
+name: Build
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: write # To add the installer to a release
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run package
+      - run: node scripts/smoke.mjs "release/win-unpacked/Language Tool.exe"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Language-Tool-Setup
+          path: release/*.exe
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: test-output
+          path: test-output
+          if-no-files-found: ignore
+      - if: startsWith(github.ref, 'refs/tags/')
+        run: gh release create ${{ github.ref_name }} (Get-Item release/*.exe) --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

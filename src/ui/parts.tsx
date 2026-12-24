@@ -46,6 +46,7 @@ export function WordRing({ word, size, now, width }: { word: Word; size?: number
 
 const VOICE_NOTE: Partial<Record<VoiceKind, string>> = {
   computer: 'Computer voice, checked by the app',
+  checking: 'Computer voice, being checked',
   unchecked: 'Computer voice. The app could not confirm it, so do not copy it closely',
   system: 'Your computer’s own voice, not checked',
   none: 'No recording found for this yet',

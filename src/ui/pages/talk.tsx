@@ -108,7 +108,7 @@ function Turn({ turn, hide, speak, onRate }: { turn: ChatTurn; hide: boolean; sp
   const [help, setHelp] = useState(false);
   const [voice, setVoice] = useState<VoiceKind | null>(null);
   const [saved, setSaved] = useState<string[]>([]);
-  const play = async (rate = 1) => setVoice(await say(turn.text, lang, { rate }));
+  const play = async (rate = 1) => setVoice(await say(turn.text, lang, { rate, onKind: setVoice }));
   useEffect(() => {
     if (turn.role === 'tutor' && speak) play();
   }, []);

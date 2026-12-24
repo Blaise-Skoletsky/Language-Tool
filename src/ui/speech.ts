@@ -97,7 +97,7 @@ export function play(url: string, rate = 1): Promise<void> {
   });
 }
 
-export type VoiceKind = 'person' | 'deck' | 'computer' | 'unchecked' | 'system' | 'none';
+export type VoiceKind = 'person' | 'deck' | 'computer' | 'checking' | 'unchecked' | 'system' | 'none';
 
 interface Clip {
   url: string;
@@ -107,7 +107,7 @@ interface Clip {
 const clips = new Map<string, Promise<Clip>>();
 
 /** Finds or makes the sound of a text. `word` looks for a recording first. `soon` puts it ahead of the others. */
-export function clip(text: string, lang: { id: number; code: string }, opts: { word?: boolean; reading?: string; soon?: boolean } = {}): Promise<Clip> {
+export function clip(text: string, lang: { id: number; code: string }, opts: { word?: boolean; reading?: string; soon?: boolean; early?: (c: Clip) => void } = {}): Promise<Clip> {
   const key = `${lang.code}|${text}|${opts.reading ?? ''}`;
   if (opts.soon) wanted.add(key);
   if (!clips.has(key)) {
@@ -118,7 +118,7 @@ export function clip(text: string, lang: { id: number; code: string }, opts: { w
   return clips.get(key)!;
 }
 
-async function make(text: string, lang: { id: number; code: string }, opts: { word?: boolean; reading?: string }, key: string): Promise<Clip> {
+async function make(text: string, lang: { id: number; code: string }, opts: { word?: boolean; reading?: string; early?: (c: Clip) => void }, key: string): Promise<Clip> {
   if (opts.word) {
     const { url } = await get<{ url?: string }>(`/languages/${lang.id}/say?text=${encodeURIComponent(text)}`).catch(() => ({ url: undefined }));
     if (url) return { url, kind: 'person' };
@@ -136,6 +136,7 @@ async function make(text: string, lang: { id: number; code: string }, opts: { wo
       const samples = await call<Float32Array>({ type: 'speak', text, reading: opts.word ? (opts.reading ?? '') : '', lang: lang.code, take }, key);
       const attempt = toWav(samples, 24_000);
       wav ??= attempt;
+      if (!take) opts.early?.({ url: URL.createObjectURL(attempt), kind: 'checking' });
       const heard = await hear(await resample(samples, 24_000, 16_000), lang.code, key);
       const { verdict } = await post<{ verdict: Verdict }>('/compare', { heard, text, lang: lang.code, tones: true });
       good = verdict === 'correct';
@@ -154,15 +155,29 @@ function systemVoice(code: string): SpeechSynthesisVoice | undefined {
 
 let turn = 0;
 
-/** Says a text. A later call wins over an earlier one that is still being prepared. */
-export async function say(text: string, lang: { id: number; code: string }, opts: { word?: boolean; reading?: string; url?: string; rate?: number } = {}): Promise<VoiceKind> {
+/**
+ * Says a text. A later call wins over an earlier one that is still being prepared.
+ * With `onKind`, for live conversation, a new computer voice is played while it is still being checked.
+ */
+export async function say(text: string, lang: { id: number; code: string }, opts: { word?: boolean; reading?: string; url?: string; rate?: number; onKind?: (k: VoiceKind) => void } = {}): Promise<VoiceKind> {
   const mine = ++turn;
   stopSound();
   if (opts.url) {
     await play(opts.url, opts.rate);
     return 'person';
   }
-  const c = await clip(text, lang, { ...opts, soon: true });
+  let started: Promise<void> | null = null;
+  const early = opts.onKind && ((c: Clip) => {
+    if (mine !== turn) return;
+    opts.onKind!(c.kind);
+    started = play(c.url, opts.rate);
+  });
+  const c = await clip(text, lang, { ...opts, soon: true, early });
+  opts.onKind?.(c.kind);
+  if (started) {
+    await started;
+    return c.kind;
+  }
   if (mine !== turn) return c.kind;
   if (c.url) await play(c.url, opts.rate);
   else if (c.kind === 'system') {
