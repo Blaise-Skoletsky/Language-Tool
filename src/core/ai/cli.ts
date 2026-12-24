@@ -1,0 +1,219 @@
+import { spawn } from 'cross-spawn';
+import { spawn as spawnRaw } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
+import { Db, UserError } from '../db.ts';
+import type { Provider, ProviderStatus } from '../types.ts';
+import { mismatch, type Schema } from './schema.ts';
+
+// All AI work goes through the Claude Code and Codex programs that are already
+// installed and signed in on this computer. The app never sees a login token.
+
+const NAMES: Record<Provider, string> = { claude: 'Claude Code', codex: 'Codex' };
+const SYSTEM = 'You are the language tutor inside a vocabulary app. Follow the message exactly and reply only in the requested format.';
+
+export function currentProvider(db: Db): Provider {
+  return db.setting('provider') === 'codex' ? 'codex' : 'claude';
+}
+
+/** Finds the program on PATH or in the places its installers use. */
+export function locate(provider: Provider, custom = '', env = process.env, platform = process.platform): string {
+  if (custom && existsSync(custom)) return custom;
+  const home = homedir();
+  const dirs = (env.PATH ?? env.Path ?? '').split(delimiter).filter(Boolean);
+  const win = platform === 'win32';
+  if (win) {
+    dirs.push(
+      join(home, '.local', 'bin'), join(env.APPDATA ?? join(home, 'AppData', 'Roaming'), 'npm'), join(home, 'scoop', 'shims'),
+      join(env.LOCALAPPDATA ?? join(home, 'AppData', 'Local'), 'Programs', 'OpenAI', 'Codex', 'bin'),
+      join(env.LOCALAPPDATA ?? join(home, 'AppData', 'Local'), 'Microsoft', 'WinGet', 'Links'),
+    );
+  } else dirs.push(join(home, '.local', 'bin'), '/usr/local/bin', '/opt/homebrew/bin');
+  const names = win ? [`${provider}.exe`, `${provider}.cmd`] : [provider];
+  for (const dir of dirs) {
+    for (const name of names) {
+      const path = join(dir, name);
+      try {
+        if (statSync(path).isFile()) return path;
+      } catch {
+        // Not in this folder.
+      }
+    }
+  }
+  return '';
+}
+
+/** API keys would bill per use in place of the subscription, so the tools never get them. */
+export function subscriptionEnv(env = process.env): NodeJS.ProcessEnv {
+  const out: NodeJS.ProcessEnv = {};
+  const keep = new Set(['CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CODE_GIT_BASH_PATH']);
+  for (const [k, v] of Object.entries(env)) {
+    const key = k.toUpperCase();
+    if (!keep.has(key) && /^(ANTHROPIC_|CLAUDECODE$|CLAUDE_CODE_|OPENAI_|CODEX_API_KEY$|ELECTRON_RUN_AS_NODE$)/.test(key)) continue;
+    out[k] = v;
+  }
+  return out;
+}
+
+interface Output {
+  code: number | null;
+  stdout: string;
+  stderr: string;
+}
+
+function execute(path: string, args: string[], input: string, cwd: string, ms: number): Promise<Output> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(path, args, { cwd, env: subscriptionEnv(), windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    let stdout = '';
+    let stderr = '';
+    let late = false;
+    const timer = setTimeout(() => {
+      late = true;
+      // On Windows a .cmd shim starts a child of its own, which must stop too.
+      if (process.platform === 'win32' && child.pid) spawnRaw('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true });
+      else child.kill();
+    }, ms);
+    child.stdout!.setEncoding('utf8').on('data', (d) => (stdout += d));
+    child.stderr!.setEncoding('utf8').on('data', (d) => (stderr += d));
+    child.stdin!.on('error', () => {}); // The program may exit before it reads everything.
+    child.on('error', (e) => {
+      clearTimeout(timer);
+      reject(e);
+    });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      if (late) reject(new UserError('The AI took too long to answer. Try again, or ask for something shorter.', 504));
+      else resolve({ code, stdout, stderr });
+    });
+    child.stdin!.end(input);
+  });
+}
+
+function requirePath(db: Db, provider: Provider): string {
+  const path = locate(provider, db.setting(`${provider}Path`));
+  if (!path) throw new UserError(`${NAMES[provider]} is not installed on this computer. Open Settings to set it up.`, 503);
+  return path;
+}
+
+export async function providerStatus(db: Db, provider: Provider): Promise<ProviderStatus> {
+  const path = locate(provider, db.setting(`${provider}Path`));
+  if (!path) return { installed: false, signedIn: false, subscription: false, detail: 'Not installed', path: '' };
+  try {
+    const out = await execute(path, provider === 'claude' ? ['auth', 'status'] : ['login', 'status'], '', tmpdir(), 30_000);
+    if (provider === 'claude') {
+      const s = JSON.parse(out.stdout);
+      const subscription = !!s.loggedIn && (/claude\.?ai|oauth/i.test(s.authMethod ?? '') || !!s.subscriptionType);
+      const plan = s.subscriptionType ? ` (${s.subscriptionType} plan)` : '';
+      return { installed: true, signedIn: !!s.loggedIn, subscription, detail: s.loggedIn ? `Signed in${plan}` : 'Not signed in', path };
+    }
+    const text = `${out.stdout}\n${out.stderr}`;
+    const signedIn = /logged in/i.test(text) && !/not logged in/i.test(text);
+    return { installed: true, signedIn, subscription: signedIn && /chatgpt/i.test(text), detail: signedIn ? 'Signed in' : 'Not signed in', path };
+  } catch {
+    return { installed: true, signedIn: false, subscription: false, detail: 'Installed, but it did not report its sign-in', path };
+  }
+}
+
+/** Opens the tool's own sign-in in a terminal window. */
+export function openLogin(db: Db, provider: Provider): { command: string; opened: boolean } {
+  const path = requirePath(db, provider);
+  const args = provider === 'claude' ? 'auth login' : 'login';
+  const command = `${provider} ${args}`;
+  if (process.platform !== 'win32') return { command, opened: false };
+  const child = spawnRaw('cmd.exe', ['/d', '/c', `start "Sign in to ${NAMES[provider]}" cmd /k ""${path}" ${args}"`], {
+    detached: true, stdio: 'ignore', windowsVerbatimArguments: true, env: subscriptionEnv(),
+  });
+  child.on('error', () => {});
+  child.unref();
+  return { command, opened: true };
+}
+
+export interface Ask {
+  prompt: string;
+  schema: Schema;
+  /** Lets the model search the web. Off for everything except finding real texts. */
+  web?: boolean;
+  /** Use less thinking, for replies in a live conversation. */
+  quick?: boolean;
+}
+
+export async function ask<T>(db: Db, req: Ask): Promise<T> {
+  const provider = currentProvider(db);
+  const path = requirePath(db, provider);
+  // An empty folder, so the tools find no project instructions to follow.
+  const parent = join(db.dir, 'ai');
+  mkdirSync(parent, { recursive: true });
+  const cwd = mkdtempSync(join(parent, 'job-'));
+  const model = db.setting(`${provider}Model`).trim();
+  const ms = req.web ? 300_000 : 180_000;
+  try {
+    const value = provider === 'claude' ? await askClaude(path, cwd, model, req, ms) : await askCodex(path, cwd, model, req, ms);
+    const bad = mismatch(value, req.schema);
+    if (bad) throw new UserError(`${NAMES[provider]} sent an answer the app could not read (${bad}). Try again.`, 502);
+    return value as T;
+  } catch (e) {
+    if (e instanceof UserError) throw e;
+    throw new UserError(`${NAMES[provider]} could not be started. Check it in Settings.`, 502);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true, maxRetries: 3 });
+  }
+}
+
+async function askClaude(path: string, cwd: string, model: string, req: Ask, ms: number): Promise<unknown> {
+  const tools = req.web ? 'WebSearch' : '';
+  const args = [
+    '-p', '--output-format', 'json', '--json-schema', JSON.stringify(req.schema), '--system-prompt', SYSTEM, '--tools', tools,
+    '--strict-mcp-config', '--setting-sources', '', '--disable-slash-commands', '--no-session-persistence', '--model', model || 'sonnet',
+  ];
+  if (req.web) args.push('--allowedTools', 'WebSearch');
+  if (req.quick) args.push('--effort', 'low');
+  const out = await execute(path, args, req.prompt, cwd, ms);
+  let reply: any;
+  try {
+    reply = JSON.parse(out.stdout);
+    if (Array.isArray(reply)) reply = reply.findLast((m: any) => m.type === 'result');
+  } catch {
+    throw failure('claude', out.stderr || out.stdout);
+  }
+  if (!reply || reply.is_error) throw failure('claude', String(reply?.result ?? out.stderr));
+  return reply.structured_output ?? looseJson(String(reply.result ?? ''));
+}
+
+async function askCodex(path: string, cwd: string, model: string, req: Ask, ms: number): Promise<unknown> {
+  const schema = join(cwd, 'schema.json');
+  const reply = join(cwd, 'reply.json');
+  writeFileSync(schema, JSON.stringify(req.schema));
+  const args = [
+    'exec', '--skip-git-repo-check', '--ephemeral', '--ignore-user-config', '--sandbox', 'read-only', '--output-schema', schema,
+    '--output-last-message', reply, '-c', `web_search=${req.web ? 'live' : 'disabled'}`,
+  ];
+  if (model) args.push('--model', model);
+  if (req.quick) args.push('-c', 'model_reasoning_effort=low');
+  args.push('-');
+  const out = await execute(path, args, `${SYSTEM}\nDo not run commands or read files.\n\n${req.prompt}`, cwd, ms);
+  if (out.code !== 0 || !existsSync(reply)) throw failure('codex', out.stderr || out.stdout);
+  return looseJson(readFileSync(reply, 'utf8'));
+}
+
+function looseJson(text: string): unknown {
+  const body = text.match(/```(?:json)?\s*([\s\S]*?)```/)?.[1] ?? text;
+  try {
+    return JSON.parse(body);
+  } catch {
+    throw new UserError('The AI answered in a form the app could not read. Try again.', 502);
+  }
+}
+
+export function failure(provider: Provider, raw: string): UserError {
+  const name = NAMES[provider];
+  if (/not logged in|\/login|log ?in again|401|unauthori[sz]ed|authentication|sign in/i.test(raw)) {
+    return new UserError(`You are not signed in to ${name}. Open Settings and choose Sign in.`, 401);
+  }
+  if (/usage limit|rate limit|limit reached|hit your limit|429|quota/i.test(raw)) {
+    return new UserError(`Your ${name} plan has reached its usage limit for now. Wait for it to reset, or switch to the other AI in Settings.`, 429);
+  }
+  const lines = raw.trim().split('\n').filter(Boolean);
+  const last = lines.findLast((l) => /error/i.test(l)) ?? lines.at(-1) ?? 'no details were given';
+  return new UserError(`${name} stopped with a problem: ${last.slice(0, 300)}`, 502);
+}

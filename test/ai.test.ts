@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { failure, subscriptionEnv } from '../src/core/ai/cli.ts';
+import { readTatoeba } from '../src/core/media.ts';
+import { bestSentence, contains } from '../src/core/decks.ts';
+import { WordIndex } from '../src/core/text.ts';
+import { publicUrl } from '../src/core/reading.ts';
+import { getLanguage } from '../src/core/words.ts';
+import { app, fakeTool, waitFor } from './helpers.ts';
+
+const word = (term: string, more = {}) => ({ term, reading: '', meaning: `m-${term}`, example: '', exampleReading: '', exampleMeaning: '', notes: '', emoji: '', pictureQuery: '', ...more });
+
+async function setup(code: string, provider: string, script: string) {
+  const a = app();
+  const path = fakeTool(a.dir, provider, script);
+  await a.call('PUT', '/api/settings', { provider, [`${provider}Path`]: path });
+  const lang = await a.call('POST', '/api/languages', { code, nativeCode: 'en' });
+  return { ...a, lang };
+}
+
+const CLAUDE = (reply: string) => `
+require('fs').writeFileSync(__dirname + '/last.json', JSON.stringify({ args, input, env: Object.keys(process.env) }));
+const reply = (${reply})(input, args);
+console.log(JSON.stringify({ type: 'result', is_error: false, structured_output: reply }));`;
+
+test('a topic deck goes through Claude Code with no tools and no API key', async () => {
+  process.env.ANTHROPIC_API_KEY = 'must-not-leak';
+  const { call, lang, dir } = await setup('zh', 'claude', CLAUDE(`(input) => input.includes('Turn a request')
+    ? { deckName: 'Kitchen', kind: 'words', source: 'topic', levels: [], from: 0, to: 0, count: 2, topic: '' }
+    : { words: ${JSON.stringify([word('锅', { reading: 'guó' }), word('碗', { reading: 'wǎn', example: '我洗碗。', exampleReading: 'Wǒ xǐ wán.' })])} }`));
+  await call('POST', `/api/languages/${lang.id}/decks/generate`, { request: 'kitchen words' });
+  const [job] = await waitFor(() => call('GET', `/api/languages/${lang.id}/jobs`), (j) => j[0]?.state !== 'running');
+  assert.equal(job.state, 'done', job.message);
+  const sent = JSON.parse(readFileSync(join(dir, 'last.json'), 'utf8'));
+  assert.ok(!sent.env.includes('ANTHROPIC_API_KEY'));
+  assert.equal(sent.args[sent.args.indexOf('--tools') + 1], '');
+  assert.ok(sent.input.includes('kitchen words'));
+  const { words } = await call('GET', `/api/languages/${lang.id}/words`);
+  // The AI's wrong tones are replaced with the dictionary's.
+  assert.equal(words.find((w: any) => w.term === '锅').reading, 'guō');
+  assert.match(words.find((w: any) => w.term === '碗').exampleReading, /xǐ wǎn/);
+  assert.equal(readdirSync(join(dir, 'ai')).length, 0);
+});
+
+test('Codex gets the schema as a file and its reply is read back', async () => {
+  const { call, lang } = await setup('fr', 'codex', `
+const at = (f) => args[args.indexOf(f) + 1];
+JSON.parse(require('fs').readFileSync(at('--output-schema'), 'utf8'));
+if (args.at(-1) !== '-' || at('--sandbox') !== 'read-only') process.exit(3);
+require('fs').writeFileSync(at('--output-last-message'), JSON.stringify({ surface: 'mange', base: 'manger', reading: '', meaning: 'eats' }));`);
+  const g = await call('POST', `/api/languages/${lang.id}/lookup`, { surface: 'mange', sentence: 'Il mange.' });
+  assert.equal(g.base, 'manger');
+});
+
+test('HSK decks work with no AI at all', async () => {
+  const { call, lang } = await setup('zh', 'claude', `console.log(JSON.stringify({ type: 'result', is_error: true, result: 'Not logged in · Please run /login' }))`);
+  await call('POST', `/api/languages/${lang.id}/decks/generate`, { preset: { deckName: 'HSK 1', kind: 'words', source: 'level', levels: ['HSK 1'], count: 0 } });
+  const [job] = await waitFor(() => call('GET', `/api/languages/${lang.id}/jobs`), (j) => j[0]?.state !== 'running');
+  assert.equal(job.state, 'done');
+  assert.match(job.message, /294 words added.*not signed in to Claude Code/i);
+});
+
+test('conversation credits spoken words, brings back missed ones and shows corrections', async () => {
+  const reply = { reply: '你喝水吗？', reading: 'Nǐ hē shuí ma?', translation: 'Do you drink water?', hasMistake: true, corrected: '我喜欢狗。', note: 'Word order.', usedCorrectly: ['狗'], usedWrongly: ['猫'], newWords: [{ surface: '喝', base: '喝', reading: 'hē', meaning: 'to drink' }] };
+  const { call, lang, db } = await setup('zh', 'claude', CLAUDE(`() => (${JSON.stringify(reply)})`));
+  const { ids } = await call('POST', `/api/languages/${lang.id}/words`, { words: [{ term: '狗', meaning: 'dog' }, { term: '猫', meaning: 'cat' }] });
+  const past = Date.now() - 3 * 86_400_000;
+  for (const id of ids) {
+    db.run('UPDATE words SET started = ?, last_review = ? WHERE id = ?', past, past, id);
+    db.run("UPDATE skills SET state = 2, reps = 3, stability = 10, difficulty = 5, due = ?, last_review = ? WHERE word_id = ? AND side = 'meaning'", Date.now() + 9e8, past, id);
+  }
+  const chat = await call('POST', `/api/languages/${lang.id}/chats`, { topic: 'pets' });
+  assert.equal(chat.turns.length, 1);
+  assert.match(chat.turns[0].reading, /shuǐ/);
+  const after = await call('POST', `/api/chats/${chat.id}`, { message: '我狗喜欢', spoken: true });
+  assert.equal(after.turns[1].correction.corrected, '我喜欢狗。');
+  assert.equal(after.coins, 2);
+  const reps = (term: string) => db.get("SELECT s.reps, s.due FROM skills s JOIN words w ON w.id = s.word_id WHERE w.term = ? AND s.side = 'meaning'", term)!;
+  assert.equal(reps('狗').reps, 4);
+  assert.ok(reps('猫').due <= Date.now());
+});
+
+test('failures are explained in plain words', () => {
+  assert.match(failure('claude', 'Not logged in').message, /not signed in to Claude Code/);
+  assert.match(failure('codex', 'You have hit your usage limit').message, /usage limit/);
+});
+
+test('API keys are kept from the tools but a subscription token is not', () => {
+  const env = subscriptionEnv({ OPENAI_API_KEY: 'x', CODEX_API_KEY: 'x', ANTHROPIC_BASE_URL: 'x', CLAUDE_CODE_USE_BEDROCK: '1', CLAUDE_CODE_OAUTH_TOKEN: 't', PATH: 'p' });
+  assert.deepEqual(env, { CLAUDE_CODE_OAUTH_TOKEN: 't', PATH: 'p' });
+});
+
+test('real sentences: only licensed recordings, whole words, easiest first', () => {
+  const { db } = app();
+  db.run("INSERT INTO languages (code, name, native, native_code, created) VALUES ('zh', 'Chinese', 'English', 'en', 0)");
+  const lang = getLanguage(db, 1);
+  const index = new WordIndex(db, lang);
+  const found = readTatoeba({ data: [
+    { id: 1, text: '我学习中文。', translations: [[{ text: 'I study Chinese.', is_direct: true }], []], audios: [{ id: 9, author: 'a', license: '' }] },
+    { id: 2, text: '他学习量子力学。', translations: [{ text: 'He studies quantum mechanics.', is_direct: true }], audios: [{ id: 8, author: 'b', license: 'CC BY 4.0' }] },
+    { id: 3, text: '没有翻译。', translations: [] },
+  ] }, 'cmn');
+  assert.equal(found.length, 2);
+  assert.equal(found[0].audio, null);
+  assert.equal(found[1].audio!.license, 'CC BY 4.0');
+  assert.equal(bestSentence(found, '学习', lang, index, new Set(['我', '学习', '中文']), new Set())!.text, '我学习中文。');
+  assert.equal(contains('他是大学生。', '学生', lang, index), false);
+});
+
+test('only public https pages are opened', () => {
+  assert.ok(publicUrl('https://fr.wikipedia.org/wiki/Chien'));
+  for (const bad of ['http://example.com', 'https://localhost', 'https://192.168.0.1', 'https://a.local', 'file:///etc/passwd', 'https://x.com:8443']) assert.equal(publicUrl(bad), null, bad);
+});

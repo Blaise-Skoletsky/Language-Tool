@@ -1,0 +1,89 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+// Bundled word lists. Chinese has the official HSK lists with readings and
+// meanings. Other languages have their 8,000 most common dictionary forms.
+
+export interface ListWord {
+  term: string;
+  reading: string;
+  meaning: string;
+  emoji: string;
+  /** Position by how often the word is used, starting at 1. */
+  rank: number;
+  /** Index into `bands`, or -1 when the word is in no level. */
+  band: number;
+  /** Level in the HSK version used before 2026, or 0. */
+  oldLevel: number;
+}
+
+export interface Band {
+  label: string;
+  about: string;
+}
+
+export interface WordList {
+  bands: Band[];
+  words: ListWord[];
+  /** True for official level lists, false where levels are estimated from frequency. */
+  official: boolean;
+}
+
+const HSK: Band[] = ['1', '2', '3', '4', '5', '6', '7-9'].map((n) => ({ label: `HSK ${n}`, about: '' }));
+const CEFR: [string, string, number][] = [
+  ['A1', 'First words and simple phrases', 600], ['A2', 'Everyday situations', 1500], ['B1', 'Travel, work and opinions', 3000],
+  ['B2', 'Most films, news and conversations', 5000], ['C1', 'Almost anything, with nuance', 8000],
+];
+
+let root = '';
+const cache = new Map<string, WordList | null>();
+
+export function setDataRoot(dir: string): void {
+  root = dir;
+  cache.clear();
+}
+
+export function wordList(code: string): WordList | null {
+  if (cache.has(code)) return cache.get(code)!;
+  let list: WordList | null = null;
+  if (/^[a-z]{2,3}$/.test(code)) {
+    let raw: any[] | null = null;
+    try {
+      raw = JSON.parse(readFileSync(join(root, 'data', 'lists', `${code}.json`), 'utf8'));
+    } catch {
+      // No list for this language. Levels are then set by hand and decks come from the AI.
+    }
+    if (raw && code === 'zh') {
+      const byUse = [...raw].sort((a, b) => a[5] - b[5]);
+      const rank = new Map(byUse.map((r, i) => [r, i + 1]));
+      const words = raw.map((r) => ({ term: r[0], reading: r[1], meaning: r[2], emoji: r[6], rank: rank.get(r)!, band: r[3] - 1, oldLevel: r[4] }));
+      list = {
+        official: true,
+        words,
+        bands: HSK.map((b, i) => ({ ...b, about: `${words.filter((w) => w.band === i).length.toLocaleString('en')} words` })),
+      };
+    } else if (raw) {
+      list = {
+        official: false,
+        bands: CEFR.map(([label, about]) => ({ label, about })),
+        words: raw.map((term, i) => ({
+          term, reading: '', meaning: '', emoji: '', rank: i + 1, oldLevel: 0, band: CEFR.findIndex((b) => i < b[2]),
+        })),
+      };
+    }
+  }
+  cache.set(code, list);
+  return list;
+}
+
+const ARTICLES: Record<string, RegExp> = {
+  fr: /^(le |la |les |l'|un |une |des |se |s')/, es: /^(el |la |los |las |un |una )/, it: /^(il |lo |la |i |gli |le |l'|un |uno |una |un')/,
+  pt: /^(o |a |os |as |um |uma )/, de: /^(der |die |das |ein |eine |sich )/, nl: /^(de |het |een )/, en: /^(the |a |an |to )/, ca: /^(el |la |els |les |l'|un |una )/,
+};
+
+/** The form a word is matched by: lower case, no punctuation, and "le chien" becomes "chien". */
+export function keyOf(term: string, code: string): string {
+  const s = term.normalize('NFKC').toLocaleLowerCase().replace(/[’‘`]/g, "'").replace(/[([（【][^)\]）】]*[)\]）】]/g, ' ').replace(/[^\p{L}\p{M}\p{N}' -]+/gu, ' ').replace(/\s+/g, ' ').trim();
+  const bare = ARTICLES[code] ? s.replace(ARTICLES[code], '') : s;
+  return bare || s;
+}
