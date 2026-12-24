@@ -1,3 +1,4 @@
+import { wordList } from './lists.ts';
 import { ask } from './ai/cli.ts';
 import { list, obj, str } from './ai/schema.ts';
 import { Db, UserError, type Row } from './db.ts';
@@ -130,6 +131,20 @@ export function pageText(html: string): string {
     .trim();
 }
 
+/** Pages for learners mix in translations and menus. Keeps only the parts written in the language itself. */
+export function ownLines(page: string, code: string): string {
+  const script = { zh: 'Han', yue: 'Han', ja: 'Han}\\p{Script=Hiragana}\\p{Script=Katakana', ko: 'Hangul', ru: 'Cyrillic', uk: 'Cyrillic', el: 'Greek', ar: 'Arabic', he: 'Hebrew', hi: 'Devanagari', th: 'Thai' }[code];
+  if (script) return (page.match(new RegExp(`[\\p{Script=${script}}\\p{N}\\p{P}\\s]+`, 'gu')) ?? []).join(' ');
+  const list = wordList(code);
+  if (!list || code === 'en') return page;
+  const common = new Set(list.words.filter((w) => w.rank <= 150).map((w) => w.term));
+  const english = new Set('the of and to in is you that it he was for are with they this have from or had by but what were we when your can said there an each which she how their if will up other about out then them these so some her would make like him has look two more write go see no way could my than been who its now find long did get come made may part'.split(' '));
+  return page.split(/(?<=[.!?…»"])\s+/).filter((line) => {
+    const words = line.toLowerCase().match(/\p{L}+/gu) ?? [];
+    return words.filter((w) => common.has(w)).length > words.filter((w) => english.has(w)).length;
+  }).join(' ');
+}
+
 async function readPage(raw: string): Promise<string | null> {
   let url = publicUrl(raw);
   for (let hop = 0; url && hop < 5; hop++) {
@@ -173,10 +188,10 @@ Find up to 8 pages. Each must be free to read without an account, be written in 
       } catch {
         // An unknown text encoding. The link is still shown, marked as unchecked.
       }
-      const readable = page !== null && page.length > 200;
+      const readable = page !== null && ownLines(page, lang.code).length > (lang.code === 'zh' || lang.code === 'ja' ? 40 : 150);
       return {
         ...t,
-        coverage: readable ? coverage(page!.slice(0, 20_000), lang, index) : null,
+        coverage: readable ? coverage(ownLines(page!, lang.code).slice(0, 20_000), lang, index) : null,
         checked: readable ? '' : 'The app could not open this page, so check the link and level yourself.',
       };
     }),

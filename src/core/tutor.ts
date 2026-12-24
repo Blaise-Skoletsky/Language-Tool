@@ -126,9 +126,11 @@ export async function chatReply(db: Db, chatId: number, message: string, spoken:
 ${learnerProfile(db, lang)}
 
 RULES
-- Build your reply from the learner's words. At most one word in it may be outside the lists, and its meaning must be clear from context. If the lists are nearly empty, use only the most basic words.
+- Build your reply from the learner's words. At most one word in it may be outside the lists, and its meaning must be clear from context. If the learner has started fewer than 100 words, you may use a few more of the most basic words.
 - Keep it to one or two short sentences and end with one question the learner can answer with words they know.
-- Steer the questions so the learner needs these practice words: ${terms(targets)}
+- Ask only what a real person would ask in this situation. When it fits naturally, steer towards these practice words: ${terms(targets)}. If none fits, leave them out.
+- Never repeat a question from the conversation so far, and never ask whether the learner is a person, a man or a woman.
+- The translation covers every sentence of the reply.
 - React to what the learner said. Do not mention lists, levels or that you are testing them.
 - If the learner writes in ${lang.native} or says they don't understand, help briefly by asking the same thing more simply in ${lang.name}.
 - Judge only the learner's last message for mistakes.${spoken ? ' It came from speech recognition, so ignore punctuation, capitals and wrong characters that sound the same.' : ''}

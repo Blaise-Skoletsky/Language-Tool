@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { failure, subscriptionEnv } from '../src/core/ai/cli.ts';
+import { failure, readEvents, subscriptionEnv } from '../src/core/ai/cli.ts';
 import { readTatoeba } from '../src/core/media.ts';
 import { bestSentence, contains } from '../src/core/decks.ts';
+import { setDataRoot } from '../src/core/lists.ts';
 import { WordIndex } from '../src/core/text.ts';
-import { publicUrl } from '../src/core/reading.ts';
+import { ownLines, publicUrl } from '../src/core/reading.ts';
 import { getLanguage } from '../src/core/words.ts';
 import { app, fakeTool, waitFor } from './helpers.ts';
 
@@ -112,4 +113,17 @@ test('real sentences: only licensed recordings, whole words, easiest first', () 
 test('only public https pages are opened', () => {
   assert.ok(publicUrl('https://fr.wikipedia.org/wiki/Chien'));
   for (const bad of ['http://example.com', 'https://localhost', 'https://192.168.0.1', 'https://a.local', 'file:///etc/passwd', 'https://x.com:8443']) assert.equal(publicUrl(bad), null, bad);
+});
+
+test('Codex events give the answer, or the reason there is none', () => {
+  const answer = '{"type":"item.completed","item":{"type":"agent_message","text":"{\\"a\\":1}"}}';
+  assert.deepEqual(readEvents(`noise\n${answer}\n`), { answer: '{"a":1}', problem: '' });
+  const failed = JSON.stringify({ type: 'turn.failed', error: { message: '{"error":{"message":"The model is not available."}}' } });
+  assert.equal(readEvents(failed).problem, 'The model is not available.');
+});
+
+test('only the parts of a page in the language itself are counted', () => {
+  setDataRoot(join(import.meta.dirname, '..'));
+  assert.equal(ownLines('Welcome to the story. 我爱喝茶。 I love tea.', 'zh').replace(/[^\p{Script=Han}]/gu, ''), '我爱喝茶');
+  assert.equal(ownLines('This is the story of a cat. Le chat est dans la maison avec sa mère. You can read it with your friends.', 'fr'), 'Le chat est dans la maison avec sa mère.');
 });

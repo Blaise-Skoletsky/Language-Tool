@@ -185,15 +185,45 @@ async function askCodex(path: string, cwd: string, model: string, req: Ask, ms: 
   const reply = join(cwd, 'reply.json');
   writeFileSync(schema, JSON.stringify(req.schema));
   const args = [
-    'exec', '--skip-git-repo-check', '--ephemeral', '--ignore-user-config', '--sandbox', 'read-only', '--output-schema', schema,
+    'exec', '--json', '--skip-git-repo-check', '--ephemeral', '--ignore-user-config', '--sandbox', 'read-only', '--output-schema', schema,
     '--output-last-message', reply, '-c', `web_search=${req.web ? 'live' : 'disabled'}`,
   ];
   if (model) args.push('--model', model);
   if (req.quick) args.push('-c', 'model_reasoning_effort=low');
   args.push('-');
   const out = await execute(path, args, `${SYSTEM}\nDo not run commands or read files.\n\n${req.prompt}`, cwd, ms);
-  if (out.code !== 0 || !existsSync(reply)) throw failure('codex', out.stderr || out.stdout);
-  return looseJson(readFileSync(reply, 'utf8'));
+  const events = readEvents(out.stdout);
+  // Codex can finish an answer and still report a problem while closing, so the answer decides.
+  const answer = (existsSync(reply) && readFileSync(reply, 'utf8').trim()) || events.answer;
+  if (answer) return looseJson(answer);
+  throw failure('codex', events.problem || out.stderr || `it closed with code ${out.code} and no answer`);
+}
+
+/** Reads the final answer and the last problem from the events that `codex exec --json` prints, one on each line. */
+export function readEvents(stdout: string): { answer: string; problem: string } {
+  const out = { answer: '', problem: '' };
+  for (const line of stdout.split('\n')) {
+    let e: any;
+    try {
+      e = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (e?.type === 'item.completed' && e.item?.type === 'agent_message') out.answer = String(e.item.text ?? '');
+    const problem = e?.type === 'turn.failed' ? e.error?.message : e?.type === 'error' ? e.message : null;
+    if (problem) out.problem = apiMessage(String(problem));
+  }
+  return out;
+}
+
+/** Some problems arrive as the service's own JSON, with the readable part inside. */
+function apiMessage(text: string): string {
+  try {
+    const m = JSON.parse(text);
+    return String(m.error?.message ?? m.message ?? text);
+  } catch {
+    return text;
+  }
 }
 
 function looseJson(text: string): unknown {
