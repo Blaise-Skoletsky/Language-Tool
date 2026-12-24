@@ -2,13 +2,13 @@ import { useState } from 'react';
 import type { Language, QuizItem } from '../../core/types.ts';
 import { post, put, type AppState } from '../api.ts';
 import { useApp, useKeys, useLoad, tag, glyphs } from '../context.ts';
-import { Cue } from '../cue.tsx';
+import { Cue, T } from '../label.tsx';
 import { FocusScreen, Waiting } from '../parts.tsx';
 import { AiChoice, SpeechDownload } from './settings.tsx';
 
 const HELLO: Record<string, string> = { zh: '你好', fr: 'Bonjour' };
 
-/** Picks a language. The rest of the setup needs one, so it comes first. */
+/** Picks a language. The rest of the setup needs one, so it comes first, and its own text has no translation yet. */
 export function PickLanguage({ state, onAdded, onClose }: { state: AppState; onAdded: (l: Language) => void; onClose?: () => void }) {
   const [code, setCode] = useState('');
   const [other, setOther] = useState('');
@@ -109,13 +109,13 @@ export function Placement() {
       {error && <p className="error">{error}</p>}
       {!data && !error && <Waiting>Preparing the test</Waiting>}
       {result ? (
-        <div className="win"><div className="emoji">🧭</div><h1>You’re at {result.level.label}</h1><p className="soft">{result.band < 0 ? 'Start from the first lesson.' : 'Words up to there count as known. Ones you missed come back as cards.'} You can change your level in Settings.</p><button className="btn main big" onClick={close}>Continue</button></div>
+        <div className="win"><div className="emoji">🧭</div><h1>You’re at {result.level.label}</h1><p className="soft">{result.band < 0 ? 'Start from the first lesson.' : 'Words up to there count as known. Ones you missed come back as cards.'} You can change your level in Settings.</p><button className="btn main big" onClick={close}><T>Continue</T></button></div>
       ) : item && (
         <>
-          <h2><Cue name="means" /></h2>
+          <h2><Cue>What does this mean?</Cue></h2>
           <div className="card"><div className="face" style={{ minHeight: 180 }}><div className="bigterm" lang={tag(lang)}>{glyphs(lang, item.term)}</div>{item.reading && <div className="reading">{item.reading}</div>}</div></div>
           <div className="choices">{item.choices.map((c, i) => <button key={i} className="btn" onClick={() => answer(i)}><kbd>{i + 1}</kbd>{c}</button>)}</div>
-          <button className="btn bare" onClick={() => answer(-1)}>I don’t know</button>
+          <button className="btn bare" onClick={() => answer(-1)}><T>I don’t know</T></button>
         </>
       )}
     </FocusScreen>

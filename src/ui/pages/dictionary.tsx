@@ -4,6 +4,7 @@ import type { DictEntry, Example, Word } from '../../core/types.ts';
 import { toTraditional } from '../../shared/hanzi.ts';
 import { get, post } from '../api.ts';
 import { glyphs, STAGES, tag, useApp, useLoad } from '../context.ts';
+import { Meaning, T } from '../label.tsx';
 import { Icon } from '../icons.tsx';
 import { Dialog, SoundButton, Text, Waiting, WordRing } from '../parts.tsx';
 import { say } from '../speech.ts';
@@ -23,7 +24,7 @@ export function Dictionary() {
   return (
     <div className="page">
       <section className="stack">
-        <h1>Dictionary</h1>
+        <h1><T>Dictionary</T></h1>
         <div className="lookup"><input type="search" value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Look up a word" placeholder={lang.code === 'zh' ? 'Characters, pinyin or English: 茶, cha, tea' : `A word in ${own} or ${lang.native}`} /></div>
         {error && <p className="error">{error}</p>}
         {q && <Results key={q} q={q} entries={data ?? []} loading={!data} onOpen={setOpen} />}
@@ -52,7 +53,7 @@ function Results({ q, entries, loading, onOpen }: { q: string; entries: DictEntr
   );
   return (
     <div className="stack wide">
-      {answers && <><h2>From the AI</h2><div className="wide">{answers.length ? answers.map(row) : <p className="soft">It found nothing for that.</p>}</div>{entries.length > 0 && <h2>From the dictionary</h2>}</>}
+      {answers && <><h2>From the AI</h2><div className="wide">{answers.length ? answers.map(row) : <p className="soft">It found nothing for that.</p>}</div>{entries.length > 0 && <h2><T>From the dictionary</T></h2>}</>}
       <div className="wide">{entries.map(row)}</div>
       {loading && <Waiting>Looking</Waiting>}
       {!loading && !entries.length && !answers && (
@@ -106,19 +107,19 @@ function Opened({ entry, onClose }: { entry: DictEntry; onClose: () => void }) {
         </div>
         <div className="row"><SoundButton onPlay={(rate) => say(entry.term, lang, { word: true, reading, rate })} /><SoundButton slow label="Hear it slowly" onPlay={(rate) => say(entry.term, lang, { word: true, reading, rate })} /></div>
       </div>
-      {(entry.meaning || word?.meaning || asked?.meaning) && <p style={{ fontSize: 19 }}>{entry.meaning || word?.meaning || asked?.meaning}</p>}
+      {(entry.meaning || word?.meaning || asked?.meaning) && <p style={{ fontSize: 19 }}><Meaning word={{ meaning: entry.meaning || word?.meaning || asked!.meaning, definition: word?.definition }} /></p>}
       {senses?.map((s, i) => <div key={i}><b>{s.part}</b><ol className="points" style={{ fontSize: 17 }}>{s.meanings.map((m, n) => <li key={n}>{m}</li>)}</ol></div>)}
       {!senses && !offline && <Waiting>Looking in Wiktionary</Waiting>}
       {!meaning && (senses || offline) && (
-        <div className="row wrap"><span className="soft">{offline || 'Wiktionary has no entry for this form.'}</span><button className="btn" disabled={!!busy} onClick={() => during('ask', async () => setAsked((await post<DictEntry[]>(`${at}/ask`, { q: entry.term }))[0] ?? null))}>Ask the AI</button></div>
+        <div className="row wrap"><span className="soft">{offline || 'Wiktionary has no entry for this form.'}</span><button className="btn" disabled={!!busy} onClick={() => during('ask', async () => setAsked((await post<DictEntry[]>(`${at}/ask`, { q: entry.term }))[0] ?? null))}><T>Ask the AI</T></button></div>
       )}
       <div className="row wrap">
-        {word ? <span className="row"><WordRing word={word} size={30} width={12} /> {STAGES[word.stage]}{word.suspended ? ', paused' : ''}</span> : <button className="btn main" disabled={!meaning} onClick={() => add(false)}><Icon name="plus" /> Save as card</button>}
-        {word?.stage !== 'known' && <button className="btn" onClick={() => add(true)}>I know this</button>}
-        {lang.code === 'zh' && <button className="btn" onClick={() => (onClose(), draw(entry.term))}><Icon name="draw" /> Draw it</button>}
+        {word ? <span className="row"><WordRing word={word} size={30} width={12} /> <T>{STAGES[word.stage]}</T>{word.suspended ? ', paused' : ''}</span> : <button className="btn main" disabled={!meaning} onClick={() => add(false)}><Icon name="plus" /> <T>Save as card</T></button>}
+        {word?.stage !== 'known' && <button className="btn" onClick={() => add(true)}><T>I know this</T></button>}
+        {lang.code === 'zh' && <button className="btn" onClick={() => (onClose(), draw(entry.term))}><Icon name="draw" /> <T>Draw it</T></button>}
       </div>
       <div className="stack wide">
-        <h3>Examples</h3>
+        <h3><T>Examples</T></h3>
         {!examples && <Waiting>Looking for sentences</Waiting>}
         {examples?.map((e, i) => (
           <div key={i} className="row wide" style={{ alignItems: 'flex-start' }}>
@@ -127,9 +128,9 @@ function Opened({ entry, onClose }: { entry: DictEntry; onClose: () => void }) {
             <span className="small soft">{e.source}</span>
           </div>
         ))}
-        {examples && <button className="btn" disabled={!!busy} onClick={() => during('write', async () => set([...examples, ...(await post<Example[]>(`${at}/examples`, { term: entry.term, meaning }))]))}>{busy === 'write' ? 'Writing' : examples.length ? 'Write more examples' : 'Write some examples'}</button>}
+        {examples && <button className="btn" disabled={!!busy} onClick={() => during('write', async () => set([...examples, ...(await post<Example[]>(`${at}/examples`, { term: entry.term, meaning }))]))}>{busy === 'write' ? 'Writing' : <T>{examples.length ? 'Write more examples' : 'Write some examples'}</T>}</button>}
       </div>
-      {more && <div className="row wrap"><span className="soft">Look in</span>{more.links.map((l) => <a key={l.name} className="btn" href={l.url} target="_blank" rel="noreferrer">{l.name} <Icon name="link" /></a>)}</div>}
+      {more && <div className="row wrap"><span className="soft"><T>Look in</T></span>{more.links.map((l) => <a key={l.name} className="btn" href={l.url} target="_blank" rel="noreferrer">{l.name} <Icon name="link" /></a>)}</div>}
     </Dialog>
   );
 }

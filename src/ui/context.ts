@@ -4,7 +4,7 @@ import type { Language, Side } from '../core/types.ts';
 import { inScript } from '../shared/hanzi.ts';
 import type { AppState, Home } from './api.ts';
 
-export type Page = 'today' | 'cards' | 'listen' | 'draw' | 'talk' | 'read' | 'dictionary' | 'settings';
+export type Page = 'today' | 'cards' | 'listen' | 'draw' | 'talk' | 'write' | 'read' | 'dictionary' | 'settings';
 
 /** Screens that take over the window until they are finished or closed. */
 export type Focus =

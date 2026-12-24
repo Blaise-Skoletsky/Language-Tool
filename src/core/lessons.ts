@@ -17,7 +17,7 @@ import type { Language, Side, Word } from './types.ts';
 const LESSON = 8;
 const PER_UNIT = 5; // A checkpoint closes every five lessons.
 
-export type StepKind = 'draw' | 'listen' | 'grammar' | 'read' | 'talk';
+export type StepKind = 'draw' | 'listen' | 'grammar' | 'read' | 'talk' | 'write';
 
 /** A part of a unit that is not a word lesson. None of them holds up the path. */
 export interface PathStep {
@@ -41,8 +41,9 @@ export interface PathUnit {
   title: string;
 }
 
-// The hand-made first units have their own order, and these topics.
-const STARTER_TOPICS: Topic[] = ['people', 'home'];
+// The hand-made first units have their own order, and these topics. The last one
+// teaches the words of the app itself, so that its labels can change language.
+const STARTER_TOPICS: Record<string, Topic[]> = { zh: ['people', 'app'], fr: ['people', 'home', 'app'] };
 const REACH = 400; // How far ahead a unit looks for words on its topic.
 
 interface Group {
@@ -109,7 +110,7 @@ function course(code: string) {
     }
   };
   const first = list.words.filter((w) => w.starter !== undefined).sort((a, b) => a.starter! - b.starter!);
-  for (let i = 0; i < first.length; i += PER_UNIT * LESSON) add(first.slice(i, i + PER_UNIT * LESSON), STARTER_TOPICS[i / (PER_UNIT * LESSON)] ?? null);
+  for (let i = 0; i < first.length; i += PER_UNIT * LESSON) add(first.slice(i, i + PER_UNIT * LESSON), STARTER_TOPICS[code]?.[i / (PER_UNIT * LESSON)] ?? null);
   for (let b = 0; b < list.bands.length; b++) {
     // The first unit of a level finishes the one the last level left open.
     const open = PER_UNIT - (breaks.length % PER_UNIT);
@@ -155,7 +156,7 @@ export function path(db: Db, langId: number, all = false): { units: PathUnit[]; 
       if (!done) open = false;
     });
     for (const [kind, after] of ORDER) {
-      if (kind === 'draw' && !canDraw(lang.code)) continue;
+      if ((kind === 'draw' && !canDraw(lang.code)) || (kind === 'write' && u + 1 < WRITE_FROM)) continue;
       const reached = after <= unit.lessons.filter((l) => l.state === 'done').length;
       unit.steps.push({
         kind, after, title: kind === 'grammar' ? topics.get(u + 1) ?? topicFor(lang.code, band, index).split(' | ')[0] : '',
@@ -175,7 +176,8 @@ export function path(db: Db, langId: number, all = false): { units: PathUnit[]; 
   return { units: all ? units : units.slice(Math.max(0, current - 1), current + 3), current: current + 1, total: units.length };
 }
 
-const ORDER: [StepKind, number][] = [['draw', 1], ['listen', 2], ['grammar', 3], ['read', 4], ['talk', 5]];
+const ORDER: [StepKind, number][] = [['draw', 1], ['listen', 2], ['grammar', 3], ['read', 4], ['talk', 5], ['write', 5]];
+const WRITE_FROM = 3; // Writing joins in once two units of words are there to write with.
 
 export function markStep(db: Db, langId: number, unit: number, kind: string, state: string): void {
   if (!ORDER.some(([k]) => k === kind) || !['done', 'skipped'].includes(state)) throw new UserError('Unknown step.');

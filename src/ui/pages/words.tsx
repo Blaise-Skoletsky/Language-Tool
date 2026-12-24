@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Stage, Word } from '../../core/types.ts';
 import { get, post, put, raw } from '../api.ts';
 import { plural, sideName, STAGES, useApp, useLoad, tag, glyphs } from '../context.ts';
+import { T, useT } from '../label.tsx';
 import { Icon } from '../icons.tsx';
 import { credit, Dialog, Picture, sayWord, SoundButton, Waiting, WordRing } from '../parts.tsx';
 import { StageBar } from './today.tsx';
@@ -9,6 +10,7 @@ import { StageBar } from './today.tsx';
 /** The learner's own words, shown on the dictionary page while nothing is being looked up. */
 export function YourWords() {
   const { lang, home, version, run, refresh, toast, openWord } = useApp();
+  const t = useT();
   const [stage, setStage] = useState<Stage | ''>('');
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
@@ -35,23 +37,23 @@ export function YourWords() {
   return (
     <>
       <section className="stack">
-        <div className="row between wide"><h2>Your words</h2><button className="btn main" onClick={() => setAdding(true)}><Icon name="plus" /> Add words</button></div>
+        <div className="row between wide"><h2><T>Your words</T></h2><button className="btn main" onClick={() => setAdding(true)}><Icon name="plus" /> <T>Add words</T></button></div>
         <StageBar counts={home.counts} />
       </section>
       <section className="stack">
         <div className="row wide wrap">
           <div className="tabs">
-            {([['', 'All'], ...Object.entries(STAGES)] as [Stage | '', string][]).map(([s, label]) => <button key={s} className="chip" aria-pressed={stage === s} onClick={() => (setStage(s), setFrom(0))}>{label}</button>)}
+            {([['', 'All'], ...Object.entries(STAGES)] as [Stage | '', string][]).map(([s, label]) => <button key={s} className="chip" aria-pressed={stage === s} onClick={() => (setStage(s), setFrom(0))}><T>{label}</T></button>)}
           </div>
-          <input className="grow" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search your words" aria-label="Search your words" style={{ minWidth: 160 }} />
+          <input className="grow" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('Search your words')} aria-label="Search your words" style={{ minWidth: 160 }} />
         </div>
         {picked.size > 0 && (
           <div className="panel row wrap wide" style={{ position: 'sticky', top: 8, zIndex: 5, padding: '10px 18px' }}>
             <b>{picked.size} selected</b>
-            <button className="btn" onClick={() => bulk('known')}>I know these</button><button className="btn" onClick={() => bulk('reset')}>Start over</button>
-            <button className="btn" onClick={() => bulk('suspend')}>Pause</button><button className="btn" onClick={() => bulk('resume')}>Resume</button>
+            <button className="btn" onClick={() => bulk('known')}><T>I know these</T></button><button className="btn" onClick={() => bulk('reset')}><T>Start over</T></button>
+            <button className="btn" onClick={() => bulk('suspend')}><T>Pause</T></button><button className="btn" onClick={() => bulk('resume')}><T>Resume</T></button>
             <button className="btn danger" onClick={() => bulk('delete')}>{confirmDelete ? 'Really delete?' : 'Delete'}</button>
-            <button className="btn bare" onClick={() => (setPicked(new Set()), setConfirm(false))}>Clear</button>
+            <button className="btn bare" onClick={() => (setPicked(new Set()), setConfirm(false))}><T>Clear</T></button>
           </div>
         )}
         <div className="wide">
@@ -67,7 +69,7 @@ export function YourWords() {
           {data && !words.length && <p className="empty">{q || stage ? 'Nothing matches.' : 'No words yet. Start a lesson, make a deck, or paste in words you already know.'}</p>}
         </div>
         {data && data.total > 100 && (
-          <div className="row"><button className="btn" disabled={!from} onClick={() => setFrom(from - 100)}>Previous</button><span className="soft">{from + 1} to {Math.min(from + 100, data.total)} of {data.total.toLocaleString('en')}</span><button className="btn" disabled={from + 100 >= data.total} onClick={() => setFrom(from + 100)}>Next</button></div>
+          <div className="row"><button className="btn" disabled={!from} onClick={() => setFrom(from - 100)}>Previous</button><span className="soft">{from + 1} to {Math.min(from + 100, data.total)} of {data.total.toLocaleString('en')}</span><button className="btn" disabled={from + 100 >= data.total} onClick={() => setFrom(from + 100)}><T>Next</T></button></div>
         )}
       </section>
       {adding && <Add onClose={() => setAdding(false)} />}
@@ -125,17 +127,17 @@ function Edit({ word, onClose }: { word: Word; onClose: () => void }) {
         {fields.map(([key, label, foreign]) => <label key={key} className="field">{label}<input type="text" value={String(w[key] ?? '')} lang={foreign ? tag(lang) : undefined} onChange={(e) => setW({ ...w, [key]: e.target.value })} /></label>)}
       </div>
       <div className="stack wide">
-        <h3>Picture</h3>
+        <h3><T>Picture</T></h3>
         <Picture word={w} />
         {w.picture && <span className="small soft">{credit(w.picture)}</span>}
         <form className="row wide wrap" onSubmit={(e) => (e.preventDefault(), search())}>
           <input className="grow" type="text" value={find} onChange={(e) => setFind(e.target.value)} placeholder={w.meaning.split(/[;,(]/)[0]} aria-label="Find a picture" />
-          <button className="btn" disabled={busy}>Find photos</button>
-          <label className="btn">Use my own<input type="file" accept="image/*" hidden onChange={(e) => {
+          <button className="btn" disabled={busy}><T>Find photos</T></button>
+          <label className="btn"><T>Use my own</T><input type="file" accept="image/*" hidden onChange={(e) => {
             const f = e.target.files?.[0];
             if (f) changePicture(async () => (await raw('POST', `/words/${w.id}/picture?name=${encodeURIComponent(f.name)}`, f)).json());
           }} /></label>
-          {w.picture && <button type="button" className="btn bare" onClick={() => changePicture(() => put(`/words/${w.id}/picture`))}>Remove</button>}
+          {w.picture && <button type="button" className="btn bare" onClick={() => changePicture(() => put(`/words/${w.id}/picture`))}><T>Remove</T></button>}
         </form>
         {busy && <Waiting>Searching Wikimedia Commons</Waiting>}
         {pics && (pics.length ? <div className="pics">{pics.map((p) => <button key={p.thumb} onClick={() => changePicture(() => put(`/words/${w.id}/picture`, p))} title={credit(p)}><img src={`/api/thumb?url=${encodeURIComponent(p.thumb)}`} alt={credit(p)} loading="lazy" /></button>)}</div> : <p className="soft">No photos found. Try a simpler word.</p>)}
@@ -144,7 +146,7 @@ function Edit({ word, onClose }: { word: Word; onClose: () => void }) {
         await put(`/words/${w.id}`, Object.fromEntries(fields.map(([k]) => [k, w[k]])));
         await refresh();
         onClose();
-      })}>Save</button>
+      })}><T>Save</T></button>
     </Dialog>
   );
 }

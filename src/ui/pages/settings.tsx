@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ProviderStatus, Side } from '../../core/types.ts';
 import { del, get, post, put, type Home } from '../api.ts';
 import { sideName, useApp, useLoad, useStored } from '../context.ts';
+import { T, useLabels } from '../label.tsx';
 import { Icon } from '../icons.tsx';
 import { Dialog, Waiting } from '../parts.tsx';
 import { effects, onDownload, prepareSpeech, speech } from '../speech.ts';
@@ -83,9 +84,10 @@ export function Settings() {
   const change = (body: object) => run(async () => (await put(`/languages/${lang.id}`, body), await reload(), await refresh()));
   const level = (band: number) => run(async () => (await post(`/languages/${lang.id}/level`, { band }), await refresh()));
   const { focus } = useApp();
+  const { mode } = useLabels();
   return (
     <div className="page">
-      <h1>Settings</h1>
+      <h1><T>Settings</T></h1>
       <section className="stack">
         <h2>AI</h2>
         <AiChoice />
@@ -104,39 +106,46 @@ export function Settings() {
       </section>
       <section className="stack">
         <h2>{lang.name}</h2>
-        {lang.code === 'zh' && <div className="row wrap"><span>Characters</span>{(['simplified', 'traditional'] as const).map((x) => <button key={x} className="chip" aria-pressed={lang.script === x} onClick={() => change({ script: x })}>{x === 'simplified' ? 'Simplified 汉字' : 'Traditional 漢字'}</button>)}</div>}
-        {['zh', 'fr'].includes(lang.code) && <label className="tick"><input type="checkbox" checked={s.immersion !== '0'} onChange={(e) => save({ immersion: e.target.checked ? '1' : '0' })} /><span>Ask me things in {lang.name.replace(/ \(.*/, '')}<br /><span className="small soft">Beginners see the translation underneath.</span></span></label>}
-        <label className="row">New words a day<input type="number" min={0} max={500} defaultValue={lang.newPerDay} key={lang.id} onBlur={(e) => change({ newPerDay: Number(e.target.value) })} /></label>
+        {lang.code === 'zh' && <div className="row wrap"><span><T>Characters</T></span>{(['simplified', 'traditional'] as const).map((x) => <button key={x} className="chip" aria-pressed={lang.script === x} onClick={() => change({ script: x })}>{x === 'simplified' ? 'Simplified 汉字' : 'Traditional 漢字'}</button>)}</div>}
+        <div className="stack" style={{ gap: 6 }}>
+          <label className="row wrap"><T>Language of the app</T>
+            <select value={mode} onChange={(e) => save({ immersion: { off: '0', words: '', all: '2' }[e.target.value]! })} style={{ width: 330 }}>
+              <option value="words">{lang.name.replace(/ \(.*/, '')}, as I learn the words</option><option value="off">Always {lang.native}</option><option value="all">All in {lang.name.replace(/ \(.*/, '')} now</option>
+            </select>
+          </label>
+          <span className="small soft">Buttons, labels and later the meanings of words change over once you know their words. Point at one to see it in {lang.native}. Right-click it to turn it back, or click it if it is plain text.</span>
+        </div>
+        <label className="row"><T>New words a day</T><input type="number" min={0} max={500} defaultValue={lang.newPerDay} key={lang.id} onBlur={(e) => change({ newPerDay: Number(e.target.value) })} /></label>
         <div className="stack" style={{ gap: 8 }}>
           <span>Sides you want to master. A card starts from one at random and asks for the rest.</span>
           <div className="row wrap" style={{ gap: 8 }}>
-            {sides.map((side) => <button key={side} className="chip" aria-pressed={lang.sides.includes(side)} onClick={() => change({ sides: lang.sides.includes(side) ? lang.sides.filter((x) => x !== side) : [...lang.sides, side] })}>{sideName(lang, side)}</button>)}
+            {sides.map((side) => <button key={side} className="chip" aria-pressed={lang.sides.includes(side)} onClick={() => change({ sides: lang.sides.includes(side) ? lang.sides.filter((x) => x !== side) : [...lang.sides, side] })}><T>{sideName(lang, side)}</T></button>)}
           </div>
         </div>
         {home?.level && (
           <div className="row wrap">
-            <label className="row">Level<select value={home.level.reached} onChange={(e) => level(Number(e.target.value))} style={{ width: 200 }}><option value={-1}>Level 0</option>{home.level.bands.map((b, i) => <option key={b.label} value={i}>{b.label}</option>)}</select></label>
-            <button className="btn" onClick={() => focus({ kind: 'placement' })}>Take the level test</button>
+            <label className="row"><T>Level</T><select value={home.level.reached} onChange={(e) => level(Number(e.target.value))} style={{ width: 200 }}><option value={-1}>Level 0</option>{home.level.bands.map((b, i) => <option key={b.label} value={i}>{b.label}</option>)}</select></label>
+            <button className="btn" onClick={() => focus({ kind: 'placement' })}><T>Take the level test</T></button>
           </div>
         )}
       </section>
       <section className="stack">
-        <h2>Sound</h2>
+        <h2><T>Sound</T></h2>
         <SpeechDownload />
         <label className="row">Speech recognition<select value={s.speechModel || 'small'} onChange={(e) => save({ speechModel: e.target.value })} style={{ width: 260 }}><option value="small">More accurate</option><option value="base">Faster, for older computers</option></select></label>
-        <label className="tick"><input type="checkbox" checked={s.autoplay !== '0'} onChange={(e) => save({ autoplay: e.target.checked ? '1' : '0' })} />Play sounds by themselves</label>
+        <label className="tick"><input type="checkbox" checked={s.autoplay !== '0'} onChange={(e) => save({ autoplay: e.target.checked ? '1' : '0' })} /><T>Play sounds by themselves</T></label>
         <label className="tick"><input type="checkbox" checked={s.quiet === '1'} onChange={(e) => save({ quiet: e.target.checked ? '1' : '0' })} /><span>Start in quiet mode<br /><span className="small soft">For when you can’t speak or listen. Those sides wait until you can.</span></span></label>
-        <label className="tick"><input type="checkbox" checked={fx} onChange={(e) => (setFx(e.target.checked), (effects.on = e.target.checked))} />Sound effects</label>
+        <label className="tick"><input type="checkbox" checked={fx} onChange={(e) => (setFx(e.target.checked), (effects.on = e.target.checked))} /><T>Sound effects</T></label>
       </section>
       <section className="stack">
-        <h2>Languages</h2>
-        <p className="soft">Each language keeps its own words, level, lessons and texts.</p>
+        <h2><T>Languages</T></h2>
+        <p className="soft"><T>Each language keeps its own words, level, lessons and texts.</T></p>
         <ul className="list">
           {state.languages.map((l) => (
-            <li key={l.id}><b className="grow">{l.name}</b>{l.id === lang.id ? <span className="soft">Learning now</span> : <button className="btn" onClick={() => save({ language: String(l.id) })}>Switch to it</button>}</li>
+            <li key={l.id}><b className="grow">{l.name}</b>{l.id === lang.id ? <span className="soft"><T>Learning now</T></span> : <button className="btn" onClick={() => save({ language: String(l.id) })}><T>Switch to it</T></button>}</li>
           ))}
         </ul>
-        <button className="btn" onClick={addLanguage}><Icon name="plus" /> Add a language</button>
+        <button className="btn" onClick={addLanguage}><Icon name="plus" /> <T>Add a language</T></button>
         <details>
           <summary className="soft">Restart or delete {lang.name}</summary>
           <div className="row wrap" style={{ paddingTop: 14 }}><button className="btn danger" onClick={() => setEnding('restart')}>Restart from level 0</button><button className="btn danger" onClick={() => setEnding('delete')}>Delete {lang.name}</button></div>

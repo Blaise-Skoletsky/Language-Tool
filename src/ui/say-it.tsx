@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Word } from '../core/types.ts';
 import { post } from './api.ts';
 import { sideName, tag, useApp, useStored } from './context.ts';
-import { Cue } from './cue.tsx';
+import { Cue, T } from './label.tsx';
 import { MicButton, type Answer } from './parts.tsx';
 import { chime } from './speech.ts';
 
@@ -50,14 +50,14 @@ export function SayIt({ word, parts, said, onSaid, control }: {
             <div aria-live="polite">
               <div style={{ fontWeight: 600 }}>
                 {!a && (part === 'word' ? `Say it in ${lang.name.replace(/ \(.*/, '')}` : `Say what it means in ${sideName(lang, 'meaning')}`)}
-                {a && (a.passed ? <Cue name="correct" /> : a.verdict === 'close' ? 'Close' : <Cue name="wrong" />)}
+                {a && (a.passed ? <Cue>Correct</Cue> : a.verdict === 'close' ? 'Close' : <Cue>Not quite</Cue>)}
               </div>
               {a && <div className="small soft">{a.typed ? 'You typed' : 'Heard'}: <span lang={code}>{a.heard || 'nothing'}</span></div>}
               {a?.note && <div className="small" style={{ maxWidth: 250 }}>{a.note}</div>}
               {a && !a.passed && (
                 <div className="row" style={{ gap: 14 }}>
                   <button className="btn bare" onClick={() => judge(part)} disabled={judging === part}>{judging === part ? 'Checking' : 'Ask AI'}</button>
-                  <button className="btn bare" onClick={() => onSaid(part, { ...a, passed: true, note: 'You marked this as right.' })}>I was right</button>
+                  <button className="btn bare" onClick={() => onSaid(part, { ...a, passed: true, note: 'You marked this as right.' })}><T>I was right</T></button>
                 </div>
               )}
             </div>
@@ -69,10 +69,10 @@ export function SayIt({ word, parts, said, onSaid, control }: {
       <form className="type" onSubmit={(e) => (e.preventDefault(), typed.trim() && heard(current, typed, true), setTyped(''))}>
         <input type="text" autoFocus key={current} value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Your answer" lang={current === 'word' ? tag(lang) : lang.nativeCode}
           placeholder={current === 'meaning' ? `The meaning, in ${sideName(lang, 'meaning')}` : lang.code === 'zh' ? 'Pinyin or characters. Accents are optional' : 'Accents are optional'} />
-        <button className="btn main" disabled={!typed.trim()}>Check</button>
+        <button className="btn main" disabled={!typed.trim()}><T>Check</T></button>
       </form>
     )}
-    {current && <button className="btn bare" onClick={() => setTyping(!typing)}>{typing ? 'Hide the keyboard answer' : 'Type instead'}</button>}
+    {current && <button className="btn bare" onClick={() => setTyping(!typing)}><T>{typing ? 'Hide the keyboard answer' : 'Type instead'}</T></button>}
     </>
   );
 }

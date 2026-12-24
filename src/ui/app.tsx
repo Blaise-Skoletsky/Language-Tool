@@ -3,6 +3,7 @@ import type { StepKind } from '../core/lessons.ts';
 import type { DictEntry, Language, StudyCard } from '../core/types.ts';
 import { get, post, put, type AppState, type Home } from './api.ts';
 import { Context, type AppContext, type Focus, type Page } from './context.ts';
+import { LanguageSwitch, T } from './label.tsx';
 import { Icon, type IconName } from './icons.tsx';
 import { Burst, Waiting } from './parts.tsx';
 import { chime, clip, effects, speech, speechReady, stopSound } from './speech.ts';
@@ -17,9 +18,22 @@ import { Settings, Shop } from './pages/settings.tsx';
 import { PickLanguage, Placement, Welcome } from './pages/setup.tsx';
 import { Study } from './pages/study.tsx';
 import { Talk } from './pages/talk.tsx';
+import { Write } from './pages/write.tsx';
 import { Today } from './pages/today.tsx';
 
-const NAV: [Page, string, IconName][] = [['today', 'Today', 'today'], ['cards', 'Cards', 'cards'], ['listen', 'Listen', 'listen'], ['draw', 'Draw', 'draw'], ['talk', 'Talk', 'talk'], ['read', 'Read', 'read'], ['dictionary', 'Dictionary', 'dictionary']];
+const NAV: [Page, string, IconName][] = [['today', 'Today', 'today'], ['cards', 'Cards', 'cards'], ['listen', 'Listen', 'listen'], ['draw', 'Draw', 'draw'], ['talk', 'Talk', 'talk'], ['write', 'Write', 'write'], ['read', 'Read', 'read'], ['dictionary', 'Dictionary', 'dictionary']];
+
+/** Labels that changed over since the last look. The first look only takes note. */
+function newLabels(langId: number, home: Home): string[] {
+  const key = `labels-${langId}`;
+  const before = localStorage.getItem(key);
+  const ready = Object.entries(home.labels).filter(([, l]) => l[2]).map(([english]) => english);
+  localStorage.setItem(key, JSON.stringify(ready));
+  if (before === null) return [];
+  const had = new Set<string>(JSON.parse(before));
+  // Long texts would not fit in the message.
+  return ready.filter((e) => !had.has(e) && e.length < 30 && !e.includes('{'));
+}
 
 interface Reward {
   id: number;
@@ -47,6 +61,8 @@ export function App() {
 
   const lang = state?.languages.find((l) => String(l.id) === state.settings.language) ?? state?.languages[0];
   const langId = lang?.id;
+  const languageName = useRef('');
+  languageName.current = lang?.name.replace(/ \(.*/, '') ?? '';
 
   const reload = useCallback(async () => {
     const s = await get<AppState>('/state');
@@ -80,6 +96,8 @@ export function App() {
       const h = await get<Home>(`/languages/${langId}/home`);
       setHome(h);
       setVersion((v) => v + 1);
+      const fresh = newLabels(langId, h);
+      if (fresh.length) toast(`Now in ${languageName.current}: ${fresh.slice(0, 5).join(', ')}${fresh.length > 5 ? ` and ${fresh.length - 5} more` : ''}.`);
       if (h.levelUp) {
         reward(200, true);
         toast(`You reached ${h.levelUp}!`);
@@ -171,7 +189,7 @@ export function App() {
               {state.languages.map((l) => <option key={l.id} value={l.id}>{l.name.replace(/ \(.*/, '')}</option>)}
               <option value="add">Add a language</option>
             </select>
-            {NAV.filter((n) => n[0] !== 'draw' || canDraw).map((n) => <NavButton key={n[0]} item={n} page={shown} go={go} />)}
+            {NAV.filter((n) => n[0] === 'draw' ? canDraw : n[0] === 'write' ? home?.writing : true).map((n) => <NavButton key={n[0]} item={n} page={shown} go={go} />)}
             <div className="foot">
               {home && (
                 <div className="purse" style={{ padding: '6px 8px', flexWrap: 'wrap', gap: '6px 14px' }}>
@@ -179,11 +197,12 @@ export function App() {
                   <button onClick={() => setShop(true)} title="Spend coins"><span className="coin" />{home.wallet.coins}</button>
                 </div>
               )}
+              <LanguageSwitch />
               <NavButton item={['settings', 'Settings', 'settings']} page={shown} go={go} />
             </div>
           </nav>
           <div className="stage" key={`${shown}-${drawing}-${lang.id}`}>
-            {!home && shown !== 'settings' ? <div className="page"><Waiting>Opening</Waiting></div> : { today: <Today />, cards: <Cards />, listen: <Listen />, draw: <Draw text={drawing} />, talk: <Talk />, read: <Read />, dictionary: <Dictionary />, settings: <Settings /> }[shown]}
+            {!home && shown !== 'settings' ? <div className="page"><Waiting>Opening</Waiting></div> : { today: <Today />, cards: <Cards />, listen: <Listen />, draw: <Draw text={drawing} />, talk: <Talk />, write: <Write />, read: <Read />, dictionary: <Dictionary />, settings: <Settings /> }[shown]}
           </div>
         </div>
       )}
@@ -201,5 +220,5 @@ export function App() {
 }
 
 function NavButton({ item: [id, name, icon], page, go }: { item: [Page, string, IconName]; page: Page; go: (p: Page) => void }) {
-  return <button className="nav" aria-current={page === id ? 'page' : undefined} onClick={() => go(id)}><Icon name={icon} /><span>{name}</span></button>;
+  return <button className="nav" aria-current={page === id ? 'page' : undefined} onClick={() => go(id)}><Icon name={icon} /><span><T>{name}</T></span></button>;
 }

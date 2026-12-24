@@ -1,4 +1,6 @@
 import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { answerQuestion, askQuestions, writingOpen, writings } from './writing.ts';
+import { labelsFor } from './labels.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { dirname, extname, join, normalize, sep } from 'node:path';
 import { Readable } from 'node:stream';
@@ -116,7 +118,7 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
     'GET /api/languages/:id/home': ({ id }) => ({
       counts: words.stageCounts(db, id), decks: words.listDecks(db, id), stats: stats(db, id), level: words.currentLevel(db, words.getLanguage(db, id)),
       wallet: wallet(db), streak: streak(db), levelUp: noteLevel(db, id),
-      jobs: listJobs(db, id), hasLists: !!wordList(words.getLanguage(db, id).code),
+      jobs: listJobs(db, id), hasLists: !!wordList(words.getLanguage(db, id).code), labels: labelsFor(db, opts.root, id), writing: writingOpen(db, id),
     }),
     'GET /api/languages/:id/jobs': ({ id }) => listJobs(db, id),
     'DELETE /api/jobs/:id': ({ id }) => (stopJob(db, id), {}),
@@ -339,6 +341,19 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
       return { id, turns, coins: pay(db, db.get('SELECT lang_id FROM chats WHERE id = ?', id)!.lang_id, 'talk') };
     },
     'DELETE /api/chats/:id': ({ id }) => (db.run('DELETE FROM chats WHERE id = ?', id), {}),
+
+    'GET /api/languages/:id/writing': ({ id }) => writings(db, id),
+    'POST /api/languages/:id/writing': async ({ id }) => {
+      if (!writings(db, id).next.length) await askQuestions(db, id);
+      return writings(db, id);
+    },
+    'POST /api/writing/:id': async ({ id, body }) => {
+      const writing = await answerQuestion(db, id, String(body.answer ?? ''));
+      const langId = db.get('SELECT lang_id FROM writings WHERE id = ?', id)!.lang_id as number;
+      topUp(db, opts.root, langId);
+      return { writing, coins: writing.feedback!.fits ? pay(db, langId, 'write') : 0 };
+    },
+    'DELETE /api/writing/:id': ({ id }) => (db.run('DELETE FROM writings WHERE id = ?', id), {}),
 
     'GET /api/languages/:id/texts': ({ id }) => ({ texts: listTexts(db, id), links: listLinks(db, id), preparing: preparing(db) }),
     'POST /api/languages/:id/texts': async ({ id, body }) => {

@@ -99,6 +99,16 @@ CREATE TABLE IF NOT EXISTS drawings (
   last INTEGER NOT NULL, best INTEGER NOT NULL, times INTEGER NOT NULL, days INTEGER NOT NULL, due INTEGER NOT NULL,
   PRIMARY KEY (lang_id, char)
 );
+-- The app's own text for languages without a file of labels.
+CREATE TABLE IF NOT EXISTS ui_labels (
+  lang_id INTEGER NOT NULL REFERENCES languages(id) ON DELETE CASCADE, english TEXT NOT NULL, text TEXT NOT NULL,
+  reading TEXT NOT NULL, words TEXT NOT NULL, PRIMARY KEY (lang_id, english)
+);
+CREATE TABLE IF NOT EXISTS writings (
+  id INTEGER PRIMARY KEY, lang_id INTEGER NOT NULL REFERENCES languages(id) ON DELETE CASCADE,
+  question TEXT NOT NULL, reading TEXT NOT NULL, translation TEXT NOT NULL, sentences INTEGER NOT NULL, created INTEGER NOT NULL,
+  answer TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '', answered INTEGER NOT NULL DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS lookups (lang TEXT NOT NULL, term TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (lang, term));
 CREATE TABLE IF NOT EXISTS links (
   id INTEGER PRIMARY KEY, lang_id INTEGER NOT NULL REFERENCES languages(id) ON DELETE CASCADE,
@@ -114,6 +124,8 @@ const ADDED: [string, string, string][] = [
   ['words', 'heard', 'INTEGER NOT NULL DEFAULT 0'],
   // 1 while a word waits for its lesson. It is already described, but not yet in the cards.
   ['words', 'prepared', 'INTEGER NOT NULL DEFAULT 0'],
+  // What the word means in the language being learned. '-' means the AI had no good one.
+  ['words', 'definition', "TEXT NOT NULL DEFAULT ''"],
 ];
 
 export type Row = Record<string, any>;

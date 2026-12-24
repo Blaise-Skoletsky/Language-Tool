@@ -42,7 +42,9 @@ test('the placement test sets the level and moves the path', async () => {
     const { level } = await call('POST', `/api/languages/${id}/placement/done`, { answers });
     assert.equal(level.label, label);
     const p = await call('GET', `/api/languages/${id}/path`);
-    assert.ok(p.current > 5);
+    // Only the app's own words are still in the way. After them the path goes on at the level.
+    const at = p.units.find((u: any) => u.number === p.current);
+    assert.equal(at.topic, 'app');
     const open = p.units.flatMap((u: any) => u.lessons).filter((l: any) => l.state === 'open');
     assert.equal(open.length, 1);
   }

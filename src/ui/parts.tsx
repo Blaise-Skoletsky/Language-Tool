@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import type { GlossEntry, Language, Side, Stage, Token, Verdict, Word } from '../core/types.ts';
 import { get, post } from './api.ts';
 import { STAGES, useApp, tag, glyphs } from './context.ts';
+import { LanguageSwitch, Meaning, T } from './label.tsx';
 import { Icon } from './icons.tsx';
 import { clip, hear, pace, record, say, setPace, type Take, type VoiceKind } from './speech.ts';
 
@@ -321,22 +322,22 @@ function WordPopup({ token, at, sentence, onClose }: { token: Token; at: DOMRect
             <SoundButton onPlay={play} slow label="Hear it slowly" />
           </div>
         </div>
-        {shown.meaning && <p style={{ fontSize: 18 }}>{shown.meaning}</p>}
+        {shown.meaning && <p style={{ fontSize: 18 }}><Meaning word={word ?? shown} /></p>}
         {here && <p style={shown.meaning ? undefined : { fontSize: 18 }}>{shown.meaning ? <span className="soft">Here: </span> : null}{here}</p>}
         {(looking || asking) && !shown.meaning && !here && <span className="row soft"><span className="spin" /> Looking it up</span>}
-        {!looking && !asking && !shown.meaning && !here && <button className="btn" onClick={explain}>Look it up with AI</button>}
+        {!looking && !asking && !shown.meaning && !here && <button className="btn" onClick={explain}><T>Look it up with AI</T></button>}
         {word?.notes && <p className="small soft">{word.notes}</p>}
         <VoiceNote kind={voice} />
         <div className="row wide wrap" style={{ gap: 8 }}>
           {word ? (
-            <span className="row small" style={{ gap: 8 }}><WordRing word={word} size={26} width={12} /> {STAGES[word.stage]}{word.assumed ? ', from your level' : ''}</span>
+            <span className="row small" style={{ gap: 8 }}><WordRing word={word} size={26} width={12} /> <T>{STAGES[word.stage]}</T>{word.assumed ? ', from your level' : ''}</span>
           ) : (
-            entry && <button className="btn main" onClick={() => add(false)}>Save as card</button>
+            entry && <button className="btn main" onClick={() => add(false)}><T>Save as card</T></button>
           )}
-          {(!word || word.stage !== 'known') && <button className="btn bare" onClick={() => add(true)}>I know this</button>}
-          {(shown.meaning && !here && !asking) && <button className="btn bare" onClick={explain}>Explain it here</button>}
+          {(!word || word.stage !== 'known') && <button className="btn bare" onClick={() => add(true)}><T>I know this</T></button>}
+          {(shown.meaning && !here && !asking) && <button className="btn bare" onClick={explain}><T>Explain it here</T></button>}
           {asking && shown.meaning && <span className="spin" />}
-          <button className="btn bare" onClick={() => (onClose(), openWord(shown.term))}>Dictionary</button>
+          <button className="btn bare" onClick={() => (onClose(), openWord(shown.term))}><T>Dictionary</T></button>
         </div>
       </div>
     </div>,
@@ -404,6 +405,7 @@ export function FocusScreen({ progress, tools, children, onClose }: { progress?:
         <button className="btn icon-btn" aria-label="Close" title="Close" onClick={onClose}><Icon name="close" /></button>
         {progress === undefined ? <span className="grow" /> : <div className="bar" role="progressbar" aria-valuenow={Math.round(progress * 100)}><i style={{ width: `${progress * 100}%` }} /></div>}
         {tools}
+        <LanguageSwitch />
       </header>
       <main>{children}</main>
     </section>

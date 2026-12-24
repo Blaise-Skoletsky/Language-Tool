@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { GrammarExercise, GrammarLesson } from '../../core/grammar.ts';
 import { post } from '../api.ts';
 import { glyphs, tag, useApp, useKeys, useLoad } from '../context.ts';
-import { Cue } from '../cue.tsx';
+import { Cue, T } from '../label.tsx';
 import { Burst, FocusScreen, SoundButton, Text, Waiting } from '../parts.tsx';
 import { chime, clip, say, speechReady, stopSound } from '../speech.ts';
 
@@ -32,7 +32,7 @@ export function Grammar({ unit }: { unit: number }) {
   }
   return (
     <FocusScreen onClose={close} progress={won !== null ? 1 : queue.length ? Math.max(0, at) / queue.length : 0}>
-      {error && <div className="win"><p className="error">{error}</p><button className="btn main" onClick={again}>Try again</button></div>}
+      {error && <div className="win"><p className="error">{error}</p><button className="btn main" onClick={again}><T>Try again</T></button></div>}
       {!data && !error && <Waiting>Writing this lesson. It is saved, so it opens at once next time</Waiting>}
       {data && won === null && at < 0 && (
         <article className="lesson">
@@ -52,7 +52,7 @@ export function Grammar({ unit }: { unit: number }) {
               </div>
             ))}
           </div>
-          <button className="btn main big" onClick={() => setAt(0)}>Practise it</button>
+          <button className="btn main big" onClick={() => setAt(0)}><T>Practise it</T></button>
         </article>
       )}
       {won === null && at >= 0 && queue[at] && <Exercise key={at} item={queue[at]} onDone={next} />}
@@ -60,7 +60,7 @@ export function Grammar({ unit }: { unit: number }) {
         <div className="win">
           <h1>{data.title}</h1>
           <p className="soft">{slips ? `Done, with ${slips} to look at again along the way.` : 'Done, without a mistake.'} You can open it again from the path.</p>
-          <button className="btn main big" onClick={close}>Done</button>
+          <button className="btn main big" onClick={close}><T>Done</T></button>
         </div>
       )}
     </FocusScreen>
@@ -91,7 +91,7 @@ function Exercise({ item, onDone }: { item: GrammarExercise; onDone: (right: boo
   });
   return (
     <>
-      <h2><Cue name={item.kind === 'gap' ? 'fill' : 'order'} /></h2>
+      <h2><Cue>{item.kind === 'gap' ? 'Fill the gap' : 'Put the words in order'}</Cue></h2>
       <div className={`card ${result === null ? '' : result ? 'right' : 'shake'}`}>
         <div className="face" style={{ minHeight: 150 }}>
           {(item.kind === 'gap' || result !== null) && <div style={{ fontSize: 28 }} lang={tag(lang)}>{result === null ? glyphs(lang, item.prompt) : <Text text={whole} />}</div>}
@@ -110,7 +110,7 @@ function Exercise({ item, onDone }: { item: GrammarExercise; onDone: (right: boo
           <div className="pieces">{pieces.map((c, i) => !picked.includes(i) && <button key={i} className="btn" lang={tag(lang)} onClick={() => pick(i)}>{glyphs(lang, c)}</button>)}</div>
         </>
       )}
-      {result !== null && <button className="btn main big" onClick={() => onDone(result)}><Cue name="next" /></button>}
+      {result !== null && <button className="btn main big" onClick={() => onDone(result)}><Cue>Next</Cue></button>}
     </>
   );
 }

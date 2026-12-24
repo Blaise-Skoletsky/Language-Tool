@@ -3,7 +3,7 @@ import type { Difficulty, FoundText, Question, ReadingText, Token } from '../../
 import { del, get, post } from '../api.ts';
 import { useApp, useLoad, useStored, tag, glyphs } from '../context.ts';
 import { Icon } from '../icons.tsx';
-import { Cue } from '../cue.tsx';
+import { Cue, T } from '../label.tsx';
 import { Dialog, Pace, Text, VoiceNote, Waiting } from '../parts.tsx';
 import { chime, clip, say, speechReady, stopSound, type VoiceKind } from '../speech.ts';
 
@@ -50,13 +50,13 @@ export function Read() {
   return (
     <div className="page">
       <section className="stack">
-        <h1>Read</h1>
-        <p className="soft">Texts are prepared for you as you go and kept on this computer.</p>
+        <h1><T>Read</T></h1>
+        <p className="soft"><T>Texts are prepared for you as you go and kept on this computer.</T></p>
         {data?.preparing && <Waiting>Getting more ready in the background</Waiting>}
       </section>
       <div className="grid2">
         <section className="stack">
-          <h2>Written for you</h2>
+          <h2><T>Written for you</T></h2>
           {data && !data.texts.length && <p className="empty">{data.preparing ? 'The first ones are on their way.' : 'Nothing here yet. Ask for a text below.'}</p>}
           <ul className="list">
             {data?.texts.map((t) => (
@@ -69,8 +69,8 @@ export function Read() {
           </ul>
         </section>
         <section className="stack">
-          <h2>Real texts from the web</h2>
-          {data && !data.links.length && <p className="empty">News, stories and blogs near your level show up here.</p>}
+          <h2><T>Real texts from the web</T></h2>
+          {data && !data.links.length && <p className="empty"><T>News, stories and blogs near your level show up here.</T></p>}
           <ul className="list">
             {data?.links.map((l) => (
               <li key={l.id} style={{ alignItems: 'flex-start' }}>
@@ -91,15 +91,15 @@ export function Read() {
         </section>
       </div>
       <section className="panel stack">
-        <h2>Want something else?</h2>
+        <h2><T>Want something else?</T></h2>
         <input type="text" value={topic} onChange={(e) => setTopic(e.target.value)} aria-label="Topic" placeholder="A ghost story, the history of tea, football. Or leave it empty for a surprise" />
         <div className="row wrap wide">
           <select aria-label="Length" value={length} onChange={(e) => setLength(Number(e.target.value))} style={{ width: 150 }}>
             <option value={60}>Very short</option><option value={120}>Short</option><option value={250}>Medium</option><option value={450}>Long</option>
           </select>
-          <button className="btn main" onClick={write} disabled={!!busy}>Write me a text</button>
-          <button className="btn" onClick={find} disabled={!!busy}>Find real texts online</button>
-          <button className="btn bare" onClick={() => setPasting(true)}>Paste my own</button>
+          <button className="btn main" onClick={write} disabled={!!busy}><T>Write me a text</T></button>
+          <button className="btn" onClick={find} disabled={!!busy}><T>Find real texts online</T></button>
+          <button className="btn bare" onClick={() => setPasting(true)}><T>Paste my own</T></button>
         </div>
         {busy && <Waiting>{busy === 'write' ? 'Writing with the words you know. This can take a minute' : 'Searching the web and checking how much you can read. This can take a few minutes'}</Waiting>}
       </section>
@@ -110,7 +110,7 @@ export function Read() {
 
 function State({ finished, opened }: { finished: boolean; opened: boolean }) {
   if (finished) return <span style={{ color: 'var(--right)' }} title="Read"><Icon name="check" /></span>;
-  return opened ? null : <span className="chip on small" style={{ cursor: 'default' }}>New</span>;
+  return opened ? null : <span className="chip on small" style={{ cursor: 'default' }}><T>New</T></span>;
 }
 
 function Paste({ onClose, onOpen }: { onClose: () => void; onOpen: (t: Open) => void }) {
@@ -119,9 +119,9 @@ function Paste({ onClose, onOpen }: { onClose: () => void; onOpen: (t: Open) => 
   const [body, setBody] = useState('');
   return (
     <Dialog title="Read your own text" onClose={onClose}>
-      <label className="field">Title<input type="text" value={title} onChange={(e) => setTitle(e.target.value)} lang={tag(lang)} /></label>
-      <label className="field">Text<textarea rows={9} value={body} onChange={(e) => setBody(e.target.value)} lang={tag(lang)} /></label>
-      <button className="btn main" disabled={!body.trim()} onClick={() => run(async () => onOpen(await post(`/languages/${lang.id}/texts`, { title, body })))}>Open</button>
+      <label className="field"><T>Title</T><input type="text" value={title} onChange={(e) => setTitle(e.target.value)} lang={tag(lang)} /></label>
+      <label className="field"><T>Text</T><textarea rows={9} value={body} onChange={(e) => setBody(e.target.value)} lang={tag(lang)} /></label>
+      <button className="btn main" disabled={!body.trim()} onClick={() => run(async () => onOpen(await post(`/languages/${lang.id}/texts`, { title, body })))}><T>Open</T></button>
     </Dialog>
   );
 }
@@ -169,7 +169,7 @@ function Reader({ open: first, onClose }: { open: Open; onClose: () => void }) {
   return (
     <div className="page">
       <div className="row between wrap">
-        <button className="btn" onClick={onClose}>All texts</button>
+        <button className="btn" onClick={onClose}><T>All texts</T></button>
         <div className="row wrap">
           {lang.code === 'zh' && (
             <select aria-label="Pinyin" value={ruby} onChange={(e) => setRuby(e.target.value as typeof ruby)} style={{ width: 215 }}>
@@ -177,7 +177,7 @@ function Reader({ open: first, onClose }: { open: Open; onClose: () => void }) {
             </select>
           )}
           <Pace />
-          <button className="btn" onClick={readAloud}><Icon name="sound" /> <Cue name={reading === null ? 'readMe' : 'stop'} /></button>
+          <button className="btn" onClick={readAloud}><Icon name="sound" /> <Cue>{reading === null ? 'Read it to me' : 'Stop'}</Cue></button>
         </div>
       </div>
       <article className="stack">
@@ -186,8 +186,8 @@ function Reader({ open: first, onClose }: { open: Open; onClose: () => void }) {
         {reading !== null && <VoiceNote kind={voice} />}
         <div className="legend soft">
           <span>You know about {Math.round(open.coverage * 100)}% of this.</span>
-          <span><i style={{ background: 'var(--written)' }} />New to you</span><span><i style={{ background: 'var(--reading)' }} />Just started</span>
-          <span>Click a word for its meaning and sound.</span>
+          <span><i style={{ background: 'var(--written)' }} />New to you</span><span><i style={{ background: 'var(--reading)' }} /><T>Just started</T></span>
+          <span><T>Click a word for its meaning and sound.</T></span>
         </div>
         <div className={`reader ${ruby !== 'none' && lang.code === 'zh' ? 'ruby' : ''}`}>
           {text.sentences.map((s, i) => (
@@ -206,9 +206,9 @@ function Reader({ open: first, onClose }: { open: Open; onClose: () => void }) {
       </article>
       <Quiz text={text} />
       <section className="panel stack">
-        <h2>{finished ? 'You’ve read this' : <Cue name="hard" />}</h2>
-        {finished ? <button className="btn main" onClick={onClose}>Read something else</button> : (
-          <div className="row wrap"><button className="btn" onClick={() => finish('easy')}><Cue name="tooEasy" /></button><button className="btn main" onClick={() => finish('right')}><Cue name="justRight" /></button><button className="btn" onClick={() => finish('hard')}><Cue name="tooHard" /></button></div>
+        <h2>{finished ? 'You’ve read this' : <Cue>How hard was it?</Cue>}</h2>
+        {finished ? <button className="btn main" onClick={onClose}><T>Read something else</T></button> : (
+          <div className="row wrap"><button className="btn" onClick={() => finish('easy')}><Cue>Too easy</Cue></button><button className="btn main" onClick={() => finish('right')}><Cue>About right</Cue></button><button className="btn" onClick={() => finish('hard')}><Cue>Too hard</Cue></button></div>
         )}
       </section>
     </div>
@@ -234,9 +234,9 @@ function Quiz({ text }: { text: ReadingText }) {
   const right = questions.filter((q, i) => picked[i] === q.answer).length;
   return (
     <section className="stack">
-      <h2><Cue name="questions" /></h2>
+      <h2><Cue>Questions about the text</Cue></h2>
       {busy && <Waiting>Writing questions about this text</Waiting>}
-      {error && <div className="row wrap"><span className="error">{error}</span><button className="btn" onClick={load}>Try again</button></div>}
+      {error && <div className="row wrap"><span className="error">{error}</span><button className="btn" onClick={load}><T>Try again</T></button></div>}
       {questions.map((q, i) => (
         <div key={i} className="stack wide" style={{ gap: 8 }}>
           <div style={{ fontSize: 21 }}><Text text={q.question} /></div>
@@ -249,7 +249,7 @@ function Quiz({ text }: { text: ReadingText }) {
           </div>
         </div>
       ))}
-      {questions.length > 0 && Object.keys(picked).length === questions.length && <p>{right} / {questions.length} {right === questions.length && <Cue name="well" />}</p>}
+      {questions.length > 0 && Object.keys(picked).length === questions.length && <p>{right} / {questions.length} {right === questions.length && <Cue>Well done</Cue>}</p>}
     </section>
   );
 }

@@ -33,7 +33,7 @@ export function toWord(db: Db, r: Row): Word {
     .sort((a, b) => SIDES.indexOf(a.side) - SIDES.indexOf(b.side));
   return {
     id: r.id, langId: r.lang_id, kind: r.kind, term: r.term, reading: r.reading, meaning: r.meaning, example: r.example,
-    exampleReading: r.example_reading, exampleMeaning: r.example_meaning, notes: r.notes, emoji: r.emoji, stage: r.stage,
+    exampleReading: r.example_reading, exampleMeaning: r.example_meaning, notes: r.notes, definition: r.definition === '-' ? '' : r.definition, emoji: r.emoji, stage: r.stage,
     assumed: !!r.assumed, suspended: !!r.suspended, audio: media(r, 'audio'), picture: media(r, 'picture'), sides,
   };
 }
@@ -176,6 +176,7 @@ export function editWord(db: Db, id: number, input: Partial<NewWord>): Word {
       `UPDATE words SET term = ?, key = ?, reading = ?, meaning = ?, example = ?, example_reading = ?, example_meaning = ?, notes = ?, emoji = ?, rough = 0 WHERE id = ?`,
       term, keyOf(term, lang.code), clean(next.reading), clean(next.meaning), clean(next.example), clean(next.exampleReading), clean(next.exampleMeaning), clean(next.notes), clean(next.emoji), id,
     );
+    if (term !== old.term || next.meaning !== old.meaning) db.run("UPDATE words SET definition = '' WHERE id = ?", id);
     if (term !== old.term) db.run("UPDATE words SET audio_id = NULL, audio_hint = '', audio_checked = 0 WHERE id = ?", id);
     syncSkills(db, id);
     return getWord(db, id);
@@ -204,7 +205,7 @@ export function restart(db: Db, langId: number): void {
     db.run('DELETE FROM words WHERE lang_id = ? AND assumed = 1 AND id NOT IN (SELECT word_id FROM deck_words)', langId);
     for (const w of db.all('SELECT id FROM words WHERE lang_id = ?', langId)) assume(db, w.id, false);
     db.run('DELETE FROM reviews WHERE word_id IN (SELECT id FROM words WHERE lang_id = ?)', langId);
-    for (const table of ['checkpoints', 'chats', 'texts', 'links', 'steps', 'drawings']) db.run(`DELETE FROM ${table} WHERE lang_id = ?`, langId);
+    for (const table of ['checkpoints', 'chats', 'texts', 'links', 'steps', 'drawings', 'writings']) db.run(`DELETE FROM ${table} WHERE lang_id = ?`, langId);
     // Sentences the app wrote for listening fitted the old level.
     db.run("DELETE FROM words WHERE lang_id = ? AND kind = 'sentence' AND suspended = 1 AND id NOT IN (SELECT word_id FROM deck_words)", langId);
     db.run('UPDATE words SET heard = 0 WHERE lang_id = ?', langId);
@@ -276,7 +277,8 @@ export function chooseLevel(db: Db, lang: Language, band: number, unsure: string
   db.tx(() => {
     const keep = new Set<string>();
     for (const w of list.words) {
-      if (w.band < 0 || w.band > band) continue;
+      // The app's own words come early on the path, so the ones that belong to no level count from the third.
+      if ((w.band < 0 ? 2 : w.band) > band) continue;
       const key = keyOf(w.term, lang.code);
       if (skip.has(key)) continue;
       keep.add(key);

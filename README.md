@@ -20,7 +20,9 @@ The first lessons, flashcards, Anki decks, drawing and the Chinese dictionary wo
 - **A path of lessons.** New words, drawing, listening, grammar, reading and talking take turns, from level 0. Most units gather words on a topic such as food or travel. Skip any part you like. A level test, or picking your level, moves you ahead.
 - **Grammar.** Short lessons that compare each point with your own language, with exercises.
 - **Listen, Talk, Read.** Sentences, conversations and texts written around your words, and real texts from the web that open in the app. Read-aloud runs from 0.5x to 2x, and each text ends with questions.
-- **Drawing.** Watch the strokes of a Chinese character, trace it, then draw it from memory for a score.
+- **Write.** Once you know about 60 words, the app asks questions and you type the answers. They grow from one sentence to long texts, and each comes back corrected, with a better way to say it. For Chinese, pinyin without tones is fine.
+- **Drawing.** Watch the strokes of a Chinese character, trace it, then draw it from memory for a score. Shaky lines are fine: place, direction and order are what count.
+- **An app that changes language with you.** An early unit teaches the app's own words. Each button and label switches to the language you're learning once you know its words, and later the meanings of words do too. Point at one to see it in English, right-click to turn it back, or use the switch by the menu to turn everything back.
 - **Dictionary.** Look up any word, with examples, sound and links to other dictionaries. In any text, click a word for its meaning and its sound button.
 - **Simplified or traditional** characters, for the same words and progress.
 - **Several languages,** each with its own progress.
@@ -66,6 +68,6 @@ Pushing a tag such as `v0.1.0` builds the installer and adds it to Releases.
 | `src/ui` | The screens |
 | `src/main` | The Electron window |
 | `skills/anki-deck` | The instructions the AI follows to write cards |
-| `data` | Word lists, their topics (`scripts/build-topics.mjs`) and the hand-made first lessons |
+| `data` | Word lists, their topics (`scripts/build-topics.mjs`), the hand-made first lessons, and the app's own text in Chinese and French (`labels.txt`) |
 
 Code is under the Apache License 2.0. See [THIRD-PARTY.md](THIRD-PARTY.md) for everything else.

@@ -35,6 +35,34 @@ export interface SideState {
   due: number;
 }
 
+/** The app's own text: English label to its text and reading in the language being learned, and whether the learner knows its words. */
+export type Labels = Record<string, [text: string, reading: string, ready: boolean]>;
+
+export interface WritingFeedback {
+  /** The answer in the normal script, for one that was typed in pinyin. */
+  written: string;
+  fits: boolean;
+  praise: string;
+  corrected: string;
+  fixes: { wrong: string; right: string; why: string }[];
+  better: string;
+  betterMeaning: string;
+  used: string[];
+}
+
+/** A question to answer in writing, with the answer once there is one. */
+export interface Writing {
+  id: number;
+  question: string;
+  reading: string;
+  translation: string;
+  /** About how many sentences the answer should have. */
+  sentences: number;
+  answer: string;
+  answered: number;
+  feedback: WritingFeedback | null;
+}
+
 export interface Word {
   id: number;
   langId: number;
@@ -46,6 +74,8 @@ export interface Word {
   exampleReading: string;
   exampleMeaning: string;
   notes: string;
+  /** What it means, in the language being learned. Empty until the learner is far enough. */
+  definition: string;
   emoji: string;
   stage: Stage;
   /** Counted as known because of the chosen level, not because it was tested. */

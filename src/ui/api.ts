@@ -1,4 +1,4 @@
-import type { Deck, Job, Language, Level, StageCounts } from '../core/types.ts';
+import type { Deck, Job, Labels, Language, Level, StageCounts } from '../core/types.ts';
 
 export class ApiError extends Error {}
 
@@ -42,4 +42,7 @@ export interface Home {
   levelUp: string | null;
   jobs: Job[];
   hasLists: boolean;
+  labels: Labels;
+  /** Enough words are started to write with. */
+  writing: boolean;
 }

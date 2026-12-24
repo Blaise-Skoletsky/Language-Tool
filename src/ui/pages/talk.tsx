@@ -3,6 +3,7 @@ import type { PathUnit } from '../../core/lessons.ts';
 import type { ChatTurn, Difficulty, GlossEntry } from '../../core/types.ts';
 import { del, get, post } from '../api.ts';
 import { plural, useApp, useLoad, useStored, tag, glyphs } from '../context.ts';
+import { T, useT } from '../label.tsx';
 import { Icon } from '../icons.tsx';
 import { MicButton, Pace, SoundButton, Text, VoiceNote, Waiting } from '../parts.tsx';
 import { say, stopSound, type VoiceKind } from '../speech.ts';
@@ -29,26 +30,26 @@ export function Talk() {
   return (
     <div className="page">
       <section className="stack">
-        <h1>What shall we talk about?</h1>
-        <p className="soft">You get questions built from words you know. Answer aloud or type. Mistakes are explained as you go, and words you use well count towards your cards.</p>
+        <h1><T>What shall we talk about?</T></h1>
+        <p className="soft"><T>You get questions built from words you know. Answer aloud or type. Mistakes are explained as you go, and words you use well count towards your cards.</T></p>
         {starting ? <Waiting>Starting the conversation</Waiting> : (
           <>
-            <div className="row wrap" style={{ gap: 8 }}>{[...(unit ? [unit] : []), ...TOPICS].map((t) => <button key={t} className="chip" onClick={() => start(t)}>{t}</button>)}</div>
+            <div className="row wrap" style={{ gap: 8 }}>{[...(unit ? [unit] : []), ...TOPICS].map((t) => <button key={t} className="chip" onClick={() => start(t)}><T>{t}</T></button>)}</div>
             <form className="row wide" onSubmit={(e) => (e.preventDefault(), start(topic))}>
               <input type="text" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Or set a scene: you are a landlord and I want to rent a flat" aria-label="Topic" />
-              <button className="btn main" disabled={!topic.trim()}>Start</button>
+              <button className="btn main" disabled={!topic.trim()}><T>Start</T></button>
             </form>
           </>
         )}
       </section>
       {!!chats?.length && (
         <section className="stack">
-          <h2>Earlier conversations</h2>
+          <h2><T>Earlier conversations</T></h2>
           <ul className="list">
             {chats.map((c) => (
               <li key={c.id}>
-                <div className="grow"><h3>{c.topic || 'Open conversation'}</h3><span className="small soft">{new Date(c.created).toLocaleDateString([], { day: 'numeric', month: 'long' })}, {plural(c.turns, 'reply', 'replies')}</span></div>
-                <button className="btn" onClick={() => run(async () => setChat(await get(`/chats/${c.id}`)))}>Continue</button>
+                <div className="grow"><h3>{c.topic ? <T>{c.topic}</T> : 'Open conversation'}</h3><span className="small soft">{new Date(c.created).toLocaleDateString([], { day: 'numeric', month: 'long' })}, {plural(c.turns, 'reply', 'replies')}</span></div>
+                <button className="btn" onClick={() => run(async () => setChat(await get(`/chats/${c.id}`)))}><T>Continue</T></button>
                 <button className="btn icon-btn" aria-label="Delete conversation" onClick={() => run(async () => (await del(`/chats/${c.id}`), again()))}><Icon name="trash" /></button>
               </li>
             ))}
@@ -64,6 +65,7 @@ function Chat({ chat, onClose }: { chat: { id: number; turns: ChatTurn[] }; onCl
   const [turns, setTurns] = useState(chat.turns);
   const [sending, setSending] = useState('');
   const [typed, setTyped] = useState('');
+  const t = useT();
   const [earOnly, setEarOnly] = useStored('talk-ear', false);
   const end = useRef<HTMLDivElement>(null);
   const last = turns.at(-1);
@@ -90,8 +92,8 @@ function Chat({ chat, onClose }: { chat: { id: number; turns: ChatTurn[] }; onCl
   return (
     <div className="talk">
       <div className="row between">
-        <button className="btn" onClick={onClose}>End conversation</button>
-        <button className="chip" aria-pressed={earOnly} onClick={() => setEarOnly(!earOnly)}><Icon name="eye" /> Listen before reading</button>
+        <button className="btn" onClick={onClose}><T>End conversation</T></button>
+        <button className="chip" aria-pressed={earOnly} onClick={() => setEarOnly(!earOnly)}><Icon name="eye" /> <T>Listen before reading</T></button>
         <Pace />
       </div>
       <div className="turns" aria-live="polite">
@@ -101,8 +103,8 @@ function Chat({ chat, onClose }: { chat: { id: number; turns: ChatTurn[] }; onCl
       </div>
       <form className="composer" onSubmit={(e) => (e.preventDefault(), send(typed, false))}>
         <MicButton lang={lang.code} disabled={!!sending} onHeard={(t) => send(t, true)} />
-        <input type="text" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Speak, or type your answer" aria-label="Your answer" lang={tag(lang)} />
-        <button className="btn main" disabled={!typed.trim() || !!sending}>Send</button>
+        <input type="text" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={t('Speak, or type your answer')} aria-label="Your answer" lang={tag(lang)} />
+        <button className="btn main" disabled={!typed.trim() || !!sending}><T>Send</T></button>
       </form>
     </div>
   );
@@ -135,7 +137,7 @@ function Turn({ turn, hide, speak, onRate }: { turn: ChatTurn; hide: boolean; sp
             <p className="small soft">{turn.correction.note}</p>
             <div className="row" style={{ gap: 4 }}>
               <SoundButton onPlay={(r) => say(turn.correction!.corrected, lang, { rate: r })} />
-              {!saved.includes('fix') && <button className="btn bare" onClick={() => save('fix', { term: turn.correction!.corrected, kind: 'sentence', notes: turn.correction!.note }, 'Corrections')}>Save as card</button>}
+              {!saved.includes('fix') && <button className="btn bare" onClick={() => save('fix', { term: turn.correction!.corrected, kind: 'sentence', notes: turn.correction!.note }, 'Corrections')}><T>Save as card</T></button>}
             </div>
           </div>
         )}
@@ -153,9 +155,9 @@ function Turn({ turn, hide, speak, onRate }: { turn: ChatTurn; hide: boolean; sp
       <div className="row wrap" style={{ gap: 6 }}>
         <SoundButton onPlay={play} />
         <SoundButton onPlay={play} slow label="Hear it slowly" />
-        <button className="btn bare" onClick={() => hidden ? setShown(true) : setHelp(!help)}>{hidden ? 'Show text' : help ? 'Hide translation' : 'Translate'}</button>
-        <span className="soft small">Level:</span>
-        {(['easy', 'right', 'hard'] as const).map((r) => <button key={r} className={`chip small ${turn.rating === r ? 'on' : ''}`} onClick={() => onRate(r)}>{{ easy: 'Too easy', right: 'About right', hard: 'Too hard' }[r]}</button>)}
+        <button className="btn bare" onClick={() => hidden ? setShown(true) : setHelp(!help)}><T>{hidden ? 'Show text' : help ? 'Hide translation' : 'Translate'}</T></button>
+        <span className="soft small"><T>Level</T></span>
+        {(['easy', 'right', 'hard'] as const).map((r) => <button key={r} className={`chip small ${turn.rating === r ? 'on' : ''}`} onClick={() => onRate(r)}><T>{{ easy: 'Too easy', right: 'About right', hard: 'Too hard' }[r]}</T></button>)}
       </div>
       <VoiceNote kind={voice} />
       {!hidden && turn.newWords.length > 0 && (

@@ -3,7 +3,7 @@ import type { ListenItem } from '../../core/listening.ts';
 import { get, post } from '../api.ts';
 import { useApp, useKeys, useLoad, tag } from '../context.ts';
 import { Icon } from '../icons.tsx';
-import { Cue } from '../cue.tsx';
+import { Cue, T } from '../label.tsx';
 import { Burst, MicButton, Pace, Practice, SoundButton, Text, VoiceNote, Waiting, type Answer } from '../parts.tsx';
 import { chime, clip, say, stopSound, type VoiceKind } from '../speech.ts';
 
@@ -46,7 +46,7 @@ export function Listen() {
           <div className="emoji">🎧</div>
           <h1>{data.length ? `${right} of ${data.length} understood` : 'No sentences to listen to yet'}</h1>
           <p className="soft">{data.length ? 'New sentences are ready whenever you want more.' : 'The app can write some around the words you know.'}</p>
-          <div className="row"><button className="btn main big" onClick={write}>{data.length ? 'Keep going' : 'Write some sentences'}</button><button className="btn big" onClick={close}>Done</button></div>
+          <div className="row"><button className="btn main big" onClick={write}><T>{data.length ? 'Keep going' : 'Write some sentences'}</T></button><button className="btn big" onClick={close}><T>Done</T></button></div>
         </div>
       ))}
     </Practice>
@@ -91,7 +91,7 @@ function Item({ item, onDone }: { item: ListenItem; onDone: (ok: boolean) => voi
   });
   return (
     <>
-      <h2><Cue name={item.dictation ? 'repeat' : 'said'} /></h2>
+      <h2><Cue>{item.dictation ? 'Repeat or type what you hear' : 'What did they say?'}</Cue></h2>
       <div className={`card ${result === null ? '' : result ? 'right' : 'shake'}`}>
         <div className="face">
           <div className="row">
@@ -114,9 +114,9 @@ function Item({ item, onDone }: { item: ListenItem; onDone: (ok: boolean) => voi
           <form className="row" style={{ width: 'min(560px, 100%)' }} onSubmit={(e) => (e.preventDefault(), check(typed, true))}>
             <MicButton lang={lang.code} onHeard={check} />
             <input type="text" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={lang.code === 'zh' ? 'Or type it, in characters or pinyin' : 'Or type it here'} aria-label="What you heard" lang={tag(lang)} />
-            <button className="btn" disabled={!typed.trim()}>Check</button>
+            <button className="btn" disabled={!typed.trim()}><T>Check</T></button>
           </form>
-        ) : <p>{result ? <Cue name="correct" /> : answer ? <>You said: <span lang={tag(lang)}>{answer.heard}</span></> : 'Listen again with the text above.'} {answer?.note}</p>
+        ) : <p>{result ? <Cue>Correct</Cue> : answer ? <>You said: <span lang={tag(lang)}>{answer.heard}</span></> : 'Listen again with the text above.'} {answer?.note}</p>
       ) : (
         <div className="choices">
           {item.choices.map((c, i) => (
@@ -124,8 +124,8 @@ function Item({ item, onDone }: { item: ListenItem; onDone: (ok: boolean) => voi
           ))}
         </div>
       )}
-      {result === null ? <button className="btn bare" onClick={() => (setAnswer(null), finish(false))}>I don’t know</button> : (
-        <div className="row"><button className="btn main big" onClick={() => onDone(result)}><Cue name="next" /></button><button className="btn" onClick={save}>Save sentence as card</button></div>
+      {result === null ? <button className="btn bare" onClick={() => (setAnswer(null), finish(false))}><T>I don’t know</T></button> : (
+        <div className="row"><button className="btn main big" onClick={() => onDone(result)}><Cue>Next</Cue></button><button className="btn" onClick={save}>Save sentence as card</button></div>
       )}
     </>
   );

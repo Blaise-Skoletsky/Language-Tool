@@ -6,6 +6,7 @@ const PATHS = {
   read: 'M12 6c-2-1.5-5-2-9-2v14c4 0 7 .5 9 2 2-1.5 5-2 9-2V4c-4 0-7 .5-9 2zM12 6v14',
   dictionary: 'M6 3h12a1 1 0 0 1 1 1v16H7a2 2 0 0 1-2-2V4a1 1 0 0 1 1-1zM5 18a2 2 0 0 1 2-2h12M9 7h6',
   draw: 'M4 20c1-4 2-5 4-5s2 3 0 4-3 1-4 1zM9 14L18 4l3 3L11 16',
+  write: 'M5 4h14v16H5zM8 9h8M8 13h8M8 17h4',
   grammar: 'M4 7h9v5H4zM13 12h7v5h-7M8 12v5h5',
   skip: 'M5 5l8 7-8 7zM17 5v14',
   settings: 'M4 7h9M19 7h1M4 17h1M11 17h9M16 7m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0M8 17m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0',

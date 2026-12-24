@@ -17,6 +17,7 @@ export const TOPICS = {
   fun: { title: 'Free time', about: 'music, films, sport, games and hobbies' },
   society: { title: 'News and society', about: 'news, laws, politics and society' },
   science: { title: 'Science and technology', about: 'science, computers and technology' },
+  app: { title: 'Words of this app', about: 'using an app: its buttons, lessons and settings' },
 } as const;
 
 export type Topic = keyof typeof TOPICS;

@@ -39,3 +39,44 @@
 在 |  |  | 我在家。 | I am at home. | 
 家 |  |  | 我家很小。 | My home is small. | 
 的 |  |  | 这是他的车。 | This is his car. | 
+# The app's own words, so that its buttons and labels can switch to Chinese early
+听 | to listen; to hear |  | 你听，下雨了。 | Listen, it's raining. | On a button it means Listen.
+说 | to speak; to say |  | 他说中文。 | He speaks Chinese. | 
+读 | to read; to read aloud |  | 我在读书。 | I am reading a book. | 
+写 | to write |  | 请写你的名字。 | Please write your name. | 
+看 | to look at; to read; to watch |  | 我喜欢看书。 | I like reading books. | 
+学习 | to study; to learn |  | 我学习中文。 | I study Chinese. | 
+开始 | to start; to begin |  | 我们开始吧。 | Let's start. | On a button it means Start.
+下 | next; down; under |  | 下个星期见。 | See you next week. | 下一个 means the next one.
+对 | right; correct |  | 你说得对。 | You are right. | 
+错 | wrong; mistake |  | 我写错了。 | I wrote it wrong. | 
+新 | new |  | 这是我的新手机。 | This is my new phone. | 
+词 | word |  | 这个词是什么意思？ | What does this word mean? | 
+字 | character; written word |  | 这个字怎么写？ | How do you write this character? | 
+课 | lesson; class |  | 今天我有三节课。 | I have three classes today. | 
+再 | again; then |  | 请再说一次。 | Please say it again. | 
+太 | too; so |  | 今天太冷了。 | It is too cold today. | 
+慢 | slow |  | 请慢一点儿说。 | Please speak a little more slowly. | 
+难 | difficult; hard |  | 中文难吗？ | Is Chinese hard? | 
+容易 | easy |  | 这个问题很容易。 | This question is easy. | 
+找 | to look for |  | 你在找什么？ | What are you looking for? | 
+停 | to stop |  | 雨停了。 | The rain has stopped. | 
+完 | to finish; to be done |  | 我吃完了。 | I have finished eating. | Comes after a verb: 吃完 is to finish eating.
+问题 | question; problem |  | 我有一个问题。 | I have a question. | 
+答案 | answer |  | 我不知道答案。 | I don't know the answer. | 
+卡片 | card |  | 我每天看卡片。 | I look at my cards every day. | 
+词典 | dictionary |  | 我用词典学中文。 | I use a dictionary to learn Chinese. | 
+打开 | to open; to turn on |  | 请打开书。 | Please open the book. | 
+关 | to close; to turn off |  | 请关门。 | Please close the door. | 
+用 | to use |  | 我会用电脑。 | I can use a computer. | 
+设置 | settings; to set up |  | 请打开设置。 | Please open the settings. | 
+声音 | sound; voice |  | 这是什么声音？ | What sound is this? | 
+语言 | language |  | 你会说几种语言？ | How many languages can you speak? | 
+保存 | to save; to keep |  | 别忘了保存。 | Don't forget to save. | 
+删除 | to delete |  | 这张照片可以删除。 | This photo can be deleted. | 
+继续 | to continue; to go on |  | 我们继续学习吧。 | Let's go on studying. | 
+复习 | to review |  | 我今天要复习。 | I need to review today. | 
+语法 | grammar |  | 中文语法不太难。 | Chinese grammar is not too hard. | 
+帮助 | to help; help |  | 谢谢你的帮助。 | Thank you for your help. | 
+忘 | to forget |  | 我忘了他的名字。 | I forgot his name. | 
+跳过 | to skip |  | 这个问题可以跳过。 | You can skip this question. | 

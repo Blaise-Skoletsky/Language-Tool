@@ -1,10 +1,12 @@
 import { currentProvider, locate } from './ai/cli.ts';
 import { Db } from './db.ts';
 import { openGrammar } from './grammar.ts';
+import { needsDefinitions, needsLabels, writeDefinitions, writeLabels } from './labels.ts';
 import { needsDescribing, path, prepareLesson, type PathUnit } from './lessons.ts';
 import { unheard, writeListening } from './listening.ts';
 import { wordList } from './lists.ts';
 import { findTexts, writeTexts } from './reading.ts';
+import { askQuestions, needsQuestions } from './writing.ts';
 import { dayStart } from './scheduler.ts';
 import { getLanguage } from './words.ts';
 
@@ -39,17 +41,21 @@ const unread = (db: Db, langId: number, web: boolean): number =>
   db.get(`SELECT COUNT(*) AS n FROM texts WHERE lang_id = ? AND opened = 0 AND finished IS NULL AND url ${web ? '<>' : '='} ''`, langId)!.n;
 
 /** What to make next, or null when enough is ready. */
-export function nextNeed(db: Db, langId: number, units: PathUnit[]): { kind: 'lesson' | 'listening' | 'grammar' | 'texts' | 'web'; run: (root: string) => Promise<unknown> } | null {
+export function nextNeed(db: Db, root: string, langId: number, units: PathUnit[]): { kind: 'labels' | 'definitions' | 'lesson' | 'writing' | 'listening' | 'grammar' | 'texts' | 'web'; run: (root: string) => Promise<unknown> } | null {
   const lesson = units.flatMap((u) => u.lessons).find((l) => l.state === 'open');
   if (lesson && needsDescribing(db, langId, lesson.number)) return { kind: 'lesson', run: (root) => prepareLesson(db, root, langId, lesson.number) };
   const unit = units.find((u) => u.checkpoint !== 'done');
   const about = unit?.place.about ?? '';
+  if (db.setting('immersion') !== '0' && needsLabels(db, root, langId)) return { kind: 'labels', run: () => writeLabels(db, root, langId) };
   if (unheard(db, langId) < SENTENCES) return { kind: 'listening', run: () => writeListening(db, langId, about) };
   if (unit && !db.get('SELECT 1 AS x FROM grammar WHERE lang_id = ? AND unit = ?', langId, unit.number)) return { kind: 'grammar', run: () => openGrammar(db, langId, unit.number, unit.place) };
+  if (needsQuestions(db, langId)) return { kind: 'writing', run: () => askQuestions(db, langId, about) };
   const goal = Number(db.setting(`texts:${langId}`)) || TEXTS;
   const [own, web] = [unread(db, langId, false), unread(db, langId, true)];
   // One request makes several, so a single missing text can wait.
-  if (goal - own - web < 2 && own >= 2) return null;
+  if (goal - own - web < 2 && own >= 2) {
+    return db.setting('immersion') !== '0' && needsDefinitions(db, langId) ? { kind: 'definitions', run: () => writeDefinitions(db, langId) } : null;
+  }
   // A search that brought nothing readable is not repeated the same day.
   if (web < REAL && Number(db.setting(`searched:${langId}`)) < dayStart(Date.now())) {
     return { kind: 'web', run: () => (db.setSetting(`searched:${langId}`, String(Date.now())), findTexts(db, langId, about)) };
@@ -75,7 +81,7 @@ export function topUp(db: Db, root: string, langId: number): void {
       const { used, limit } = budget(db);
       if (db.closed || used >= limit) return;
       const lang = getLanguage(db, langId);
-      const need = nextNeed(db, langId, wordList(lang.code) ? path(db, langId).units : []);
+      const need = nextNeed(db, root, langId, wordList(lang.code) ? path(db, langId).units : []);
       if (!need) return;
       spend(db, Date.now());
       try {

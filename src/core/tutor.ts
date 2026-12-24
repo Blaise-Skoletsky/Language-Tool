@@ -2,7 +2,7 @@ import { ask } from './ai/cli.ts';
 import { bool, list, obj, str } from './ai/schema.ts';
 import { Db, UserError, type Row } from './db.ts';
 import { wordList } from './lists.ts';
-import { creditSpoken } from './scheduler.ts';
+import { creditUsed } from './scheduler.ts';
 import { currentLevel, findWord, getLanguage, getWord, missed, safeReading, stageCounts } from './words.ts';
 import { norm } from './match.ts';
 import type { ChatTurn, GlossEntry, Language, Stage } from './types.ts';
@@ -146,7 +146,7 @@ ${text ? `Learner: ${text}` : 'Open the conversation with a greeting and a first
     const wrong = text ? find(out.usedWrongly) : [];
     const used = text ? find(out.usedCorrectly).filter((w) => !wrong.some((m) => m.id === w.id)) : [];
     // Only speech proves that a word can be said. Typed words show up in the chat but earn no credit.
-    if (spoken) for (const w of used) creditSpoken(db, w.id);
+    if (spoken) for (const w of used) creditUsed(db, w.id, 'meaning', 'talk');
     for (const w of wrong) missed(db, w.id);
     const turn = (role: string, body: object) => db.run('INSERT INTO turns (chat_id, role, body) VALUES (?, ?, ?)', chatId, role, JSON.stringify(body));
     if (text) {

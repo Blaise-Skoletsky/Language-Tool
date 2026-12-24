@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Word } from '../../core/types.ts';
 import { post } from '../api.ts';
 import { plural, useApp, useKeys, useLoad, tag, glyphs } from '../context.ts';
-import { Cue } from '../cue.tsx';
+import { Cue, Meaning, T } from '../label.tsx';
 import { Icon } from '../icons.tsx';
 import { Burst, FocusScreen, hueOf, Picture, Ring, sayWord, VoiceNote, Waiting, warm } from '../parts.tsx';
 import { SayIt, useSaid } from '../say-it.tsx';
@@ -70,10 +70,10 @@ export function Lesson({ number }: { number: number }) {
       {won !== null && data && (
         <div className="win">
           <Ring size={150} width={12} parts={(['written', 'reading', 'meaning', 'sound', 'picture'] as const).map((s) => ({ hue: hueOf(s), fill: 1 }))} />
-          <h1>Lesson {number} done</h1>
+          <h1><T n={number}>{'Lesson {n} done'}</T></h1>
           <p className="soft">{plural(data.words.length, 'word')} {won ? 'will come back in your cards, starting today' : 'practised again'}. {slips ? `You fixed ${plural(slips, 'slip')} on the way.` : 'No slips.'}</p>
           <div className="row wrap" style={{ justifyContent: 'center', fontSize: 24 }}>{data.words.map((w) => <span key={w.id} lang={tag(lang)} className="chip" style={{ cursor: 'default' }}>{glyphs(lang, w.term)}</span>)}</div>
-          <div className="row"><button className="btn main big" onClick={close}>Done</button><button className="btn big" onClick={() => focus({ kind: 'cards' })}>Go to cards</button></div>
+          <div className="row"><button className="btn main big" onClick={close}><T>Done</T></button><button className="btn big" onClick={() => focus({ kind: 'cards' })}><T>Go to cards</T></button></div>
         </div>
       )}
     </FocusScreen>
@@ -81,7 +81,7 @@ export function Lesson({ number }: { number: number }) {
 }
 
 const Failed = ({ error, again }: { error: string; again: () => void }) => (
-  <div className="win"><p className="error">{error}</p><button className="btn main" onClick={again}>Try again</button></div>
+  <div className="win"><p className="error">{error}</p><button className="btn main" onClick={again}><T>Try again</T></button></div>
 );
 
 function StepView({ step, onDone, test }: { step: Step; onDone: (right: boolean) => void; test?: boolean }) {
@@ -120,14 +120,14 @@ function StepView({ step, onDone, test }: { step: Step; onDone: (right: boolean)
     return (
       <>
         <div className="card"><div className="face"><Back word={word} onPlay={play} voice={voice} /></div></div>
-        <button className="btn main big" onClick={() => onDone(true)}><Cue name="next" /></button>
+        <button className="btn main big" onClick={() => onDone(true)}><Cue>Next</Cue></button>
       </>
     );
   }
   if (step.kind === 'say') {
     return (
       <>
-        <h2><Cue name="how" /></h2>
+        <h2><Cue>How do you say this?</Cue></h2>
         <div className={`card ${spoken?.passed ? 'right' : ''}`}>
           <div className="face">
             <Picture word={word} />
@@ -139,16 +139,16 @@ function StepView({ step, onDone, test }: { step: Step; onDone: (right: boolean)
         {spoken?.passed && <Burst count={18} y="38%" />}
         <SayIt word={word} parts={['word']} said={said} onSaid={setSaid} control={mic} />
         <div className="row">
-          {!test && !spoken?.passed && <button className="btn" onClick={() => play()}><Icon name="sound" /> Hear it</button>}
-          {spoken?.passed ? <button className="btn main big" onClick={() => onDone(true)}>Next</button>
-            : <button className="btn" onClick={() => onDone(!test)}>{test ? 'I don’t know' : 'I can’t speak now'}</button>}
+          {!test && !spoken?.passed && <button className="btn" onClick={() => play()}><Icon name="sound" /> <T>Hear it</T></button>}
+          {spoken?.passed ? <button className="btn main big" onClick={() => onDone(true)}><T>Next</T></button>
+            : <button className="btn" onClick={() => onDone(!test)}><T>{test ? 'I don’t know' : 'I can’t speak now'}</T></button>}
         </div>
       </>
     );
   }
   return (
     <>
-      <h2><Cue name={step.kind === 'hear' ? 'heard' : step.kind === 'read' ? 'means' : 'which'} /></h2>
+      <h2><Cue>{step.kind === 'hear' ? 'What did you hear?' : step.kind === 'read' ? 'What does this mean?' : 'Which one is this?'}</Cue></h2>
       <div className={`card ${picked ? (right ? 'right' : 'shake') : ''}`}>
         <div className="face" style={{ minHeight: 190 }}>
           {step.kind === 'hear' && <button className="sound-big" aria-label="Play again" onClick={() => play()}><Icon name="sound" /></button>}
@@ -166,7 +166,7 @@ function StepView({ step, onDone, test }: { step: Step; onDone: (right: boolean)
           </button>
         ))}
       </div>
-      {picked && <button className="btn main big" onClick={() => onDone(right)}><Cue name="next" /></button>}
+      {picked && <button className="btn main big" onClick={() => onDone(right)}><Cue>Next</Cue></button>}
     </>
   );
 }
@@ -205,9 +205,9 @@ export function Checkpoint({ number }: { number: number }) {
         <div className="win">
           <div className="emoji">{end.passed ? '🏁' : '🧭'}</div>
           <h1>{end.passed ? `Checkpoint ${number} passed` : 'Not passed yet'}</h1>
-          <p className="soft">{end.right} of {end.of} right. {end.passed ? 'The next unit is open.' : 'You need 80%. The words you missed come back in your cards.'}</p>
+          <p className="soft">{end.right} / {end.of}. <T>{end.passed ? 'The next unit is open.' : 'You need 80%. The words you missed come back in your cards.'}</T></p>
           {missed.length > 0 && <div className="row wrap" style={{ justifyContent: 'center' }}>{missed.map((w) => <span key={w.id} className="chip" style={{ cursor: 'default' }}><span lang={tag(lang)}>{glyphs(lang, w.term)}</span> <span className="soft">{w.meaning}</span></span>)}</div>}
-          <button className="btn main big" onClick={close}>Done</button>
+          <button className="btn main big" onClick={close}><T>Done</T></button>
         </div>
       )}
     </FocusScreen>

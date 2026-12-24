@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { pinyin } from 'pinyin-pro';
 import { toSimplified } from '../shared/hanzi.ts';
 import { TOPIC_NAMES, type Topic } from '../shared/topics.ts';
 
@@ -135,7 +136,12 @@ function addStarters(list: WordList, code: string): void {
   const byTerm = new Map(list.words.map((w) => [w.term, w]));
   raw.split('\n').filter((l) => l && !l.startsWith('#')).forEach((line, i) => {
     const [term, meaning, emoji, example, exampleMeaning, notes] = line.split('|').map((s) => s.trim());
-    const word = byTerm.get(term);
-    if (word) Object.assign(word, { starter: i, meaning: meaning || word.meaning, emoji: emoji || word.emoji, example, exampleMeaning, notes });
+    let word = byTerm.get(term);
+    if (!word) {
+      // Useful in this app, though no official list has it.
+      word = { term, reading: code === 'zh' ? pinyin(term) : '', meaning, emoji: '', rank: list.words.length + 1, band: -1, oldLevel: 0 };
+      list.words.push(word);
+    }
+    Object.assign(word, { starter: i, meaning: meaning || word.meaning, emoji: emoji || word.emoji, example, exampleMeaning, notes });
   });
 }
