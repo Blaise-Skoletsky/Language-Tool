@@ -1,4 +1,4 @@
-# Language Tool
+# Pentaglot
 
 A desktop app for learning a language. Flashcards, lessons, listening, conversation and reading all draw on one list of the words you know, so everything stays at your level and gets harder as you do.
 
@@ -6,7 +6,7 @@ A desktop app for learning a language. Flashcards, lessons, listening, conversat
 
 ## Install on Windows
 
-1. Download `Language-Tool-Setup` from [Releases](../../releases), or from the newest [Build run](../../actions/workflows/build.yml) under Artifacts, and open it. Windows may warn that the publisher is unknown, because the installer isn't signed. Choose **More info**, then **Run anyway**.
+1. Download `Pentaglot-Setup` from [Releases](../../releases), or from the newest [Build run](../../actions/workflows/build.yml) under Artifacts, and open it. Windows may warn that the publisher is unknown, because the installer isn't signed. Choose **More info**, then **Run anyway**.
 2. For the AI parts, install [Claude Code](https://code.claude.com/docs/en/setup) or [Codex](https://developers.openai.com/codex/cli) and sign in with your own subscription. The app finds either one, and you can switch between them in Settings. It never asks for an API key.
 3. Open the app, pick a language, and let it download its speech tools (about 350 MB, once).
 
@@ -41,7 +41,7 @@ The app starts the Claude Code or Codex program on your computer, which you sign
 
 ## Where your data is
 
-Everything is in `%APPDATA%\Language Tool\data` on your computer. Copy that folder to back it up.
+Everything is in `%APPDATA%\Language Tool\data` on your computer. The folder keeps the first name of the app. Copy that folder to back it up.
 
 ## Development
 

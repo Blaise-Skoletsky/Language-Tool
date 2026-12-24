@@ -1,5 +1,5 @@
 // Opens the real desktop app with an empty data folder and walks through the first minutes.
-// Pass a path to test a packaged app: node scripts/smoke.mjs "release/win-unpacked/Language Tool.exe"
+// Pass a path to test a packaged app: node scripts/smoke.mjs "release/win-unpacked/Pentaglot.exe"
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';

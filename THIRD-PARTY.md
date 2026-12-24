@@ -1,4 +1,4 @@
-# Third-party work in Language Tool
+# Third-party work in Pentaglot
 
 The app's own code is under the Apache License 2.0 (see `LICENSE`). The installer also contains espeak-ng, which is under GPL-3.0, so the installed app as a whole is distributed under the terms of the GPL-3.0.
 

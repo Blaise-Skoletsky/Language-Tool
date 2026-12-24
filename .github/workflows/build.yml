@@ -27,11 +27,11 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run package
-      - run: node scripts/smoke.mjs "release/win-unpacked/Language Tool.exe"
+      - run: node scripts/smoke.mjs "release/win-unpacked/Pentaglot.exe"
         timeout-minutes: 3
       - uses: actions/upload-artifact@v7
         with:
-          name: Language-Tool-Setup
+          name: Pentaglot-Setup
           path: release/*.exe
           if-no-files-found: error
       - uses: actions/upload-artifact@v7
