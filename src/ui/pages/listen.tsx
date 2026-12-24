@@ -1,0 +1,129 @@
+import { useEffect, useState } from 'react';
+import type { ListenItem } from '../../core/listening.ts';
+import { get, post } from '../api.ts';
+import { useApp, useKeys, useLoad } from '../context.ts';
+import { Icon } from '../icons.tsx';
+import { Burst, FocusScreen, MicButton, SoundButton, Text, VoiceNote, Waiting, type Answer } from '../parts.tsx';
+import { chime, clip, say, stopSound, type VoiceKind } from '../speech.ts';
+
+export function Listen() {
+  const { lang, focus, run, refresh, reward } = useApp();
+  const { data, error, set } = useLoad(() => get<ListenItem[]>(`/languages/${lang.id}/listen`), [lang.id]);
+  const [writing, setWriting] = useState(false);
+  const [at, setAt] = useState(0);
+  const [right, setRight] = useState(0);
+  const [coins, setCoins] = useState(0);
+  const close = () => (stopSound(), focus(null), refresh());
+  useEffect(() => {
+    // The next two are made ready while this one plays.
+    data?.slice(at, at + 3).forEach((i) => i.audio || clip(i.text, lang).catch(() => {}));
+  }, [data, at]);
+  async function write() {
+    setWriting(true);
+    const items = await run(() => post<ListenItem[]>(`/languages/${lang.id}/listen`));
+    if (items) (set(items), setAt(0), setRight(0));
+    setWriting(false);
+  }
+  async function next(ok: boolean) {
+    if (ok) {
+      setRight(right + 1);
+      const paid = await run(() => post<{ coins: number }>(`/languages/${lang.id}/pay`, { reason: 'listen' }));
+      setCoins(coins + (paid?.coins ?? 0));
+      if (at + 1 === data!.length) reward(coins + (paid?.coins ?? 0), true);
+    }
+    setAt(at + 1);
+  }
+  const item = data?.[at];
+  return (
+    <FocusScreen onClose={close} progress={data?.length ? at / data.length : 0}>
+      {error && <p className="error">{error}</p>}
+      {!data && !error && <Waiting>Choosing sentences</Waiting>}
+      {writing ? <Waiting>Writing sentences at your level</Waiting> : data && (item ? <Item key={`${at}-${item.text}`} item={item} onDone={next} /> : (
+        <div className="win">
+          <div className="emoji">🎧</div>
+          <h1>{data.length ? `${right} of ${data.length} understood` : 'No sentences to listen to yet'}</h1>
+          <p className="soft">{data.length ? 'Go again with new sentences, written around the words you are learning.' : 'The app can write some around the words you know.'}</p>
+          <div className="row"><button className="btn main big" onClick={write}>Write new sentences</button><button className="btn big" onClick={close}>Done</button></div>
+        </div>
+      ))}
+    </FocusScreen>
+  );
+}
+
+function Item({ item, onDone }: { item: ListenItem; onDone: (ok: boolean) => void }) {
+  const { lang, run, toast } = useApp();
+  const [voice, setVoice] = useState<VoiceKind | null>(null);
+  const [preparing, setPreparing] = useState(true);
+  const [result, setResult] = useState<boolean | null>(null);
+  const [picked, setPicked] = useState(-1);
+  const [typed, setTyped] = useState('');
+  const [answer, setAnswer] = useState<Answer | null>(null);
+  const play = async (rate = 1) => setVoice(await say(item.text, lang, { url: item.audio ?? undefined, rate }));
+  useEffect(() => {
+    let live = true;
+    (item.audio ? Promise.resolve() : clip(item.text, lang, { soon: true })).finally(() => live && (setPreparing(false), play()));
+    return () => void (live = false);
+  }, []);
+  function finish(ok: boolean) {
+    chime(ok ? 'right' : 'wrong');
+    setResult(ok);
+  }
+  async function check(text: string) {
+    if (!text.trim() || result !== null) return;
+    const a = await run(() => post<Answer>('/compare', { heard: text, text: item.text, lang: lang.code }));
+    if (!a) return;
+    setAnswer({ ...a, heard: text });
+    finish(a.verdict === 'correct');
+  }
+  const pick = (i: number) => result === null && item.choices[i] !== undefined && (setPicked(i), finish(i === item.answer));
+  useKeys((e) => {
+    if (e.key === 'r') play();
+    else if (result !== null && (e.key === 'Enter' || e.key === ' ')) (e.preventDefault(), onDone(result));
+    else if (!item.dictation) pick(Number(e.key) - 1);
+  });
+  const save = () => run(async () => {
+    if (item.wordId) await post('/words/bulk', { ids: [item.wordId], action: 'resume' });
+    else await post(`/languages/${lang.id}/words`, { words: [{ term: item.text, reading: item.reading, meaning: item.translation, kind: 'sentence' }], deck: 'Saved sentences' });
+    toast('Saved to your cards.');
+  });
+  return (
+    <>
+      <h2>{item.dictation ? 'Repeat or type what you hear' : 'What did they say?'}</h2>
+      <div className={`card ${result === null ? '' : result ? 'right' : 'shake'}`}>
+        <div className="face">
+          <div className="row">
+            <button className="sound-big" aria-label="Play again" onClick={() => play()} disabled={preparing}>{preparing ? <span className="spin" /> : <Icon name="sound" />}</button>
+            <SoundButton onPlay={play} slow label="Hear it slowly" />
+          </div>
+          {result !== null && (
+            <div style={{ fontSize: 27 }}>
+              <Text text={item.text} marks />
+              {item.reading && <div style={{ fontSize: 18, color: 'var(--reading)' }}>{item.reading}</div>}
+              <div style={{ fontSize: 18 }} className="soft">{item.translation}</div>
+            </div>
+          )}
+          <VoiceNote kind={voice} />
+        </div>
+      </div>
+      {result && <Burst count={18} y="38%" />}
+      {item.dictation ? (
+        result === null ? (
+          <form className="row" style={{ width: 'min(560px, 100%)' }} onSubmit={(e) => (e.preventDefault(), check(typed))}>
+            <MicButton lang={lang.code} onHeard={check} />
+            <input type="text" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Or type it here" aria-label="What you heard" lang={lang.code} />
+            <button className="btn" disabled={!typed.trim()}>Check</button>
+          </form>
+        ) : <p>{result ? 'Correct.' : answer ? <>You said: <span lang={lang.code}>{answer.heard}</span></> : 'Listen again with the text above.'} {answer?.note}</p>
+      ) : (
+        <div className="choices">
+          {item.choices.map((c, i) => (
+            <button key={i} className={`btn ${result === null ? '' : i === item.answer ? 'yes' : i === picked ? 'no' : ''}`} disabled={result !== null} onClick={() => pick(i)}><kbd>{i + 1}</kbd>{c}</button>
+          ))}
+        </div>
+      )}
+      {result === null ? <button className="btn bare" onClick={() => (setAnswer(null), finish(false))}>I don’t know</button> : (
+        <div className="row"><button className="btn main big" onClick={() => onDone(result)}>Next</button><button className="btn" onClick={save}>Save sentence as card</button></div>
+      )}
+    </>
+  );
+}

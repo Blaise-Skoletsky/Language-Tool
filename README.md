@@ -1,0 +1,63 @@
+# Language Tool
+
+A desktop app for learning a language. Flashcards, lessons, listening, conversation and reading all draw on one list of the words you know, so everything stays at your level and gets harder as you do.
+
+![The Today screen](docs/today.png)
+
+## Install on Windows
+
+1. Download `Language-Tool-Setup` from [Releases](../../releases), or from the newest [Build run](../../actions/workflows/build.yml) under Artifacts, and open it. Windows may warn that the publisher is unknown, because the installer isn't signed. Choose **More info**, then **Run anyway**.
+2. For the AI parts, install [Claude Code](https://code.claude.com/docs/en/setup) or [Codex](https://developers.openai.com/codex/cli) and sign in with your own subscription. The app finds either one, and you can switch between them in Settings. It never asks for an API key.
+3. Open the app, pick a language, and let it download its speech tools (about 350 MB, once).
+
+The first lessons, flashcards and Anki decks work without any AI.
+
+## What it does
+
+- **Cards.** Each word has up to five sides: characters, pinyin, meaning, sound and picture. A card shows one at random and you say the rest into the microphone. Each side is scheduled separately, with the same FSRS method Anki uses, and a word counts as known only when all of its sides are.
+- **Anki decks.** Import `.apkg` files with their sound, pictures and progress, and export any deck back.
+- **Decks from a request.** "All HSK 1 words", "sentences from the 1,000 most common words", or anything you can describe.
+- **Lessons and checkpoints.** Eight words at a time, along a path from level 0. A level test, or picking your level, moves you ahead.
+- **Listen, Talk, Read.** Sentences, conversations and texts written around your words, and links to real texts with how much of each you can read.
+- **Every word.** Point at it to hear it. Click it for its meaning, and save it as a card.
+
+## Pronunciation
+
+The app uses recordings of real people where it can find them. Otherwise a computer voice speaks, the app checks the result by listening to it, and it tells you when that check failed. For Chinese, the voice gets its tones from a pinyin dictionary and the check compares tones too. Speech recognition runs on your computer, and your voice is never sent anywhere.
+
+Speech recognition can't judge an accent finely. It tells you whether a listener would have understood the right word.
+
+## Using your own subscription
+
+The app starts the Claude Code or Codex program on your computer, which you signed in to yourself, and never sees your password or token. If you pass this app to other people, they need their own subscription. Anthropic's [terms for developers](https://code.claude.com/docs/en/legal-and-compliance) don't let an app offer Claude sign-in or share one person's plan, so check them before you distribute it widely.
+
+## Where your data is
+
+Everything is in `%APPDATA%\Language Tool\data` on your computer. Copy that folder to back it up.
+
+## Development
+
+You need Node 22.12 or newer. The tests need 22.18.
+
+```
+npm install
+npm start          # build and open the app
+npm run dev:web    # the same app in a browser, at http://127.0.0.1:4173
+npm test           # engine tests
+npm run test:app   # opens the desktop app and walks through a first lesson
+npm run check:ai claude zh   # sends real requests through your subscription
+npm run check:media          # looks for real recordings and photos online
+npm run package    # makes the Windows installer in release/
+```
+
+Pushing a tag such as `v0.1.0` builds the installer and adds it to Releases.
+
+| Folder | What is in it |
+| --- | --- |
+| `src/core` | The word base, scheduler, decks, lessons and AI calls, as one function from request to response |
+| `src/ui` | The screens |
+| `src/main` | The Electron window |
+| `skills/anki-deck` | The instructions the AI follows to write cards |
+| `data` | Word lists and the hand-made first lessons |
+
+Code is under the Apache License 2.0. See [THIRD-PARTY.md](THIRD-PARTY.md) for everything else.

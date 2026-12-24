@@ -1,0 +1,81 @@
+# The first lessons, in order: word | meaning | picture | example | its meaning | note
+bonjour | hello; good morning | 👋 | Bonjour, ça va ? | Hello, how are you? | 
+merci | thank you | 🙏 | Merci beaucoup ! | Thank you very much! | 
+oui | yes | ✅ | Oui, bien sûr. | Yes, of course. | 
+non | no | ❌ | Non, pas maintenant. | No, not now. | 
+je | I |  | Je suis content. | I am happy. | Becomes j’ before a vowel: j’aime.
+être | to be |  | Il veut être médecin. | He wants to be a doctor. | je suis, tu es, il est, nous sommes, vous êtes, ils sont
+homme | man | 👨 | C'est un homme gentil. | He is a kind man. | un homme (masculine)
+femme | woman; wife | 👩 | Cette femme est ma voisine. | This woman is my neighbour. | une femme (feminine). The first e sounds like a.
+tu | you (one person you know well) |  | Tu parles français ? | Do you speak French? | Use vous with strangers.
+vous | you (formal, or several people) |  | Vous êtes prêts ? | Are you ready? | 
+avoir | to have |  | Je veux avoir un chien. | I want to have a dog. | j’ai, tu as, il a, nous avons, vous avez, ils ont
+eau | water | 💧 | Je voudrais de l'eau. | I would like some water. | une eau (feminine)
+pain | bread | 🍞 | J'achète du pain. | I am buying some bread. | un pain (masculine)
+manger | to eat | 🍽️ | On va manger à midi. | We are going to eat at noon. | 
+boire | to drink | 🥤 | Je veux boire de l'eau. | I want to drink some water. | je bois, nous buvons
+bon | good |  | C'est un bon restaurant. | It is a good restaurant. | Feminine: bonne
+il | he; it |  | Il habite à Paris. | He lives in Paris. | 
+elle | she; it |  | Elle est très drôle. | She is very funny. | 
+nous | we; us |  | Nous avons faim. | We are hungry. | 
+maison | house | 🏠 | La maison est grande. | The house is big. | une maison (feminine)
+grand | big; tall |  | Mon frère est grand. | My brother is tall. | Feminine: grande
+petit | small |  | C'est un petit village. | It is a small village. | Feminine: petite
+et | and |  | Toi et moi. | You and me. | The t is silent.
+aussi | also; too |  | Moi aussi, je viens. | I am coming too. | 
+aller | to go |  | Je veux aller à la plage. | I want to go to the beach. | je vais, tu vas, il va, nous allons
+où | where |  | Où est la gare ? | Where is the station? | 
+ici | here | 📍 | Venez ici, s'il vous plaît. | Come here, please. | 
+gare | train station | 🚉 | La gare est loin. | The station is far. | une gare (feminine)
+train | train | 🚆 | Le train arrive. | The train is arriving. | un train (masculine)
+rue | street | 🛣️ | J'habite dans cette rue. | I live on this street. | une rue (feminine)
+ville | city; town | 🏙️ | Lyon est une belle ville. | Lyon is a beautiful city. | une ville (feminine)
+voiture | car | 🚗 | Sa voiture est rouge. | His car is red. | une voiture (feminine)
+vouloir | to want |  | Il va vouloir un café. | He is going to want a coffee. | je veux, tu veux, il veut, nous voulons
+café | coffee; café | ☕ | Un café, s'il vous plaît. | A coffee, please. | un café (masculine)
+avec | with |  | Tu viens avec moi ? | Are you coming with me? | 
+sans | without |  | Un thé sans sucre. | A tea without sugar. | 
+plus | more |  | Je veux un peu plus de pain. | I want a little more bread. | In ne … plus it means “no longer”.
+très | very |  | Il fait très chaud. | It is very hot. | 
+chaud | hot; warm | 🔥 | Le thé est encore chaud. | The tea is still hot. | Feminine: chaude
+froid | cold | 🥶 | L'eau est froide. | The water is cold. | Feminine: froide
+jour | day | 📅 | Quel jour sommes-nous ? | What day is it? | un jour (masculine)
+nuit | night | 🌙 | Bonne nuit, les enfants. | Good night, children. | une nuit (feminine)
+matin | morning | 🌅 | Je cours le matin. | I run in the morning. | un matin (masculine)
+soir | evening | 🌆 | On sort ce soir ? | Shall we go out this evening? | un soir (masculine)
+aujourd'hui | today |  | Aujourd'hui, je travaille. | Today I am working. | 
+demain | tomorrow |  | À demain ! | See you tomorrow! | 
+maintenant | now |  | Je dois partir maintenant. | I have to leave now. | 
+heure | hour; time | 🕐 | Quelle heure est-il ? | What time is it? | une heure (feminine)
+père | father | 👨‍👧 | Mon père cuisine bien. | My father cooks well. | un père (masculine)
+mère | mother | 👩‍👧 | Ma mère est au travail. | My mother is at work. | une mère (feminine)
+frère | brother | 👦 | J'ai deux frères. | I have two brothers. | un frère (masculine)
+sœur | sister | 👧 | Ma sœur a dix ans. | My sister is ten years old. | une sœur (feminine)
+enfant | child | 🧒 | L'enfant joue dehors. | The child is playing outside. | un enfant, une enfant
+ami | friend | 🧑‍🤝‍🧑 | C'est mon meilleur ami. | He is my best friend. | un ami, une amie
+famille | family | 👪 | Toute la famille est là. | The whole family is here. | une famille (feminine)
+nom | name; last name | 🏷️ | Quel est votre nom ? | What is your name? | un nom (masculine)
+un | one; a | 1️⃣ | Il reste un billet. | There is one ticket left. | Feminine: une
+deux | two | 2️⃣ | Deux cafés, s'il vous plaît. | Two coffees, please. | 
+trois | three | 3️⃣ | Il est trois heures. | It is three o'clock. | 
+quatre | four | 4️⃣ | La table a quatre pieds. | The table has four legs. | 
+cinq | five | 5️⃣ | J'arrive dans cinq minutes. | I will be there in five minutes. | 
+dix | ten | 🔟 | Le bus part à dix heures. | The bus leaves at ten o'clock. | 
+combien | how much; how many |  | C'est combien ? | How much is it? | 
+argent | money; silver | 💶 | Je n'ai pas d'argent. | I have no money. | un argent (masculine)
+parler | to speak; to talk | 🗣️ | Je veux parler avec toi. | I want to talk with you. | 
+comprendre | to understand |  | Je commence à comprendre. | I am starting to understand. | je comprends, nous comprenons
+dire | to say; to tell |  | Qu'est-ce que tu veux dire ? | What do you mean? | je dis, vous dites
+pourquoi | why |  | Pourquoi tu ris ? | Why are you laughing? | 
+qui | who |  | Qui est là ? | Who is there? | 
+quoi | what |  | Tu fais quoi ? | What are you doing? | 
+comment | how |  | Comment allez-vous ? | How are you? | 
+faire | to do; to make |  | Que veux-tu faire ? | What do you want to do? | je fais, vous faites
+voir | to see | 👀 | Je vais voir un film. | I am going to see a film. | je vois, nous voyons
+aimer | to like; to love | ❤️ | Je vais aimer ce livre. | I am going to like this book. | 
+travail | work; job | 💼 | Mon travail est intéressant. | My work is interesting. | un travail (masculine)
+école | school | 🏫 | L'école commence à huit heures. | School starts at eight o'clock. | une école (feminine)
+livre | book | 📖 | Ce livre est long. | This book is long. | un livre (masculine)
+chien | dog | 🐕 | Le chien dort. | The dog is sleeping. | un chien (masculine)
+chat | cat | 🐈 | Le chat est sur le lit. | The cat is on the bed. | un chat (masculine)
+lit | bed | 🛏️ | Je vais au lit. | I am going to bed. | un lit (masculine)

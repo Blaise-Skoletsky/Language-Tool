@@ -1,0 +1,22 @@
+appId: io.github.blaise-skoletsky.language-tool
+productName: Language Tool
+directories: { output: release, buildResources: build }
+files:
+  - dist/main.cjs
+  - dist/ui/**
+  - data/lists/**
+  - data/starters/**
+  - skills/**
+  - package.json
+  - "!node_modules/**"
+extraFiles:
+  - { from: LICENSE, to: LICENSE.txt }
+  - THIRD-PARTY.md
+electronLanguages: [en-US]
+win:
+  target: [{ target: nsis, arch: [x64] }]
+  icon: build/icon.ico
+nsis:
+  oneClick: true
+  perMachine: false
+  artifactName: Language-Tool-Setup-${version}.${ext}

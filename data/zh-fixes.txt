@@ -1,0 +1,329 @@
+# Meanings (and a few readings) for common words where the dictionary's first senses would mislead a learner.
+# term | meaning | reading, if it needs changing
+的 | of; 's (shows that something belongs or describes)
+了 | (shows a completed action or a change)
+是 | to be; is; am; are
+你 | you
+在 | at; in; to be somewhere
+不 | not; no
+他 | he; him
+她 | she; her
+这 | this
+个 | (general measure word); one; piece
+和 | and; with
+很 | very; quite
+还 | still; also; yet
+来 | to come
+去 | to go
+想 | to want to; to think; to miss
+给 | to give; to; for
+没有 | not have; there is not; did not
+那 | that; then
+什么 | what; something
+吧 | (makes a suggestion or a guess: let's, right?)
+点 | o'clock; a little; dot
+可以 | can; may; okay
+上 | on; up; last
+下 | under; down; next
+里 | in; inside
+两 | two (of something)
+吗 | (turns a sentence into a yes or no question)
+天 | day; sky
+太 | too; extremely
+再 | again; then
+呢 | (asks "and what about?")
+小 | small; little
+知道 | to know
+时候 | time; moment; when
+后 | after; behind; back
+家 | home; family
+谁 | who
+新 | new
+找 | to look for
+今天 | today
+觉得 | to feel; to think
+见 | to see; to meet
+大家 | everyone
+非常 | very; extremely
+开 | to open; to turn on; to drive
+叫 | to be called; to call; to shout
+请 | please; to invite; to treat
+钱 | money
+本 | (measure word for books); volume
+回 | to go back; to return
+东西 | thing; stuff
+岁 | years old
+号 | number; day of the month; size
+件 | (measure word for clothes and matters); item
+水 | water
+您 | you (polite)
+女 | female; woman
+分 | minute; point; to divide
+日 | day; sun; date
+玩 | to play; to have fun
+正在 | in the middle of doing; right now
+坐 | to sit; to take (a bus or train)
+们 | (makes people words plural)
+睡 | to sleep
+块 | piece; yuan (spoken)
+多少 | how much; how many | duō shao
+哪 | which
+晚 | late; evening; night
+书 | book
+先生 | Mr.; sir; husband
+卖 | to sell
+些 | some; a few
+口 | mouth; (measure word for family members)
+二 | two
+半 | half
+店 | shop; store
+元 | yuan (Chinese money)
+哪里 | where
+它们 | they; them (things)
+边 | side
+唱 | to sing
+病 | illness; to be ill
+忙 | busy
+说话 | to speak; to talk
+字 | character; word
+热 | hot
+第 | (makes a number ordinal: first, second)
+读 | to read; to read aloud
+猫 | cat
+有的 | some (of them)
+喂 | hello (on the phone); to feed
+怎么样 | how is it; how about
+饭 | meal; cooked rice
+家人 | family; family member
+同学 | classmate
+好看 | good-looking; nice to watch or read
+雪 | snow
+星期 | week
+妹妹 | younger sister
+女士 | lady; madam; Ms.
+贵 | expensive; honorable
+那边 | over there | nà biān
+百 | hundred
+哪儿 | where
+出租车 | taxi
+这边 | over here; this side
+便宜 | cheap
+牛奶 | milk
+没关系 | it doesn't matter; that's all right
+哪些 | which ones
+饭店 | restaurant; hotel
+大学生 | university student
+超市 | supermarket
+下课 | to finish class
+小学生 | primary school student
+不客气 | you're welcome
+汉字 | Chinese character
+外边 | outside | wài bian
+就 | then; just; right away
+着 | (shows an ongoing state)
+啊 | ah; (softens a sentence)
+让 | to let; to make someone do
+得 | (links a verb to how it is done)
+过 | to pass; to cross; (shows past experience)
+等 | to wait; and so on
+这样 | like this; this way
+次 | time (once, twice); occurrence
+时 | time; hour; when
+可能 | maybe; possible
+地 | (turns a word into an adverb, like -ly)
+跟 | with; to follow; and
+打 | to hit; to play; to make (a call)
+快 | fast; quick; soon
+比 | than; compared with; to compare
+还是 | or; still; had better
+那么 | so; in that case; that much
+这么 | so; this much; like this
+起来 | to get up; to stand up
+一起 | together
+位 | (polite measure word for people); seat
+手 | hand
+别 | don't; other
+名 | name; (measure word for people)
+长 | long
+告诉 | to tell | gào su
+条 | (measure word for long, thin things); strip
+拿 | to take; to hold
+正 | just now; right; upright
+头 | head; first
+准备 | to prepare; to get ready; to plan to
+进 | to enter; to go in
+周 | week
+过去 | the past; to go over
+送 | to give (a gift); to deliver; to see off
+不错 | not bad; pretty good
+完 | to finish; finished
+站 | station; stop; to stand
+花 | flower; to spend
+错 | wrong; mistake
+间 | (measure word for rooms); between
+动 | to move
+面 | face; side; noodles
+下来 | to come down
+过来 | to come over
+药 | medicine
+身体 | body; health
+包 | bag; to wrap; package
+往 | towards; to
+楼 | building; floor
+离 | away from; from; to leave
+床 | bed
+意思 | meaning; interest
+画 | to draw; picture
+运动 | sport; exercise; to exercise
+妻子 | wife | qī zi
+累 | tired
+打开 | to open; to turn on
+肉 | meat
+班 | class; shift
+坏 | bad; broken
+笔 | pen
+上面 | above; on top
+后面 | behind; the back
+外面 | outside
+左 | left
+右 | right (side)
+词 | word
+鸟 | bird
+疼 | to hurt; sore
+路上 | on the way; on the road
+酒店 | hotel
+前面 | in front; ahead
+旁边 | beside; next to
+颜色 | color
+考 | to take a test
+红色 | red
+白色 | white
+旅游 | to travel; tourism
+题 | question; problem
+不好意思 | excuse me; sorry; embarrassed
+奶奶 | grandmother (father's side)
+爷爷 | grandfather (father's side)
+姓 | surname; to be surnamed
+阴 | cloudy; overcast
+爱好 | hobby; interest
+绿茶 | green tea
+打车 | to take a taxi
+公交车 | bus
+才 | only just; not until; only
+把 | (moves the object before the verb); (measure word for things with handles)
+被 | by (marks who did it)
+又 | again; also
+更 | more; even more
+向 | towards
+当 | to work as; when
+种 | kind; type
+张 | (measure word for flat things); sheet
+只 | only; just
+辆 | (measure word for vehicles)
+双 | pair; double
+用 | to use; with
+带 | to bring; to carry; belt
+放 | to put; to let go
+分手 | to break up
+行 | okay; to go
+如果 | if
+或者 | or
+而且 | and also; moreover
+一定 | certainly; must
+已经 | already
+可 | but; can; may
+像 | to be like; to look like
+起 | to rise; to get up
+一直 | always; all along; straight ahead
+老 | old; always
+先 | first; before
+或 | or
+总 | always; total; chief
+只有 | only
+发 | to send; to issue
+可是 | but; however
+男人 | man
+当然 | of course
+刚 | just now; only just
+干 | to do; to work
+帮助 | to help; help
+有关 | related to; about
+以为 | to think (wrongly)
+越 | the more
+突然 | suddenly; sudden
+卡 | card; to get stuck
+明白 | to understand; clear
+挺 | quite; rather
+愿意 | to be willing to
+故事 | story
+一般 | ordinary; usually
+经过 | to pass by; after; process
+差 | bad; to be short of; to differ
+脚 | foot
+电 | electricity
+房子 | house
+嘴 | mouth
+常 | often
+关 | to close; to turn off
+牛 | cow; ox
+照 | to take (a photo); to shine
+节 | festival; section; (measure word for classes)
+层 | floor; layer
+心里 | in one's heart; in one's mind
+一边 | one side; while (doing something)
+习惯 | habit; to be used to
+变化 | change
+听说 | to hear that
+毛 | hair; fur; ten cents (spoken)
+鸡 | chicken
+遍 | time (from start to end); all over
+打算 | to plan to; plan
+室 | room
+极 | extremely
+咱们 | we (you and I)
+怎么办 | what should we do
+树 | tree
+水平 | level; standard
+借 | to borrow; to lend
+封 | (measure word for letters); to seal
+季 | season
+大概 | probably; about
+蓝 | blue
+急 | in a hurry; anxious; urgent
+奇怪 | strange
+兴趣 | interest
+员 | member; staff (in job names)
+成绩 | grade; result
+女生 | girl; female student
+男生 | boy; male student
+网站 | website
+太阳 | sun
+爬 | to climb; to crawl
+糖 | sugar; candy
+以下 | below; the following
+以上 | above; more than
+公园 | park
+骑 | to ride
+搬 | to move (house); to carry
+练 | to practice
+聊 | to chat
+角 | corner; ten cents
+页 | page
+不见 | not to see; to be gone
+难过 | sad
+碗 | bowl
+刷 | to brush
+相机 | camera
+南方 | the south
+尝 | to taste
+对话 | dialogue; conversation
+叔叔 | uncle (father's younger brother)
+感冒 | to catch a cold; a cold
+大小 | size
+子 | (noun ending)
+换 | to change; to exchange
+照顾 | to take care of
+提高 | to improve; to raise
+丢 | to lose; to throw away
+段 | (measure word for parts); section; period
+收 | to receive; to collect

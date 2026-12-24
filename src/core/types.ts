@@ -1,0 +1,177 @@
+export type Stage = 'unknown' | 'learning' | 'confident' | 'known';
+export type Side = 'written' | 'reading' | 'meaning' | 'sound' | 'picture';
+export type Rating = 1 | 2 | 3 | 4;
+export type Provider = 'claude' | 'codex';
+export type Difficulty = 'easy' | 'right' | 'hard';
+export type Verdict = 'correct' | 'close' | 'wrong';
+
+export interface Language {
+  id: number;
+  code: string;
+  name: string;
+  native: string;
+  nativeCode: string;
+  offset: number;
+  newPerDay: number;
+  sides: Side[];
+}
+
+export interface Level {
+  /** Index of the highest level reached, or -1 for level 0. */
+  reached: number;
+  label: string;
+  next: string | null;
+  /** How far towards the next level, from 0 to 1. */
+  progress: number;
+  bands: { label: string; about: string; known: number; total: number }[];
+  official: boolean;
+}
+
+export interface SideState {
+  side: Side;
+  stage: Stage;
+  due: number;
+}
+
+export interface Word {
+  id: number;
+  langId: number;
+  kind: 'word' | 'sentence';
+  term: string;
+  reading: string;
+  meaning: string;
+  example: string;
+  exampleReading: string;
+  exampleMeaning: string;
+  notes: string;
+  emoji: string;
+  stage: Stage;
+  /** Counted as known because of the chosen level, not because it was tested. */
+  assumed: boolean;
+  suspended: boolean;
+  audio: Media | null;
+  picture: Media | null;
+  sides: SideState[];
+}
+
+export interface Media {
+  url: string;
+  kind: 'person' | 'deck' | 'own';
+  author: string;
+  license: string;
+  source: string;
+}
+
+/** A word in the shape that the AI, imports and the add form all produce. */
+export interface NewWord {
+  term: string;
+  reading?: string;
+  meaning?: string;
+  example?: string;
+  exampleReading?: string;
+  exampleMeaning?: string;
+  notes?: string;
+  emoji?: string;
+  pictureQuery?: string;
+  kind?: 'word' | 'sentence';
+}
+
+export type StageCounts = Record<Stage, number>;
+
+export interface Deck {
+  id: number;
+  name: string;
+  words: number;
+  due: number;
+  fresh: number;
+}
+
+export interface StudyCard {
+  word: Word;
+  prompt: Side;
+  /** A word seen for the first time is shown in full before it is tested. */
+  intro: boolean;
+  /** What the learner should say aloud before turning the card. */
+  say: ('word' | 'meaning')[];
+  intervals: Record<Rating, string>;
+  counts: { fresh: number; learning: number; review: number };
+}
+
+export interface GlossEntry {
+  surface: string;
+  base: string;
+  reading: string;
+  meaning: string;
+}
+
+export interface ReadingText {
+  id: number;
+  title: string;
+  created: number;
+  finished: number | null;
+  rating: Difficulty | null;
+  sentences: { text: string; translation: string }[];
+  glossary: GlossEntry[];
+  questions: { question: string; answer: string }[];
+}
+
+export interface Token {
+  text: string;
+  word: boolean;
+  wordId: number | null;
+  stage: Stage | null;
+  gloss: GlossEntry | null;
+}
+
+export interface FoundText {
+  id: number;
+  title: string;
+  url: string;
+  source: string;
+  why: string;
+  /** Share of running words that are in the word base, or null when the page could not be read. */
+  coverage: number | null;
+  checked: string;
+}
+
+export interface ChatTurn {
+  id: number;
+  role: 'you' | 'tutor';
+  text: string;
+  reading: string;
+  translation: string;
+  correction: { corrected: string; note: string } | null;
+  used: string[];
+  missed: string[];
+  newWords: GlossEntry[];
+  rating: Difficulty | null;
+}
+
+export interface ProviderStatus {
+  installed: boolean;
+  signedIn: boolean;
+  /** True when the sign-in is a subscription and not an API key. */
+  subscription: boolean;
+  detail: string;
+  path: string;
+}
+
+export interface Job {
+  id: number;
+  langId: number;
+  title: string;
+  step: string;
+  done: number;
+  total: number;
+  state: 'running' | 'done' | 'failed' | 'stopped';
+  message: string;
+  deckId: number | null;
+}
+
+export interface QuizItem {
+  term: string;
+  reading: string;
+  choices: string[];
+  answer: number;
+  band: number;
+}
