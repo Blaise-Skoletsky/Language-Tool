@@ -51,10 +51,7 @@ export function App() {
     const s = await get<AppState>('/state');
     speech.size = s.settings.speechModel || 'small';
     effects.on = localStorage.getItem('effects') !== 'false';
-    const theme = s.settings.theme;
-    document.documentElement.dataset.theme = theme;
-    // The looks from the shop recolour the first one, Lake.
-    document.documentElement.dataset.look = theme.startsWith('theme:') ? 'lake' : theme.replace('look:', '') || 'market';
+    document.documentElement.dataset.theme = s.settings.theme;
     setState(s);
   }, []);
   const toast = useCallback((text: string, bad?: boolean) => {

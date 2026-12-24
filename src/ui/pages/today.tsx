@@ -11,7 +11,7 @@ const SIDES = ['written', 'reading', 'meaning', 'sound', 'picture'] as const;
 export const STEPS: Record<StepKind, { name: string; about: string; icon: IconName; hue: string }> = {
   draw: { name: 'Draw', about: 'Write characters from your words', icon: 'draw', hue: 'var(--written)' },
   listen: { name: 'Listen', about: 'Sentences built from your words', icon: 'listen', hue: 'var(--sound)' },
-  grammar: { name: 'Grammar', about: 'How it differs from your language', icon: 'grammar', hue: 'var(--started, var(--reading))' },
+  grammar: { name: 'Grammar', about: 'How it differs from your language', icon: 'grammar', hue: 'var(--reading)' },
   read: { name: 'Read', about: 'A text at your level', icon: 'read', hue: 'var(--picture)' },
   talk: { name: 'Talk', about: 'A short conversation', icon: 'talk', hue: 'var(--meaning)' },
 };

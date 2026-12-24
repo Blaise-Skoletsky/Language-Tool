@@ -129,11 +129,6 @@ export function Settings() {
         <label className="tick"><input type="checkbox" checked={fx} onChange={(e) => (setFx(e.target.checked), (effects.on = e.target.checked))} />Sound effects</label>
       </section>
       <section className="stack">
-        <h2>Look</h2>
-        <div className="row wrap">{LOOKS.map(([id, name]) => <button key={id} className="chip" aria-pressed={s.theme === id || (id === 'look:market' && !s.theme)} onClick={() => save({ theme: id })}>{name}</button>)}</div>
-        <p className="small soft">Click your coins for more colours.</p>
-      </section>
-      <section className="stack">
         <h2>Languages</h2>
         <p className="soft">Each language keeps its own words, level, lessons and texts.</p>
         <ul className="list">
@@ -189,8 +184,6 @@ function Ending({ action, onClose }: { action: 'delete' | 'restart'; onClose: ()
   );
 }
 
-const LOOKS = [['look:market', 'Market'], ['look:practice', 'Practice book'], ['look:lantern', 'Lantern'], ['look:lake', 'Lake']] as const;
-
 export function Shop({ onClose }: { onClose: () => void }) {
   const { run, reload, refresh, state } = useApp();
   const save = useSetting();
@@ -202,6 +195,7 @@ export function Shop({ onClose }: { onClose: () => void }) {
         <>
           <p className="row"><span className="coin" /> You have {data.coins}</p>
           <ul className="list">
+            <li><div className="grow"><h3>Lake</h3><span className="small soft">The first look</span></div><button className="btn" disabled={!theme} onClick={() => save({ theme: '' })}>{theme ? 'Use' : 'In use'}</button></li>
             {data.items.map((i) => {
               const own = data.owned.includes(i.id);
               return (

@@ -275,6 +275,9 @@ rt { font: 500 0.42em var(--body); color: var(--soft); user-select: none; }
   .rail button.nav { justify-content: center; }
   .today { grid-template-columns: 1fr; }
   .page { padding: 22px 20px 60px; }
+  .rail { padding-inline: 6px; }
+  .rail .purse { flex-direction: column; font-size: 15px; padding-inline: 0 !important; }
+  .go { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
