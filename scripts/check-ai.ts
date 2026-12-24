@@ -31,7 +31,7 @@ async function check(name: string, run: () => Promise<unknown>): Promise<void> {
 
 const status = (await call('GET', '/ai/status'))[provider];
 console.log(provider, status.detail);
-await call('PUT', '/settings', { provider });
+await call('PUT', '/settings', { provider, stockLimit: '0' }); // Only the requests below are made.
 const lang = await call('POST', '/languages', { code, nativeCode: 'en' });
 const { words } = await call('POST', `/languages/${lang.id}/lesson`, { number: 1 });
 await call('POST', `/languages/${lang.id}/lesson/done`, { words: words.map((w: any) => w.id) });
@@ -43,6 +43,10 @@ await check('conversation', async () => {
   return (await call('POST', `/chats/${chat.id}`, { message: code === 'zh' ? '我喝想茶' : 'Je veux un eau', spoken: false })).turns;
 });
 await check('write a text', async () => (await call('POST', `/languages/${lang.id}/texts`, { topic: 'a cat', length: 60 })).text);
+await check('grammar lesson', () => call('POST', `/languages/${lang.id}/grammar`, { unit: 1 }));
+await check('listening sentences', async () => (await call('POST', `/languages/${lang.id}/listen`)).map((i: any) => [i.text, i.reading, i.translation]));
+await check('dictionary question', () => call('POST', `/languages/${lang.id}/dictionary/ask`, { q: 'umbrella' }));
+await check('example sentences', () => call('POST', `/languages/${lang.id}/dictionary/examples`, { term: words[2].term, meaning: words[2].meaning }));
 await check('make a deck', async () => {
   await call('POST', `/languages/${lang.id}/decks/generate`, { request: '5 words for ordering coffee' });
   for (let i = 0; i < 180; i++) {
