@@ -8,7 +8,7 @@
   "type": "module",
   "main": "dist/main.cjs",
   "engines": {
-    "node": ">=22.18"
+    "node": ">=22.12"
   },
   "scripts": {
     "build": "vite build && node scripts/build-main.mjs",
@@ -17,6 +17,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.ts",
     "test:app": "node scripts/smoke.mjs",
+    "check:ai": "node scripts/check-ai.mjs",
     "package": "npm run build && electron-builder --win nsis --publish never"
   },
   "devDependencies": {

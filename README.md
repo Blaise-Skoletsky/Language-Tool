@@ -37,7 +37,7 @@ Everything is in `%APPDATA%\Language Tool\data` on your computer. Copy that fold
 
 ## Development
 
-You need Node 22.18 or newer.
+You need Node 22.12 or newer. The tests need 22.18.
 
 ```
 npm install
@@ -45,7 +45,7 @@ npm start          # build and open the app
 npm run dev:web    # the same app in a browser, at http://127.0.0.1:4173
 npm test           # engine tests
 npm run test:app   # opens the desktop app and walks through a first lesson
-node scripts/check-ai.ts claude zh   # sends real requests through your subscription
+npm run check:ai claude zh   # sends real requests through your subscription
 npm run package    # makes the Windows installer in release/
 ```
 

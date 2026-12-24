@@ -1,5 +1,5 @@
 // Sends one real request of each kind through the signed-in Claude Code or Codex and prints the replies.
-// Uses an empty data folder that it deletes afterwards. Usage: node scripts/check-ai.ts claude zh
+// Uses an empty data folder that it deletes afterwards. Usage: npm run check:ai claude zh
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
