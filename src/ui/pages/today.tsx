@@ -11,7 +11,7 @@ const SIDES = ['written', 'reading', 'meaning', 'sound', 'picture'] as const;
 export const STEPS: Record<StepKind, { name: string; about: string; icon: IconName; hue: string }> = {
   draw: { name: 'Draw', about: 'Write characters from your words', icon: 'draw', hue: 'var(--written)' },
   listen: { name: 'Listen', about: 'Sentences built from your words', icon: 'listen', hue: 'var(--sound)' },
-  grammar: { name: 'Grammar', about: 'How it differs from your language', icon: 'grammar', hue: 'var(--reading)' },
+  grammar: { name: 'Grammar', about: 'How it differs from your language', icon: 'grammar', hue: 'var(--started, var(--reading))' },
   read: { name: 'Read', about: 'A text at your level', icon: 'read', hue: 'var(--picture)' },
   talk: { name: 'Talk', about: 'A short conversation', icon: 'talk', hue: 'var(--meaning)' },
 };
@@ -38,11 +38,6 @@ export function Today() {
   const up = trail ? nextUp(trail.units) : null;
   const kind = up?.step && STEPS[up.step.kind];
   const skip = () => run(async () => (await post(`/languages/${lang.id}/step`, { unit: up!.unit.number, kind: up!.step!.kind, state: 'skipped' }), await refresh()));
-  const plans: { icon: IconName; hue: string; name: string; about: string; act: () => void }[] = [
-    { icon: 'listen', hue: 'var(--sound)', name: 'Listen', about: 'Sentences built from your words', act: () => focus({ kind: 'listen' }) },
-    { icon: 'talk', hue: 'var(--written)', name: 'Talk', about: 'A conversation at your level', act: () => go('talk') },
-    { icon: 'read', hue: 'var(--picture)', name: 'Read', about: 'Mostly words you know, a few new', act: () => go('read') },
-  ];
   return (
     <div className="page">
       <section className="go">
@@ -78,12 +73,6 @@ export function Today() {
           <div className="panel stack wide">
             <div className="row between wide"><h2>Your words</h2><button className="btn bare" onClick={() => go('dictionary')}>See all</button></div>
             <StageBar counts={home.counts} />
-          </div>
-          <div className="panel wide">
-            <h2 style={{ marginBottom: 8 }}>Also today</h2>
-            <div className="plan">{plans.map((p) => (
-              <button key={p.name} onClick={p.act} style={{ ['--hue' as string]: p.hue, marginInline: -10, width: 'calc(100% + 20px)' }}><Icon name={p.icon} /><span><b>{p.name}</b><span className="small soft">{p.about}</span></span></button>
-            ))}</div>
           </div>
           <Forecast days={home.stats.forecast} recall={home.stats.recall} />
         </aside>
@@ -129,7 +118,7 @@ function Unit({ unit }: { unit: PathUnit }) {
   const { lang, focus } = useApp();
   const side = unit.number % 2 ? 1 : -1;
   return (
-    <div>
+    <div className={`unit u${unit.number % 4}`}>
       <div className="unit-head"><h2>Unit {unit.number}</h2><span className="soft">{unit.band}</span></div>
       <div className="trail">
         {unit.lessons.map((l, i) => (

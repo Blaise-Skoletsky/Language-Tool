@@ -51,7 +51,10 @@ export function App() {
     const s = await get<AppState>('/state');
     speech.size = s.settings.speechModel || 'small';
     effects.on = localStorage.getItem('effects') !== 'false';
-    document.documentElement.dataset.theme = s.settings.theme;
+    const theme = s.settings.theme;
+    document.documentElement.dataset.theme = theme;
+    // The looks from the shop recolour the first one, Lake.
+    document.documentElement.dataset.look = theme.startsWith('theme:') ? 'lake' : theme.replace('look:', '') || 'market';
     setState(s);
   }, []);
   const toast = useCallback((text: string, bad?: boolean) => {
@@ -165,7 +168,7 @@ export function App() {
               const language = e.target.value;
               run(async () => (await put('/settings', { language }), await reload()));
             }}>
-              {state.languages.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+              {state.languages.map((l) => <option key={l.id} value={l.id}>{l.name.replace(/ \(.*/, '')}</option>)}
               <option value="add">Add a language</option>
             </select>
             {NAV.slice(0, 2).map((n) => <NavButton key={n[0]} item={n} page={page} go={go} />)}

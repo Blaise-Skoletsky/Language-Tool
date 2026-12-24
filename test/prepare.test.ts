@@ -133,6 +133,13 @@ test('the Chinese dictionary is searched by characters, pinyin and English', asy
   assert.equal(asked().length, 1);
 });
 
+test('looks are free, and shop colours have to be bought', async () => {
+  const { call } = await ready();
+  await call('PUT', '/api/settings', { theme: 'look:lantern' });
+  assert.equal((await call('GET', '/api/state')).settings.theme, 'look:lantern');
+  await assert.rejects(call('PUT', '/api/settings', { theme: 'theme:moss' }), /shop/);
+});
+
 test('Wiktionary replies are read as plain text', () => {
   assert.deepEqual(readWiktionary({ fr: [{ partOfSpeech: 'Noun', definitions: [{ definition: '<a href="x">dog</a> &amp; hound' }, { definition: '' }] }], en: [] }, 'fr'), [{ part: 'Noun', meanings: ['dog & hound'] }]);
   assert.deepEqual(readWiktionary({ en: [] }, 'fr'), []);

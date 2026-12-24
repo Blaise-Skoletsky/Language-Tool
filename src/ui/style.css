@@ -96,7 +96,7 @@ input[type='checkbox'], input[type='radio'] { width: 19px; height: 19px; accent-
 .purse { display: flex; gap: 18px; align-items: center; font: 600 18px var(--display); }
 .purse button { background: none; border: 0; cursor: pointer; font: inherit; display: flex; gap: 7px; align-items: center; padding: 4px; border-radius: 8px; }
 .purse .off { color: var(--soft); }
-.coin { width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe3a0, var(--reading) 55%, #d08d13); box-shadow: inset 0 0 0 2px #ffdf96aa; flex: none; display: inline-block; }
+.coin { width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe3a0, #ffc04d 55%, #d08d13); box-shadow: inset 0 0 0 2px #ffdf96aa; flex: none; display: inline-block; }
 .panel { background: var(--panel); border-radius: 18px; padding: 20px 22px; }
 .list { list-style: none; margin: 0; padding: 0; width: 100%; }
 .list > li { display: flex; align-items: center; gap: 14px; padding: 12px 4px; border-bottom: 1px solid var(--line); }
@@ -198,11 +198,6 @@ rt { font: 500 0.42em var(--body); color: var(--soft); user-select: none; }
 .node .hint { position: absolute; left: 92px; width: 190px; text-align: left; font-size: 14px; color: var(--soft); }
 .node .hint b { display: block; color: var(--text); font: 600 17px var(--display); }
 .node-row.flip .node .hint { left: auto; right: 92px; text-align: right; }
-.plan { display: grid; gap: 4px; }
-.plan button { display: flex; width: 100%; align-items: center; gap: 14px; background: none; border: 0; padding: 11px 10px; border-radius: 12px; text-align: left; cursor: pointer; }
-.plan button:hover { background: var(--raised); }
-.plan .icon { color: var(--hue); }
-.plan b { font: 600 17px var(--display); display: block; }
 .levels { display: flex; gap: 5px; width: 100%; }
 .levels div { flex: 1; display: grid; gap: 5px; font-size: 13px; color: var(--soft); }
 .levels .bar { height: 8px; }

@@ -64,7 +64,7 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
       budget: budget(db),
     }),
     'PUT /api/settings': ({ body }) => {
-      if (body.theme && !wallet(db).owned.includes(body.theme)) throw new UserError('Buy that look in the shop first.');
+      if (body.theme && !/^look:[a-z]+$/.test(body.theme) && !wallet(db).owned.includes(body.theme)) throw new UserError('Buy that look in the shop first.');
       for (const k of SETTINGS) if (typeof body[k] === 'string') db.setSetting(k, body[k].slice(0, 500));
       return {};
     },

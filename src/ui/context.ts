@@ -57,7 +57,7 @@ export function sideName(lang: Language, side: Side): string {
 }
 
 export const STAGES = { unknown: 'New', learning: 'Just started', confident: 'Confident', known: 'Known' } as const;
-export const STAGE_HUE = { unknown: 'var(--line)', learning: 'var(--reading)', confident: 'var(--sound)', known: 'var(--meaning)' } as const;
+export const STAGE_HUE = { unknown: 'var(--line)', learning: 'var(--started, var(--reading))', confident: 'var(--sound)', known: 'var(--meaning)' } as const;
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en')} ${n === 1 ? one : many}`;
 
