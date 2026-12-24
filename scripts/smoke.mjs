@@ -20,6 +20,7 @@ const app = await _electron.launch({
   args: [...(process.platform === 'linux' ? ['--no-sandbox'] : []), '--use-fake-device-for-media-stream', ...(packaged ? [] : ['.'])],
   env: { ...process.env, LANGUAGE_TOOL_DATA: data },
 });
+const child = app.process();
 try {
   const page = await app.firstWindow();
   step('window open');
@@ -49,7 +50,7 @@ try {
 } finally {
   step('closing');
   await Promise.race([app.close(), new Promise((r) => setTimeout(r, 10_000))]);
-  app.process().kill();
+  child.kill();
   rmSync(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }
 process.exit();
