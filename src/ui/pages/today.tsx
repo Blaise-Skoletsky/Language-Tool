@@ -1,4 +1,5 @@
-import { Fragment } from 'react';
+import { Road } from '../scene.tsx';
+import { Fragment, useEffect, useRef } from 'react';
 import type { PathStep, PathUnit, StepKind } from '../../core/lessons.ts';
 import { get, post } from '../api.ts';
 import { glyphs, plural, STAGE_HUE, STAGES, useApp, useLoad, tag } from '../context.ts';
@@ -29,9 +30,24 @@ function nextUp(units: PathUnit[]) {
 }
 
 export function Today() {
-  const { lang, home, focus, go, version, run, refresh, startStep } = useApp();
+  const { lang, home, focus, go, version, run, refresh, startStep, showPlace } = useApp();
   const { data: next } = useLoad(() => get<StudyCard | { done: true }>(`/languages/${lang.id}/next`), [lang.id, version]);
   const { data: trail } = useLoad(() => (home?.hasLists ? get<{ units: PathUnit[]; current: number; total: number }>(`/languages/${lang.id}/path`) : Promise.resolve(null)), [lang.id, version, home?.hasLists]);
+  // The scene is the one of the unit in the middle of the window.
+  const course = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!trail) return;
+    const stage = course.current!.closest('.stage')!;
+    const look = () => {
+      const middle = stage.getBoundingClientRect().top + stage.clientHeight / 2;
+      const at = [...course.current!.querySelectorAll('.unit')].findLastIndex((u) => u.getBoundingClientRect().top < middle);
+      const unit = trail.units[Math.max(0, at)];
+      if (unit) showPlace(unit.number, unit.topic);
+    };
+    look();
+    stage.addEventListener('scroll', look, { passive: true });
+    return () => stage.removeEventListener('scroll', look);
+  }, [trail]);
   if (!home) return null;
   const counts = next && !('done' in next) ? next.counts : null;
   const due = counts ? counts.fresh + counts.learning + counts.review : 0;
@@ -39,7 +55,7 @@ export function Today() {
   const kind = up?.step && STEPS[up.step.kind];
   const skip = () => run(async () => (await post(`/languages/${lang.id}/step`, { unit: up!.unit.number, kind: up!.step!.kind, state: 'skipped' }), await refresh()));
   return (
-    <div className="page">
+    <div className="page today-page">
       <section className="go">
         <Ring size={92} width={13} parts={SIDES.map((s) => ({ hue: hueOf(s), fill: due ? home.stats.today / (home.stats.today + due) : home.stats.today ? 1 : 0 }))} />
         <div className="grow stack" style={{ gap: 4 }}>
@@ -57,7 +73,7 @@ export function Today() {
         </div>
       </section>
       <div className="today">
-        <section>
+        <section ref={course}>
           {trail ? trail.units.map((u) => <Unit key={u.number} unit={u} />) : !home.hasLists && (
             <div className="panel stack"><h2>No lesson path for {lang.name} yet</h2><p className="soft">Everything else works. Make a deck and your words will drive listening, talking and reading.</p><button className="btn" onClick={() => go('cards')}>Make a deck</button></div>
           )}
@@ -116,21 +132,32 @@ const SWAY = [0, 56, 84, 56, 0];
 
 function Unit({ unit }: { unit: PathUnit }) {
   const { lang, focus } = useApp();
-  const side = unit.number % 2 ? 1 : -1;
+  // The path always leans right, so the scene shows on its left.
+  const side = 1;
+  const lean = (i: number) => side * -SWAY[i];
+  const between = (i: number) => side * -((SWAY[i] + (SWAY[i + 1] ?? 0)) / 2);
+  const extras = (i: number) => unit.steps.filter((s) => s.after === i + 1);
+  const rows = [
+    ...unit.lessons.flatMap((l, i) => [{ x: lean(i), height: 104, open: l.state !== 'locked' }, ...extras(i).map((s) => ({ x: between(i), height: 80, open: s.state !== 'locked' }))]),
+    { x: 0, height: 104, open: unit.checkpoint !== 'locked' },
+  ];
+  const stops = rows.map(({ x, height }) => ({ x, height }));
+  const reached = rows.findLastIndex((r) => r.open);
   return (
-    <div className={`unit u${unit.number % 4}`}>
-      <div className="unit-head"><h2>Unit {unit.number}</h2><span className="soft">{unit.band}</span></div>
+    <div className="unit">
+      <div className="unit-head"><h2>{unit.title || `Unit ${unit.number}`}</h2><span className="soft">{unit.title ? `Unit ${unit.number}, ${unit.band}` : unit.band}</span></div>
       <div className="trail">
+        <Road stops={stops} reached={reached} />
         {unit.lessons.map((l, i) => (
           <Fragment key={l.number}>
-          <div className={`node-row ${side < 0 ? 'flip' : ''}`} style={{ translate: `${side * -SWAY[i]}px 0` }}>
+          <div className={`node-row ${side < 0 ? 'flip' : ''}`} style={{ translate: `${lean(i)}px 0` }}>
             <button className={`node ${l.state}`} disabled={l.state === 'locked'} onClick={() => focus({ kind: 'lesson', number: l.number })} aria-label={`Lesson ${l.number}, ${l.state === 'done' ? 'done, practise again' : l.state === 'open' ? 'start' : 'locked'}`}>
               <Ring size={78} width={9} parts={SIDES.map((s) => ({ hue: hueOf(s), fill: l.state === 'done' ? 1 : 0 }))} />
               <span className="core">{l.state === 'locked' ? l.number : <span lang={tag(lang)} style={{ fontSize: Math.max(10, Math.min(24, 42 / (l.words[0]?.length || 1))) }}>{glyphs(lang, l.words[0] ?? '')}</span>}</span>
               {l.state !== 'locked' && <span className="hint"><b>Lesson {l.number}</b><span lang={tag(lang)}>{glyphs(lang, l.words.slice(0, 4).join(lang.code === 'zh' ? '、' : ', '))}</span></span>}
             </button>
           </div>
-          {unit.steps.filter((x) => x.after === i + 1).map((x) => <Extra key={x.kind} unit={unit.number} step={x} flip={side < 0} shift={side * -((SWAY[i] + (SWAY[i + 1] ?? 0)) / 2)} />)}
+          {extras(i).map((x) => <Extra key={x.kind} unit={unit.number} step={x} flip={side < 0} shift={between(i)} />)}
           </Fragment>
         ))}
         <div className={`node-row ${side < 0 ? 'flip' : ''}`}>

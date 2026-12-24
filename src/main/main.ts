@@ -31,7 +31,7 @@ else {
 
     Menu.setApplicationMenu(null);
     window = new BrowserWindow({
-      width: 1280, height: 860, minWidth: 760, minHeight: 600, backgroundColor: '#0f2e3a', title: 'Language Tool', show: false,
+      width: 1280, height: 860, minWidth: 760, minHeight: 600, backgroundColor: '#10231c', title: 'Language Tool', show: false,
       icon: join(root, 'dist', 'ui', 'icon.png'),
       webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
     });

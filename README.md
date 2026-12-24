@@ -17,7 +17,7 @@ The first lessons, flashcards, Anki decks, drawing and the Chinese dictionary wo
 - **Cards.** Each word has up to five sides: characters, pinyin, meaning, sound and picture. A card shows one at random and you say the rest into the microphone. Each side is scheduled separately, with the same FSRS method Anki uses, and a word counts as known only when all of its sides are.
 - **Anki decks.** Import `.apkg` files with their sound, pictures and progress, and export any deck back.
 - **Decks from a request.** "All HSK 1 words", "sentences from the 1,000 most common words", or anything you can describe.
-- **A path of lessons.** New words, drawing, listening, grammar, reading and talking take turns, from level 0. Skip any part you like. A level test, or picking your level, moves you ahead.
+- **A path of lessons.** New words, drawing, listening, grammar, reading and talking take turns, from level 0. Most units gather words on a topic, such as food or travel, and the scene behind the path shows it. Skip any part you like. A level test, or picking your level, moves you ahead.
 - **Grammar.** Short lessons that compare each point with your own language, with exercises.
 - **Listen, Talk, Read.** Sentences, conversations and texts written around your words, and real texts from the web that open in the app. Read-aloud runs from 0.5x to 2x, and each text ends with questions.
 - **Drawing.** Watch the strokes of a Chinese character, trace it, then draw it from memory for a score.
@@ -66,6 +66,6 @@ Pushing a tag such as `v0.1.0` builds the installer and adds it to Releases.
 | `src/ui` | The screens |
 | `src/main` | The Electron window |
 | `skills/anki-deck` | The instructions the AI follows to write cards |
-| `data` | Word lists and the hand-made first lessons |
+| `data` | Word lists, their topics (`scripts/build-topics.mjs`) and the hand-made first lessons |
 
 Code is under the Apache License 2.0. See [THIRD-PARTY.md](THIRD-PARTY.md) for everything else.

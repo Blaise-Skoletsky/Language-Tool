@@ -7,6 +7,7 @@ import { canDraw } from './draw.ts';
 import { queueMedia } from './media.ts';
 import { start } from './scheduler.ts';
 import { addListWord, currentLevel, findWord, getLanguage, getWord, missed } from './words.ts';
+import { TOPICS, type Topic } from '../shared/topics.ts';
 import type { Language, Side, Word } from './types.ts';
 
 // Lessons walk through the level lists, eight words at a time. A lesson counts
@@ -34,21 +35,98 @@ export interface PathUnit {
   steps: PathStep[];
   checkpoint: 'done' | 'open' | 'locked';
   /** Where the unit's grammar topic stands in its level. */
-  place: { band: number; index: number; label: string };
+  place: { band: number; index: number; label: string; about: string };
+  /** What most of its words are about, or null for a mix. */
+  topic: Topic | null;
+  title: string;
+}
+
+// The hand-made first units have their own order, and these topics.
+const STARTER_TOPICS: Topic[] = ['people', 'home'];
+const REACH = 400; // How far ahead a unit looks for words on its topic.
+
+interface Group {
+  topic: Topic | null;
+  words: ListWord[];
+}
+
+/**
+ * Cuts the words of a level into units that are about something. A unit takes
+ * words on one topic from the next few hundred, and fills up with the most
+ * common words still waiting, so the useful ones are never far off.
+ */
+export function groupByTopic(words: ListWord[], sizes: (index: number) => number, before: (Topic | null)[] = []): Group[] {
+  const left = [...words];
+  // The last unit on each topic. The units before these count down from -1.
+  const used = new Map<Topic, number>();
+  before.forEach((t, i) => t && used.set(t, i - before.length));
+  const out: Group[] = [];
+  while (left.length) {
+    const size = sizes(out.length);
+    const near = left.slice(0, REACH);
+    const count = new Map<Topic, number>();
+    for (const w of near) if (w.topic) count.set(w.topic, (count.get(w.topic) ?? 0) + 1);
+    // The longer ago a topic had its turn, the better its chances.
+    const wait = (t: Topic) => Math.min(8, out.length - (used.get(t) ?? -8));
+    const most = Math.round(size * 0.6);
+    const worth = ([t, n]: [Topic, number]) => Math.min(n, most) * wait(t);
+    const topic = [...count].filter(([t, n]) => n >= size / 5 && wait(t) > 2).sort((a, b) => worth(b) - worth(a))[0]?.[0] ?? null;
+    const on = topic ? near.filter((w) => w.topic === topic).slice(0, most) : [];
+    const taken = new Set(on);
+    const rest = left.filter((w) => !taken.has(w)).slice(0, size - on.length);
+    for (const w of rest) taken.add(w);
+    // Every lesson of the unit gets its share of both.
+    const mixed: ListWord[] = [];
+    for (let i = 0; i < on.length + rest.length; i++) {
+      const due = (i + 1) * (on.length / (on.length + rest.length));
+      const from = mixed.filter((w) => w.topic === topic && on.includes(w)).length < Math.round(due) ? on : rest;
+      mixed.push((from.find((w) => !mixed.includes(w)) ?? (from === on ? rest : on).find((w) => !mixed.includes(w)))!);
+    }
+    if (topic) used.set(topic, out.length);
+    out.push({ topic, words: mixed });
+    left.splice(0, left.length, ...left.filter((w) => !taken.has(w)));
+  }
+  return out;
+}
+
+const courses = new WeakMap<ListWord[], { words: number[]; topics: (Topic | null)[]; breaks: number[] }>();
+
+/** The order of a whole course: positions in the word list, where lessons end, and the topic of each unit. */
+function course(code: string) {
+  const list = wordList(code)!;
+  const kept = courses.get(list.words);
+  if (kept) return kept;
+  const at = new Map(list.words.map((w, i) => [w, i]));
+  const words: number[] = [];
+  const breaks: number[] = []; // Lessons end here. The last one of a level can be short.
+  const topics: (Topic | null)[] = [];
+  const add = (group: ListWord[], topic: Topic | null) => {
+    const unit = Math.floor(breaks.length / PER_UNIT);
+    if (topics[unit] === undefined || group.length > (PER_UNIT * LESSON) / 2) topics[unit] = topic;
+    for (let i = 0; i < group.length; i += LESSON) {
+      words.push(...group.slice(i, i + LESSON).map((w) => at.get(w)!));
+      breaks.push(words.length);
+    }
+  };
+  const first = list.words.filter((w) => w.starter !== undefined).sort((a, b) => a.starter! - b.starter!);
+  for (let i = 0; i < first.length; i += PER_UNIT * LESSON) add(first.slice(i, i + PER_UNIT * LESSON), STARTER_TOPICS[i / (PER_UNIT * LESSON)] ?? null);
+  for (let b = 0; b < list.bands.length; b++) {
+    // The first unit of a level finishes the one the last level left open.
+    const open = PER_UNIT - (breaks.length % PER_UNIT);
+    for (const g of groupByTopic(list.words.filter((w) => w.band === b && w.starter === undefined), (i) => (i ? PER_UNIT : open) * LESSON, [...topics])) add(g.words, g.topic);
+  }
+  const made = { words, topics, breaks };
+  courses.set(list.words, made);
+  return made;
 }
 
 function lessonWords(db: Db, lang: Language): ListWord[][] {
   const list = listFor(lang);
   if (!list) throw new UserError(`There are no lessons for ${lang.name} yet. Make a deck instead.`);
   const skipped = new Set(db.all('SELECT key FROM skipped WHERE lang_id = ?', lang.id).map((r) => r.key));
-  const out: ListWord[][] = [];
-  const first = list.words.filter((w) => w.starter !== undefined).sort((a, b) => a.starter! - b.starter!);
-  for (let b = 0; b < list.bands.length; b++) {
-    const words = [...(b ? [] : first), ...list.words.filter((w) => w.band === b && w.starter === undefined)];
-    // Slices are cut before skipped words are dropped, so lessons never shift under the learner.
-    for (let i = 0; i < words.length; i += LESSON) out.push(words.slice(i, i + LESSON).filter((w) => !skipped.has(keyOf(w.term, lang.code))));
-  }
-  return out;
+  const { words, breaks } = course(lang.code);
+  // Lessons are cut before skipped words are dropped, so they never shift under the learner.
+  return breaks.map((end, i) => words.slice(breaks[i - 1] ?? 0, end).map((n) => list.words[n]).filter((w) => !skipped.has(keyOf(w.term, lang.code))));
 }
 
 export function path(db: Db, langId: number, all = false): { units: PathUnit[]; current: number; total: number } {
@@ -61,6 +139,7 @@ export function path(db: Db, langId: number, all = false): { units: PathUnit[]; 
   const steps = new Map(db.all('SELECT unit, kind, state FROM steps WHERE lang_id = ?', langId).map((r) => [`${r.unit} ${r.kind}`, r.state as 'done' | 'skipped']));
   const topics = new Map(db.all('SELECT unit, title FROM grammar WHERE lang_id = ?', langId).map((r) => [r.unit as number, r.title as string]));
   const inBand = new Map<number, number>();
+  const topicOf = course(lang.code).topics;
   let open = true;
   for (let u = 0; u * PER_UNIT < lessons.length; u++) {
     const own = lessons.slice(u * PER_UNIT, (u + 1) * PER_UNIT);
@@ -68,7 +147,8 @@ export function path(db: Db, langId: number, all = false): { units: PathUnit[]; 
     const band = Math.max(0, own.flat()[0]?.band ?? 0);
     const index = inBand.get(band) ?? 0;
     inBand.set(band, index + 1);
-    const unit: PathUnit = { number: u + 1, band: labels[band], lessons: [], steps: [], checkpoint: 'locked', place: { band, index, label: labels[band] } };
+    const topic = topicOf[u] ?? null;
+    const unit: PathUnit = { number: u + 1, band: labels[band], lessons: [], steps: [], checkpoint: 'locked', place: { band, index, label: labels[band], about: topic ? TOPICS[topic].about : '' }, topic, title: topic ? TOPICS[topic].title : '' };
     own.forEach((words, i) => {
       const done = words.every((w) => begun.has(keyOf(w.term, lang.code)));
       unit.lessons.push({ number: u * PER_UNIT + i + 1, words: words.map((w) => w.term), state: done ? 'done' : open ? 'open' : 'locked' });

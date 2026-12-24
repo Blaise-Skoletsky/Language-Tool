@@ -42,8 +42,9 @@ const unread = (db: Db, langId: number, web: boolean): number =>
 export function nextNeed(db: Db, langId: number, units: PathUnit[]): { kind: 'lesson' | 'listening' | 'grammar' | 'texts' | 'web'; run: (root: string) => Promise<unknown> } | null {
   const lesson = units.flatMap((u) => u.lessons).find((l) => l.state === 'open');
   if (lesson && needsDescribing(db, langId, lesson.number)) return { kind: 'lesson', run: (root) => prepareLesson(db, root, langId, lesson.number) };
-  if (unheard(db, langId) < SENTENCES) return { kind: 'listening', run: () => writeListening(db, langId) };
   const unit = units.find((u) => u.checkpoint !== 'done');
+  const about = unit?.place.about ?? '';
+  if (unheard(db, langId) < SENTENCES) return { kind: 'listening', run: () => writeListening(db, langId, about) };
   if (unit && !db.get('SELECT 1 AS x FROM grammar WHERE lang_id = ? AND unit = ?', langId, unit.number)) return { kind: 'grammar', run: () => openGrammar(db, langId, unit.number, unit.place) };
   const goal = Number(db.setting(`texts:${langId}`)) || TEXTS;
   const [own, web] = [unread(db, langId, false), unread(db, langId, true)];
@@ -51,9 +52,9 @@ export function nextNeed(db: Db, langId: number, units: PathUnit[]): { kind: 'le
   if (goal - own - web < 2 && own >= 2) return null;
   // A search that brought nothing readable is not repeated the same day.
   if (web < REAL && Number(db.setting(`searched:${langId}`)) < dayStart(Date.now())) {
-    return { kind: 'web', run: () => (db.setSetting(`searched:${langId}`, String(Date.now())), findTexts(db, langId, '')) };
+    return { kind: 'web', run: () => (db.setSetting(`searched:${langId}`, String(Date.now())), findTexts(db, langId, about)) };
   }
-  return { kind: 'texts', run: () => writeTexts(db, langId, '', 90, BATCH) };
+  return { kind: 'texts', run: () => writeTexts(db, langId, about && `Something about ${about} that interests an adult. Give each text a different kind: a small story, a surprising fact, a scene from daily life.`, 90, BATCH) };
 }
 
 /** Raises the number of texts to keep ready after a finished lesson. */

@@ -36,7 +36,7 @@ export function topicFor(code: string, band: number, index: number): string {
 const running = new Map<string, Promise<GrammarLesson>>();
 
 /** Opens the grammar lesson of a unit. It is written once and kept. */
-export function openGrammar(db: Db, langId: number, unit: number, place: { band: number; index: number; label: string }): Promise<GrammarLesson> {
+export function openGrammar(db: Db, langId: number, unit: number, place: { band: number; index: number; label: string; about: string }): Promise<GrammarLesson> {
   const kept = read(db, langId, unit);
   if (kept) return Promise.resolve(kept);
   const key = `${db.dir}|${langId}|${unit}`;
@@ -49,7 +49,7 @@ function read(db: Db, langId: number, unit: number): GrammarLesson | null {
   return row ? { ...JSON.parse(row.body), unit, title: row.title, done: !!row.done } : null;
 }
 
-async function write(db: Db, langId: number, unit: number, place: { band: number; index: number; label: string }): Promise<GrammarLesson> {
+async function write(db: Db, langId: number, unit: number, place: { band: number; index: number; label: string; about: string }): Promise<GrammarLesson> {
   const lang = getLanguage(db, langId);
   const [topic, stress] = topicFor(lang.code, place.band, place.index).split(' | ');
   const had = db.all('SELECT title FROM grammar WHERE lang_id = ? ORDER BY unit', langId).map((r) => r.title);
@@ -74,7 +74,7 @@ ALREADY TAUGHT: ${had.join(' / ') || '(none)'}
 RULES
 - Explain by comparing with ${lang.native}, the language the learner already knows. Say plainly where a word-for-word translation goes wrong.
 - Three to five points, in plain words. Explain any grammar term you use.
-- Four to six examples, from very easy to a little harder. Use words the learner has started or the most common ones, so that only the grammar is new.
+- Four to six examples, from very easy to a little harder. Use words the learner has started or the most common ones, so that only the grammar is new.${place.about ? ` Let the sentences be about ${place.about} where that is natural.` : ''}
 - Six exercises: four "gap" with three or four choices of which exactly one is right, and two "order" where choices are the 3 to 7 pieces of the sentence in mixed order, which joined in the right order give the answer. An "order" sentence must have only one natural order.
 - Every sentence must be correct, natural ${lang.name}.${lang.code === 'zh' ? ' Use simplified characters.' : ''}`,
   });

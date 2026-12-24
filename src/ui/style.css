@@ -1,15 +1,15 @@
 :root {
-  --ground: #0f2e3a;
-  --deep: #0a222c;
-  --panel: #163c4a;
-  --raised: #1e4b5b;
-  --line: #2b5b6c;
-  --text: #eaf4f3;
-  --soft: #a9c5cb;
-  --written: #ff7a66;
-  --reading: #ffc04d;
+  --ground: #10231c;
+  --deep: #0b1913;
+  --panel: #17332a;
+  --raised: #224638;
+  --line: #2f5c4a;
+  --text: #f1f6ea;
+  --soft: #b4ccb9;
+  --written: #ff8a6b;
+  --reading: #ffd166;
   --meaning: #56d6a8;
-  --sound: #5fb8ff;
+  --sound: #7cc7f2;
   --picture: #d79bff;
   --accent: var(--reading);
   --on-accent: #1d2328;
@@ -20,9 +20,10 @@
   --pop: cubic-bezier(0.3, 1.5, 0.5, 1);
   color-scheme: dark;
 }
+:root[data-theme='theme:lake'] { --ground: #0f2e3a; --deep: #0a222c; --panel: #163c4a; --raised: #1e4b5b; --line: #2b5b6c; --text: #eaf4f3; --soft: #a9c5cb; --written: #ff7a66; --reading: #ffc04d; --sound: #5fb8ff; }
 :root[data-theme='theme:ember'] { --ground: #33201b; --deep: #241511; --panel: #452c25; --raised: #573930; --line: #704c40; --soft: #d6b8ab; }
 :root[data-theme='theme:orchid'] { --ground: #2b1f3d; --deep: #1e152c; --panel: #3a2b52; --raised: #4a3867; --line: #624d84; --soft: #c5b6da; }
-:root[data-theme='theme:moss'] { --ground: #1b3024; --deep: #122219; --panel: #264032; --raised: #325040; --line: #466a56; --soft: #b0cbb9; }
+:root[data-theme='theme:moss'] { --ground: #232323; --deep: #191919; --panel: #2f2f2f; --raised: #3c3c3c; --line: #555; --soft: #c0c0c0; }
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; }
@@ -110,6 +111,33 @@ input[type='checkbox'], input[type='radio'] { width: 19px; height: 19px; accent-
 .ring { display: block; flex: none; }
 .ring path { fill: none; stroke-linecap: round; transition: stroke-dashoffset 0.6s, opacity 0.3s; }
 .ring .bed { opacity: 0.2; }
+
+/* The forest. Looks from the shop are plain colours without it. */
+.scene { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+@keyframes arrive { from { opacity: 0; } }
+.scene { animation: arrive 0.7s; }
+.scene.quiet { animation: none; }
+.scene svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.scene.quiet { opacity: 0.32; mask-image: linear-gradient(transparent 45%, black); }
+.speck { animation: glow 5s ease-in-out infinite; }
+@keyframes glow { 50% { opacity: 0.25; } }
+:root[data-theme^='theme:'] .scene, :root[data-theme^='theme:'] .road { display: none; }
+.forest { background: var(--ground); position: relative; min-width: 0; min-height: 0; }
+.forest .stage { position: absolute; inset: 0; }
+:root:not([data-theme^='theme:']) .today-page .panel, :root:not([data-theme^='theme:']) .today-page .go { background: color-mix(in srgb, var(--ground) 91%, transparent); box-shadow: inset 0 0 0 1px #ffffff14; }
+:root:not([data-theme^='theme:']) .node.done .core { background: var(--accent); color: var(--on-accent); box-shadow: 0 0 34px color-mix(in srgb, var(--accent) 50%, transparent); }
+:root:not([data-theme^='theme:']) .node.small.done .core { background: var(--hue); color: var(--deep); box-shadow: none; }
+:root:not([data-theme^='theme:']) .node:disabled { opacity: 1; }
+:root:not([data-theme^='theme:']) .node:disabled .core { color: var(--soft); }
+:root:not([data-theme^='theme:']) .node:disabled .ring { opacity: 0.5; }
+:root:not([data-theme^='theme:']) .today-page :is(.hint, .unit-head) { text-shadow: 0 1px 6px var(--deep), 0 0 2px var(--deep); }
+:root:not([data-theme^='theme:']) .today-page :is(.hint, .unit-head .soft) { color: #dbe8d6; }
+.trail { isolation: isolate; }
+.road { position: absolute; left: 50%; top: 0; z-index: -1; overflow: visible; }
+.road path { fill: none; stroke-linecap: round; }
+.road .ground { stroke: #0b191399; stroke-width: 30; }
+.road .ahead { stroke: #e7d8a2; stroke-width: 3; stroke-dasharray: 1 13; opacity: 0.45; }
+.road .walked { stroke: var(--accent); stroke-width: 4; stroke-dasharray: 1 13; }
 
 /* Text where every word can be heard and opened */
 .text { overflow-wrap: anywhere; }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { TOPICS as UNIT_TOPICS } from '../../shared/topics.ts';
 import type { ChatTurn, Difficulty, GlossEntry } from '../../core/types.ts';
 import { del, get, post } from '../api.ts';
 import { plural, useApp, useLoad, useStored, tag, glyphs } from '../context.ts';
@@ -9,7 +10,8 @@ import { say, stopSound, type VoiceKind } from '../speech.ts';
 const TOPICS = ['My day', 'Ordering food', 'Weekend plans', 'My family', 'Travel', 'Work or school', 'Films and music', 'Surprise me'];
 
 export function Talk() {
-  const { lang, run } = useApp();
+  const { lang, run, place } = useApp();
+  const unit = place.topic && UNIT_TOPICS[place.topic].title; // The unit on the path comes first.
   const [chat, setChat] = useState<{ id: number; turns: ChatTurn[] } | null>(null);
   const [starting, setStarting] = useState(false);
   const [topic, setTopic] = useState('');
@@ -29,7 +31,7 @@ export function Talk() {
         <p className="soft">You get questions built from words you know. Answer aloud or type. Mistakes are explained as you go, and words you use well count towards your cards.</p>
         {starting ? <Waiting>Starting the conversation</Waiting> : (
           <>
-            <div className="row wrap" style={{ gap: 8 }}>{TOPICS.map((t) => <button key={t} className="chip" onClick={() => start(t)}>{t}</button>)}</div>
+            <div className="row wrap" style={{ gap: 8 }}>{[...(unit ? [unit] : []), ...TOPICS].map((t) => <button key={t} className="chip" onClick={() => start(t)}>{t}</button>)}</div>
             <form className="row wide" onSubmit={(e) => (e.preventDefault(), start(topic))}>
               <input type="text" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Or set a scene: you are a landlord and I want to rent a flat" aria-label="Topic" />
               <button className="btn main" disabled={!topic.trim()}>Start</button>

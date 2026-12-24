@@ -195,7 +195,9 @@ export function Shop({ onClose }: { onClose: () => void }) {
         <>
           <p className="row"><span className="coin" /> You have {data.coins}</p>
           <ul className="list">
-            <li><div className="grow"><h3>Lake</h3><span className="small soft">The first look</span></div><button className="btn" disabled={!theme} onClick={() => save({ theme: '' })}>{theme ? 'Use' : 'In use'}</button></li>
+            {[['', 'Forest', 'A new scene for every unit'], ['theme:lake', 'Lake', 'The first look, in dark blue']].map(([id, name, about]) => (
+              <li key={id}><div className="grow"><h3>{name}</h3><span className="small soft">{about}</span></div><button className="btn" disabled={theme === id} onClick={() => save({ theme: id })}>{theme === id ? 'In use' : 'Use'}</button></li>
+            ))}
             {data.items.map((i) => {
               const own = data.owned.includes(i.id);
               return (

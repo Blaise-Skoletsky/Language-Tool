@@ -7,6 +7,7 @@ files:
   - data/lists/**
   - data/starters/**
   - data/dict/**
+  - data/topics.json
   - { from: node_modules/hanzi-writer-data, to: data/strokes, filter: ['*.json', '!all.json', '!package.json', 'ARPHICPL.TXT'] }
   - skills/**
   - package.json

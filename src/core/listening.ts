@@ -59,7 +59,7 @@ export function listenSet(db: Db, langId: number, count = 8): ListenItem[] {
 }
 
 /** Asks the AI for fresh sentences at the learner's level when their own cards have too few. */
-export async function writeListening(db: Db, langId: number): Promise<number> {
+export async function writeListening(db: Db, langId: number, about = ''): Promise<number> {
   const lang = getLanguage(db, langId);
   const targets = [...sampleWords(db, langId, 'learning', 10, 'w.last_review'), ...sampleWords(db, langId, 'confident', 6)].map((r) => r.term);
   const had = db.all("SELECT term FROM words WHERE lang_id = ? AND kind = 'sentence' ORDER BY id DESC LIMIT 40", langId).map((r) => r.term);
@@ -73,7 +73,7 @@ ${learnerProfile(db, lang)}
 - ALREADY USED, so write different ones: ${had.join(' / ') || '(none)'}
 - Each is something people really say, 3 to 10 words long, and different from the others.
 - Use words the learner has started, with at most one new word in a sentence. Work in these where they fit: ${targets.join(', ') || '(none)'}
-- Write numbers in words. Use no names, abbreviations or foreign words.`,
+${about ? `- Let at least half be about ${about}.\n` : ''}- Write numbers in words. Use no names, abbreviations or foreign words.`,
   });
   const good = sentences.filter((s) => s.text.trim() && s.translation.trim());
   if (!good.length) throw new UserError('The AI did not return any sentences. Try again.', 502);

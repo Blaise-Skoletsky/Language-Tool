@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { toSimplified } from '../shared/hanzi.ts';
+import { TOPIC_NAMES, type Topic } from '../shared/topics.ts';
 
 // Bundled word lists. Chinese has the official HSK lists with readings and
 // meanings. Other languages have their 8,000 most common dictionary forms.
@@ -21,6 +22,7 @@ export interface ListWord {
   example?: string;
   exampleMeaning?: string;
   notes?: string;
+  topic?: Topic;
 }
 
 export interface Band {
@@ -46,6 +48,7 @@ const cache = new Map<string, WordList | null>();
 
 export function setDataRoot(dir: string): void {
   root = dir;
+  topics = null;
   cache.clear();
 }
 
@@ -78,7 +81,10 @@ export function wordList(code: string): WordList | null {
       };
     }
   }
-  if (list) addStarters(list, code);
+  if (list) {
+    addTopics(list, code);
+    addStarters(list, code);
+  }
   cache.set(code, list);
   return list;
 }
@@ -100,6 +106,22 @@ export function listFor(lang: { code: string; nativeCode: string }): WordList | 
   const list = wordList(lang.code);
   if (!list || lang.nativeCode === 'en') return list;
   return { ...list, words: list.words.map((w) => ({ ...w, meaning: '', example: '', exampleMeaning: '', notes: '' })) };
+}
+
+let topics: Record<string, string> | null = null;
+
+/** One letter for each word of the list: "a" is the first topic, and "." is none. */
+function addTopics(list: WordList, code: string): void {
+  try {
+    topics ??= JSON.parse(readFileSync(join(root, 'data', 'topics.json'), 'utf8')) as Record<string, string>;
+  } catch {
+    return; // Units then simply follow how common the words are.
+  }
+  const letters = topics[code] ?? '';
+  list.words.forEach((w, i) => {
+    const topic = TOPIC_NAMES[letters.charCodeAt(i) - 97];
+    if (topic) w.topic = topic;
+  });
 }
 
 /** The most common words are mostly grammar, so the first lessons follow a hand-made list. */
