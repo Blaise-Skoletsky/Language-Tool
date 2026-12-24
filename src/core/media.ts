@@ -62,6 +62,36 @@ async function get(url: string | URL): Promise<Response> {
   }
 }
 
+/** The list in a reply from Commons. Its search can answer "200 OK" with an error inside, which must not count as "nothing found". */
+export function readCommons(body: any, list: 'search' | 'pages'): any[] {
+  if (body?.error || !body) throw new TryLater();
+  return body.query?.[list] ?? [];
+}
+
+let commonsTurn: Promise<unknown> = Promise.resolve();
+
+/** Asks Commons one question at a time with a pause between them, and tries twice more when it is busy. */
+function askCommons(query: Record<string, string>, list: 'search' | 'pages'): Promise<any[]> {
+  const params = new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', ...query });
+  const ask = async () => {
+    for (let pause = 4000; ; pause *= 2) {
+      try {
+        const res = await get(`${COMMONS}?${params}`);
+        if (!res.ok) throw new TryLater();
+        return readCommons(await res.json(), list);
+      } catch (e) {
+        if (pause > 8000) throw e instanceof TryLater ? e : new TryLater();
+      }
+      await sleep(pause);
+    }
+  };
+  const answer = commonsTurn.then(ask);
+  commonsTurn = answer.catch(() => {}).then(() => sleep(1000));
+  return answer;
+}
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
 const same = (s: string) => s.normalize('NFC').toLocaleLowerCase().replace(/[_\s]+/g, ' ').trim();
 
 /**
@@ -75,32 +105,37 @@ export function isRecordingOf(title: string, spellings: string[], code: string, 
   if (lingua) return lingua[1] === iso3 && [...want].some((w) => same(lingua[2]).endsWith(`-${w}`));
   const wiki = name.match(/^([A-Za-z]{2,3})((?:-[a-z]{2,3})?)-(.+)$/);
   if (!wiki || ![code, iso3].includes(wiki[1].toLowerCase())) return false;
+  // "Zh-yue-", "Zh-nan-" and the like are other Chinese languages, not Mandarin.
+  if (code === 'zh' && !['', '-cn'].includes(wiki[2].toLowerCase())) return false;
   return want.has(same(wiki[3])) || want.has(same(`${wiki[2].slice(1)}${wiki[2] ? '-' : ''}${wiki[3]}`));
 }
+
+const severalReadings = (term: string) => [...term].length === 1 && pinyin(term, { multiple: true, type: 'array' }).length > 1;
 
 export async function searchCommons(term: string, code: string, reading: string): Promise<Found | null> {
   const iso3 = languageInfo(code)?.iso3;
   if (!iso3) return null;
-  const spellings = [term];
-  if (code === 'zh') spellings.push(pinyin(term, { separator: '' }), pinyin(term));
+  let spellings = [term];
+  // A character with several readings is only safe to look up by its reading, since the file could be any of them.
+  if (code === 'zh') spellings = severalReadings(term) ? [reading].filter(Boolean) : [term, pinyin(term, { separator: '' }), pinyin(term)];
   else if (reading) spellings.push(reading);
-  const quoted = [...new Set(spellings)].map((s) => `intitle:"${s.replace(/["\\]/g, ' ')}"`);
-  const params = new URLSearchParams({
-    action: 'query', format: 'json', formatversion: '2', generator: 'search', gsrnamespace: '6', gsrlimit: '50',
-    gsrsearch: `(${quoted.join(' OR ')}) filetype:audio`,
-    prop: 'imageinfo', iiprop: 'url|size|extmetadata', iiextmetadatafilter: 'Artist|LicenseShortName',
-  });
-  const res = await get(`${COMMONS}?${params}`);
-  if (!res.ok) throw new TryLater();
-  const pages: any[] = ((await res.json()) as any).query?.pages ?? [];
-  const hits = pages
-    .filter((p) => p.imageinfo?.[0]?.size < MAX_BYTES && isRecordingOf(p.title, spellings, code, iso3))
-    .sort((a, b) => a.index - b.index);
-  const hit = hits[0];
-  if (!hit) return null;
-  const info = hit.imageinfo[0];
-  const meta = (key: string) => String(info.extmetadata?.[key]?.value ?? '').replace(/<[^>]+>/g, '').trim();
-  return { url: info.url, name: hit.title, author: meta('Artist').slice(0, 120), license: meta('LicenseShortName'), source: info.descriptionurl };
+  for (const spelling of new Set(spellings)) {
+    // Commons search has no brackets, so each spelling is its own question.
+    const titles = await askCommons({
+      list: 'search', srnamespace: '6', srlimit: '200', srprop: '', srsearch: `intitle:"${spelling.replace(/["\\]/g, ' ')}" filetype:audio`,
+    }, 'search');
+    const fitting = titles.map((t) => String(t.title)).filter((t) => isRecordingOf(t, spellings, code, iso3)).slice(0, 5);
+    if (!fitting.length) continue;
+    const files = await askCommons({
+      titles: fitting.join('|'), prop: 'imageinfo', iiprop: 'url|size|extmetadata', iiextmetadatafilter: 'Artist|LicenseShortName',
+    }, 'pages');
+    const hit = files.find((p) => p.imageinfo?.[0]?.size < MAX_BYTES);
+    if (!hit) continue;
+    const info = hit.imageinfo[0];
+    const meta = (key: string) => text(info.extmetadata?.[key]?.value);
+    return { url: info.url, name: hit.title, author: meta('Artist').slice(0, 120), license: meta('LicenseShortName'), source: info.descriptionurl };
+  }
+  return null;
 }
 
 /** Mandarin recordings by Yue Tan (words) and Chen Wang (syllables), from the audio-cmn collection. */
@@ -108,8 +143,7 @@ async function searchMandarin(term: string, reading: string): Promise<Found | nu
   const base = 'https://raw.githubusercontent.com/hugolpz/audio-cmn/master/64k';
   const tries: { url: string; author: string }[] = [];
   // A lone character with several readings gets its exact syllable. The word recording might be another reading.
-  const several = [...term].length === 1 && pinyin(term, { multiple: true, type: 'array' }).length > 1;
-  if (!several) tries.push({ url: `${base}/hsk/cmn-${encodeURIComponent(term)}.mp3`, author: 'Yue Tan' });
+  if (!severalReadings(term)) tries.push({ url: `${base}/hsk/cmn-${encodeURIComponent(term)}.mp3`, author: 'Yue Tan' });
   if ([...term].length === 1) {
     // The reading on the card decides, because characters such as 长 have two.
     const syllable = convert(reading || pinyin(term), { format: 'symbolToNum' }).replace('ü', 'v');
@@ -229,14 +263,13 @@ export interface PictureChoice {
 
 /** Looks for freely licensed photos on Wikimedia Commons. */
 export async function searchPictures(query: string): Promise<PictureChoice[]> {
-  const params = new URLSearchParams({
-    action: 'query', format: 'json', formatversion: '2', generator: 'search', gsrnamespace: '6', gsrlimit: '12',
+  const pages = await askCommons({
+    generator: 'search', gsrnamespace: '6', gsrlimit: '12',
     gsrsearch: `${query.replace(/[:"\\]/g, ' ').slice(0, 100)} filetype:bitmap`,
     prop: 'imageinfo', iiprop: 'url|extmetadata', iiurlwidth: '480', iiextmetadatafilter: 'Artist|LicenseShortName',
+  }, 'pages').catch(() => {
+    throw new UserError('Wikimedia Commons is busy. Try again in a minute.', 503);
   });
-  const res = await get(`${COMMONS}?${params}`);
-  if (!res.ok) throw new UserError('Wikimedia Commons is busy. Try again in a minute.', 503);
-  const pages: any[] = ((await res.json()) as any).query?.pages ?? [];
   return pages
     .sort((a, b) => a.index - b.index)
     .map((p) => p.imageinfo?.[0])
@@ -249,15 +282,15 @@ export async function searchPictures(query: string): Promise<PictureChoice[]> {
 const text = (html: unknown) => String(html ?? '').replace(/<[^>]+>/g, '').trim();
 
 export async function fetchPicture(address: string): Promise<Uint8Array> {
-  const url = URL.parse(address);
-  if (!url || url.protocol !== 'https:' || url.hostname !== 'upload.wikimedia.org') throw new UserError('That picture cannot be used.');
+  const url = URL.parse(address, COMMONS);
+  if (!url || url.protocol !== 'https:' || !url.hostname.endsWith('.wikimedia.org')) throw new UserError('That picture cannot be used.');
   const res = await get(url);
   if (!res.ok) throw new UserError('That picture could not be downloaded. Try another one.', 502);
   return new Uint8Array(await res.arrayBuffer());
 }
 
 export async function setPicture(db: Db, wordId: number, choice: PictureChoice): Promise<Word> {
-  const media = saveMedia(db, await fetchPicture(choice.thumb), new URL(choice.thumb).pathname, { kind: 'person', ...choice });
+  const media = saveMedia(db, await fetchPicture(choice.thumb), new URL(choice.thumb, COMMONS).pathname, { kind: 'person', ...choice });
   return attachPicture(db, wordId, media);
 }
 

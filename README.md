@@ -46,6 +46,7 @@ npm run dev:web    # the same app in a browser, at http://127.0.0.1:4173
 npm test           # engine tests
 npm run test:app   # opens the desktop app and walks through a first lesson
 npm run check:ai claude zh   # sends real requests through your subscription
+npm run check:media          # looks for real recordings and photos online
 npm run package    # makes the Windows installer in release/
 ```
 

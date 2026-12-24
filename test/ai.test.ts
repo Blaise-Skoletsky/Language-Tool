@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { failure, readEvents, subscriptionEnv } from '../src/core/ai/cli.ts';
-import { readTatoeba } from '../src/core/media.ts';
+import { isRecordingOf, readCommons, readTatoeba } from '../src/core/media.ts';
 import { bestSentence, contains } from '../src/core/decks.ts';
 import { setDataRoot } from '../src/core/lists.ts';
 import { WordIndex } from '../src/core/text.ts';
@@ -126,4 +126,15 @@ test('only the parts of a page in the language itself are counted', () => {
   setDataRoot(join(import.meta.dirname, '..'));
   assert.equal(ownLines('Welcome to the story. 我爱喝茶。 I love tea.', 'zh').replace(/[^\p{Script=Han}]/gu, ''), '我爱喝茶');
   assert.equal(ownLines('This is the story of a cat. Le chat est dans la maison avec sa mère. You can read it with your friends.', 'fr'), 'Le chat est dans la maison avec sa mère.');
+});
+
+test('a busy reply from Wikimedia Commons is not taken for an empty one', () => {
+  assert.throws(() => readCommons({ error: { code: 'cirrussearch-too-busy-error' } }, 'search'));
+  assert.deepEqual(readCommons({ batchcomplete: true }, 'search'), []);
+});
+
+test('recordings of other Chinese languages are never used for Mandarin', () => {
+  const fits = (title: string) => isRecordingOf(title, ['你好', 'nǐhǎo'], 'zh', 'cmn');
+  assert.ok(fits('File:Zh-nǐhǎo.ogg') && fits('File:LL-Q9192 (cmn)-雲角-你好.wav'));
+  assert.ok(!fits('File:Zh-yue-你好.opus') && !fits('File:LL-Q9186 (yue)-Luilui6666-你好.wav') && !fits('File:Zh-nan-你好.ogg'));
 });

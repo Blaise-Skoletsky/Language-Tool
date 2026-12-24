@@ -17,7 +17,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.ts",
     "test:app": "node scripts/smoke.mjs",
-    "check:ai": "node scripts/check-ai.mjs",
+    "check:ai": "node scripts/check.mjs ai",
+    "check:media": "node scripts/check.mjs media",
     "package": "npm run build && electron-builder --win nsis --publish never"
   },
   "devDependencies": {
