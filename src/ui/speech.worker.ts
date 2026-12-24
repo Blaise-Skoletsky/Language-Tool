@@ -87,7 +87,7 @@ async function speak(text: string, reading: string, lang: string, take: number):
   const [{ net, tokenizer }, styles] = await Promise.all([voice(v.model), style(v.model, v.names[take % v.names.length])]);
   const { input_ids } = tokenizer(ph, { truncation: true });
   const n = Math.min(Math.max(input_ids.dims.at(-1)! - 2, 0), 509);
-  const { waveform } = await net({ input_ids, style: new Tensor('float32', styles.slice(n * 256, n * 256 + 256), [1, 256]), speed: new Tensor('float32', [lang === 'zh' ? 0.9 : 0.92], [1]) });
+  const { waveform } = await net({ input_ids, style: new Tensor('float32', styles.slice(n * 256, n * 256 + 256), [1, 256]), speed: new Tensor('float32', [1], [1]) });
   return waveform.data as Float32Array;
 }
 

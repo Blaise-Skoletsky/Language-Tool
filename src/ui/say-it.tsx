@@ -1,32 +1,36 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Word } from '../core/types.ts';
 import { post } from './api.ts';
-import { sideName, useApp } from './context.ts';
+import { sideName, tag, useApp, useStored } from './context.ts';
+import { Cue } from './cue.tsx';
 import { MicButton, type Answer } from './parts.tsx';
 import { chime } from './speech.ts';
 
 export type Part = 'word' | 'meaning';
-export type Said = Partial<Record<Part, Answer & { passed: boolean }>>;
+type Reply = Answer & { passed: boolean; typed?: boolean };
+export type Said = Partial<Record<Part, Reply>>;
 
 /** Asks for each spoken part of a card and says whether it was right. */
 export function SayIt({ word, parts, said, onSaid, control }: {
   word: Word;
   parts: Part[];
   said: Said;
-  onSaid: (part: Part, a: Answer & { passed: boolean }) => void;
+  onSaid: (part: Part, a: Reply) => void;
   control?: { current: (() => void) | null };
 }) {
   const { lang, run } = useApp();
   const [judging, setJudging] = useState<Part | null>(null);
+  const [typing, setTyping] = useStored('type-answers', false);
+  const [typed, setTyped] = useState('');
   const mics = { word: useRef<(() => void) | null>(null), meaning: useRef<(() => void) | null>(null) };
   const current = parts.find((p) => !said[p]?.passed) ?? null;
   if (control) control.current = () => current && mics[current].current?.();
 
-  async function heard(part: Part, text: string) {
-    const a = await run(() => post<Answer>(`/words/${word.id}/check`, { side: part, heard: text }));
+  async function heard(part: Part, text: string, keys = false) {
+    const a = await run(() => post<Answer>(`/words/${word.id}/check`, { side: part, heard: text, typed: keys }));
     if (!a) return;
     chime(a.verdict === 'correct' ? 'right' : 'wrong');
-    onSaid(part, { ...a, passed: a.verdict === 'correct' });
+    onSaid(part, { ...a, typed: keys, passed: a.verdict === 'correct' });
   }
   async function judge(part: Part) {
     setJudging(part);
@@ -35,6 +39,7 @@ export function SayIt({ word, parts, said, onSaid, control }: {
     setJudging(null);
   }
   return (
+    <>
     <div className="asks">
       {parts.map((part) => {
         const a = said[part];
@@ -45,9 +50,9 @@ export function SayIt({ word, parts, said, onSaid, control }: {
             <div aria-live="polite">
               <div style={{ fontWeight: 600 }}>
                 {!a && (part === 'word' ? `Say it in ${lang.name.replace(/ \(.*/, '')}` : `Say what it means in ${sideName(lang, 'meaning')}`)}
-                {a && (a.passed ? 'Correct' : a.verdict === 'close' ? 'Close' : 'Not quite')}
+                {a && (a.passed ? <Cue name="correct" /> : a.verdict === 'close' ? 'Close' : <Cue name="wrong" />)}
               </div>
-              {a && <div className="small soft">Heard: <span lang={code}>{a.heard || 'nothing'}</span></div>}
+              {a && <div className="small soft">{a.typed ? 'You typed' : 'Heard'}: <span lang={code}>{a.heard || 'nothing'}</span></div>}
               {a?.note && <div className="small" style={{ maxWidth: 250 }}>{a.note}</div>}
               {a && !a.passed && (
                 <div className="row" style={{ gap: 14 }}>
@@ -60,11 +65,20 @@ export function SayIt({ word, parts, said, onSaid, control }: {
         );
       })}
     </div>
+    {typing && current && (
+      <form className="type" onSubmit={(e) => (e.preventDefault(), typed.trim() && heard(current, typed, true), setTyped(''))}>
+        <input type="text" autoFocus key={current} value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Your answer" lang={current === 'word' ? tag(lang) : lang.nativeCode}
+          placeholder={current === 'meaning' ? `The meaning, in ${sideName(lang, 'meaning')}` : lang.code === 'zh' ? 'Pinyin or characters. Accents are optional' : 'Accents are optional'} />
+        <button className="btn main" disabled={!typed.trim()}>Check</button>
+      </form>
+    )}
+    {current && <button className="btn bare" onClick={() => setTyping(!typing)}>{typing ? 'Hide the keyboard answer' : 'Type instead'}</button>}
+    </>
   );
 }
 
 /** Clears earlier answers when the card changes. */
-export function useSaid(key: unknown): [Said, (part: Part, a: Answer & { passed: boolean }) => void] {
+export function useSaid(key: unknown): [Said, (part: Part, a: Reply) => void] {
   const [state, set] = useState<{ key: unknown; said: Said }>({ key, said: {} });
   useEffect(() => set({ key, said: {} }), [key]);
   return [state.key === key ? state.said : {}, (part, a) => set((s) => ({ key, said: { ...(s.key === key ? s.said : {}), [part]: a } }))];

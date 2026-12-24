@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import type { Stage, Word } from '../../core/types.ts';
 import { get, post, put, raw } from '../api.ts';
-import { plural, sideName, STAGES, useApp, useLoad } from '../context.ts';
+import { plural, sideName, STAGES, useApp, useLoad, tag, glyphs } from '../context.ts';
 import { Icon } from '../icons.tsx';
 import { credit, Dialog, Picture, sayWord, SoundButton, Waiting, WordRing } from '../parts.tsx';
 import { StageBar } from './today.tsx';
 
-export function Words() {
-  const { lang, home, version, run, refresh, toast } = useApp();
+/** The learner's own words, shown on the dictionary page while nothing is being looked up. */
+export function YourWords() {
+  const { lang, home, version, run, refresh, toast, openWord } = useApp();
   const [stage, setStage] = useState<Stage | ''>('');
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
@@ -32,9 +33,9 @@ export function Words() {
   if (!home) return null;
   const words = data?.words ?? [];
   return (
-    <div className="page">
+    <>
       <section className="stack">
-        <div className="row between wide"><h1>Your words</h1><button className="btn main" onClick={() => setAdding(true)}><Icon name="plus" /> Add words</button></div>
+        <div className="row between wide"><h2>Your words</h2><button className="btn main" onClick={() => setAdding(true)}><Icon name="plus" /> Add words</button></div>
         <StageBar counts={home.counts} />
       </section>
       <section className="stack">
@@ -42,7 +43,7 @@ export function Words() {
           <div className="tabs">
             {([['', 'All'], ...Object.entries(STAGES)] as [Stage | '', string][]).map(([s, label]) => <button key={s} className="chip" aria-pressed={stage === s} onClick={() => (setStage(s), setFrom(0))}>{label}</button>)}
           </div>
-          <input className="grow" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search" aria-label="Search words" style={{ minWidth: 160 }} />
+          <input className="grow" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search your words" aria-label="Search your words" style={{ minWidth: 160 }} />
         </div>
         {picked.size > 0 && (
           <div className="panel row wrap wide" style={{ position: 'sticky', top: 8, zIndex: 5, padding: '10px 18px' }}>
@@ -58,7 +59,7 @@ export function Words() {
             <div key={w.id} className="wordrow" style={w.suspended ? { opacity: 0.55 } : undefined}>
               <input type="checkbox" aria-label={`Select ${w.term}`} checked={picked.has(w.id)} onChange={(e) => setPicked(new Set(e.target.checked ? [...picked, w.id] : [...picked].filter((x) => x !== w.id)))} />
               <WordRing word={w} size={34} width={11} />
-              <div><span className="term" lang={lang.code}>{w.term}</span>{w.reading && <div className="small" style={{ color: 'var(--reading)' }}>{w.reading}</div>}</div>
+              <div role="button" tabIndex={0} style={{ cursor: 'pointer' }} onClick={() => openWord(w.term)} onKeyDown={(e) => e.key === 'Enter' && openWord(w.term)}><span className="term" lang={tag(lang)}>{glyphs(lang, w.term)}</span>{w.reading && <div className="small" style={{ color: 'var(--reading)' }}>{w.reading}</div>}</div>
               <div>{w.meaning || <span className="soft">No meaning yet</span>}{(w.suspended || w.assumed) && <span className="small soft"> {w.suspended ? 'Paused' : 'From your level'}</span>}</div>
               <div className="row" style={{ gap: 6 }}><SoundButton onPlay={(r) => sayWord(w, lang, r)} /><button className="btn icon-btn" aria-label={`Edit ${w.term}`} title="Edit" onClick={() => setEditing(w)}><Icon name="edit" /></button></div>
             </div>
@@ -71,7 +72,7 @@ export function Words() {
       </section>
       {adding && <Add onClose={() => setAdding(false)} />}
       {editing && <Edit word={editing} onClose={() => setEditing(null)} />}
-    </div>
+    </>
   );
 }
 
@@ -85,8 +86,8 @@ function Add({ onClose }: { onClose: () => void }) {
   }).filter((w) => w.term);
   return (
     <Dialog title="Add words" onClose={onClose}>
-      <label className="field">One word on each line<textarea rows={8} value={text} onChange={(e) => setText(e.target.value)} lang={lang.code} placeholder={lang.code === 'zh' ? '咖啡 = coffee\n茶' : lang.code === 'fr' ? 'le café = coffee\nle thé' : ''} /></label>
-      <p className="small soft">Add a meaning after an equals sign if you like. For words without one, the app looks in its word list.</p>
+      <label className="field">One word on each line<textarea rows={8} value={text} onChange={(e) => setText(e.target.value)} lang={tag(lang)} placeholder={lang.code === 'zh' ? '咖啡 = coffee\n茶' : lang.code === 'fr' ? 'le café = coffee\nle thé' : ''} /></label>
+      <p className="small soft">Add a meaning after an equals sign if you like. The app fills in meanings and example sentences by itself.</p>
       <label className="tick"><input type="checkbox" checked={known} onChange={(e) => setKnown(e.target.checked)} /><span>I know these already</span></label>
       <button className="btn main" disabled={!words.length} onClick={() => run(async () => {
         const out = await post<{ added: number; already: number }>(`/languages/${lang.id}/words`, { words, known });
@@ -121,7 +122,7 @@ function Edit({ word, onClose }: { word: Word; onClose: () => void }) {
   return (
     <Dialog title="Edit word" onClose={onClose}>
       <div className="stack wide">
-        {fields.map(([key, label, foreign]) => <label key={key} className="field">{label}<input type="text" value={String(w[key] ?? '')} lang={foreign ? lang.code : undefined} onChange={(e) => setW({ ...w, [key]: e.target.value })} /></label>)}
+        {fields.map(([key, label, foreign]) => <label key={key} className="field">{label}<input type="text" value={String(w[key] ?? '')} lang={foreign ? tag(lang) : undefined} onChange={(e) => setW({ ...w, [key]: e.target.value })} /></label>)}
       </div>
       <div className="stack wide">
         <h3>Picture</h3>

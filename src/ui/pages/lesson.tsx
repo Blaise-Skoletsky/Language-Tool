@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Word } from '../../core/types.ts';
 import { post } from '../api.ts';
-import { plural, useApp, useKeys, useLoad } from '../context.ts';
+import { plural, useApp, useKeys, useLoad, tag, glyphs } from '../context.ts';
+import { Cue } from '../cue.tsx';
 import { Icon } from '../icons.tsx';
 import { Burst, FocusScreen, hueOf, Picture, Ring, sayWord, VoiceNote, Waiting, warm } from '../parts.tsx';
 import { SayIt, useSaid } from '../say-it.tsx';
@@ -71,7 +72,7 @@ export function Lesson({ number }: { number: number }) {
           <Ring size={150} width={12} parts={(['written', 'reading', 'meaning', 'sound', 'picture'] as const).map((s) => ({ hue: hueOf(s), fill: 1 }))} />
           <h1>Lesson {number} done</h1>
           <p className="soft">{plural(data.words.length, 'word')} {won ? 'will come back in your cards, starting today' : 'practised again'}. {slips ? `You fixed ${plural(slips, 'slip')} on the way.` : 'No slips.'}</p>
-          <div className="row wrap" style={{ justifyContent: 'center', fontSize: 24 }}>{data.words.map((w) => <span key={w.id} lang={lang.code} className="chip" style={{ cursor: 'default' }}>{w.term}</span>)}</div>
+          <div className="row wrap" style={{ justifyContent: 'center', fontSize: 24 }}>{data.words.map((w) => <span key={w.id} lang={tag(lang)} className="chip" style={{ cursor: 'default' }}>{glyphs(lang, w.term)}</span>)}</div>
           <div className="row"><button className="btn main big" onClick={close}>Done</button><button className="btn big" onClick={() => focus({ kind: 'cards' })}>Go to cards</button></div>
         </div>
       )}
@@ -119,19 +120,19 @@ function StepView({ step, onDone, test }: { step: Step; onDone: (right: boolean)
     return (
       <>
         <div className="card"><div className="face"><Back word={word} onPlay={play} voice={voice} /></div></div>
-        <button className="btn main big" onClick={() => onDone(true)}>Next</button>
+        <button className="btn main big" onClick={() => onDone(true)}><Cue name="next" /></button>
       </>
     );
   }
   if (step.kind === 'say') {
     return (
       <>
-        <h2>How do you say this?</h2>
+        <h2><Cue name="how" /></h2>
         <div className={`card ${spoken?.passed ? 'right' : ''}`}>
           <div className="face">
             <Picture word={word} />
             <div className="mean">{word.meaning}</div>
-            {spoken && <div className="bigterm" style={{ fontSize: 40 }} lang={lang.code}>{word.term}</div>}
+            {spoken && <div className="bigterm" style={{ fontSize: 40 }} lang={tag(lang)}>{glyphs(lang, word.term)}</div>}
             {spoken && word.reading && <div className="reading">{word.reading}</div>}
           </div>
         </div>
@@ -147,12 +148,12 @@ function StepView({ step, onDone, test }: { step: Step; onDone: (right: boolean)
   }
   return (
     <>
-      <h2>{step.kind === 'hear' ? 'What did you hear?' : step.kind === 'read' ? 'What does this mean?' : `Which one is this in ${lang.name.replace(/ \(.*/, '')}?`}</h2>
+      <h2><Cue name={step.kind === 'hear' ? 'heard' : step.kind === 'read' ? 'means' : 'which'} /></h2>
       <div className={`card ${picked ? (right ? 'right' : 'shake') : ''}`}>
         <div className="face" style={{ minHeight: 190 }}>
           {step.kind === 'hear' && <button className="sound-big" aria-label="Play again" onClick={() => play()}><Icon name="sound" /></button>}
           {step.kind === 'find' && <><Picture word={word} /><div className="mean">{word.meaning}</div></>}
-          {(step.kind === 'read' || (step.kind === 'hear' && picked)) && <div className="bigterm" style={{ fontSize: 46 }} lang={lang.code}>{word.term}</div>}
+          {(step.kind === 'read' || (step.kind === 'hear' && picked)) && <div className="bigterm" style={{ fontSize: 46 }} lang={tag(lang)}>{glyphs(lang, word.term)}</div>}
           {picked && word.reading && <div className="reading">{word.reading}</div>}
           <VoiceNote kind={voice} />
         </div>
@@ -161,11 +162,11 @@ function StepView({ step, onDone, test }: { step: Step; onDone: (right: boolean)
       <div className="choices">
         {step.choices.map((c, i) => (
           <button key={c.id} className={`btn ${picked ? (c.id === word.id ? 'yes' : c.id === picked.id ? 'no' : '') : ''}`} disabled={!!picked} onClick={() => pick(c)}>
-            <kbd>{i + 1}</kbd>{step.kind === 'find' ? <span lang={lang.code} style={{ fontSize: 22 }}>{c.term}</span> : c.meaning}
+            <kbd>{i + 1}</kbd>{step.kind === 'find' ? <span lang={tag(lang)} style={{ fontSize: 22 }}>{glyphs(lang, c.term)}</span> : c.meaning}
           </button>
         ))}
       </div>
-      {picked && <button className="btn main big" onClick={() => onDone(right)}>Next</button>}
+      {picked && <button className="btn main big" onClick={() => onDone(right)}><Cue name="next" /></button>}
     </>
   );
 }
@@ -205,7 +206,7 @@ export function Checkpoint({ number }: { number: number }) {
           <div className="emoji">{end.passed ? '🏁' : '🧭'}</div>
           <h1>{end.passed ? `Checkpoint ${number} passed` : 'Not passed yet'}</h1>
           <p className="soft">{end.right} of {end.of} right. {end.passed ? 'The next unit is open.' : 'You need 80%. The words you missed come back in your cards.'}</p>
-          {missed.length > 0 && <div className="row wrap" style={{ justifyContent: 'center' }}>{missed.map((w) => <span key={w.id} className="chip" style={{ cursor: 'default' }}><span lang={lang.code}>{w.term}</span> <span className="soft">{w.meaning}</span></span>)}</div>}
+          {missed.length > 0 && <div className="row wrap" style={{ justifyContent: 'center' }}>{missed.map((w) => <span key={w.id} className="chip" style={{ cursor: 'default' }}><span lang={tag(lang)}>{glyphs(lang, w.term)}</span> <span className="soft">{w.meaning}</span></span>)}</div>}
           <button className="btn main big" onClick={close}>Done</button>
         </div>
       )}

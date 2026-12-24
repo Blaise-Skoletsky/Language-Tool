@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Rating, Side, StudyCard, Word } from '../../core/types.ts';
 import { get, post } from '../api.ts';
-import { plural, sideName, useApp, useKeys } from '../context.ts';
+import { plural, sideName, useApp, useKeys, tag, glyphs } from '../context.ts';
+import { Cue } from '../cue.tsx';
 import { Icon } from '../icons.tsx';
 import { Burst, FocusScreen, hueOf, Picture, SoundButton, Text, VoiceNote, Waiting, warm, WordRing, sayWord } from '../parts.tsx';
 import { SayIt, useSaid } from '../say-it.tsx';
@@ -127,7 +128,7 @@ export function Study({ deck, daily }: { deck?: number; daily?: boolean }) {
         <>
           <div key={`${serial}-${turned}`} className={`card ${turned ? 'turned' : ''} ${glow ? 'right' : ''}`}>
             <div className="face">
-              {study.intro ? <span className="cue" style={{ ['--hue' as string]: 'var(--sound)' }}>New word</span>
+              {study.intro ? <span className="cue" style={{ ['--hue' as string]: 'var(--sound)' }}><Cue name="newWord" /></span>
                 : <span className="cue" style={{ ['--hue' as string]: hueOf(study.prompt) }}>{sideName(lang, study.prompt)}</span>}
               {study.intro || turned ? <Back word={word} prompt={study.intro ? undefined : study.prompt} onPlay={play} voice={voice} /> : <Front word={word} side={study.prompt} onPlay={play} voice={voice} />}
             </div>
@@ -174,7 +175,7 @@ export function Front({ word, side, onPlay, voice }: { word: Word; side: Side; o
   if (side === 'picture') return <Picture word={word} />;
   if (side === 'meaning') return <div className={`bigterm ${word.meaning.length > 24 ? 'long' : ''}`} style={{ fontSize: 'clamp(28px, 4vw, 44px)' }}>{word.meaning}</div>;
   if (side === 'reading') return <div className="bigterm" style={{ color: 'var(--reading)' }}>{word.reading}</div>;
-  return <div className={`bigterm ${word.kind === 'sentence' ? 'long' : ''}`} lang={lang.code}>{word.term}</div>;
+  return <div className={`bigterm ${word.kind === 'sentence' ? 'long' : ''}`} lang={tag(lang)}>{glyphs(lang, word.term)}</div>;
 }
 
 /** Everything about a word at once. */
@@ -186,7 +187,7 @@ export function Back({ word, prompt, onPlay, voice }: { word: Word; prompt?: Sid
       <Picture word={word} />
       <div>
         <div className="row" style={{ justifyContent: 'center' }}>
-          <div className={`bigterm ${word.kind === 'sentence' ? 'long' : ''}`} style={word.picture || word.emoji ? { fontSize: word.kind === 'sentence' ? 28 : 46 } : undefined} lang={lang.code}>
+          <div className={`bigterm ${word.kind === 'sentence' ? 'long' : ''}`} style={word.picture || word.emoji ? { fontSize: word.kind === 'sentence' ? 28 : 46 } : undefined} lang={tag(lang)}>
             {word.kind === 'sentence' ? <Text text={word.term} marks /> : word.term}
           </div>
           <SoundButton onPlay={(r) => onPlay(r)} />

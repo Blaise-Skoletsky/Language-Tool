@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { Language, QuizItem } from '../../core/types.ts';
-import { post, type AppState } from '../api.ts';
-import { useApp, useKeys, useLoad } from '../context.ts';
+import { post, put, type AppState } from '../api.ts';
+import { useApp, useKeys, useLoad, tag, glyphs } from '../context.ts';
+import { Cue } from '../cue.tsx';
 import { FocusScreen, Waiting } from '../parts.tsx';
 import { AiChoice, SpeechDownload } from './settings.tsx';
 
@@ -12,11 +13,13 @@ export function PickLanguage({ state, onAdded, onClose }: { state: AppState; onA
   const [code, setCode] = useState('');
   const [other, setOther] = useState('');
   const [native, setNative] = useState('en');
+  const [script, setScript] = useState<Language['script']>('simplified');
   const [error, setError] = useState('');
   const own = state.catalog.find((c) => c.name.toLowerCase() === other.trim().toLowerCase());
   async function add() {
     try {
-      onAdded(await post<Language>('/languages', code ? { code, nativeCode: native } : own ? { code: own.code, nativeCode: native } : { name: other.trim(), nativeCode: native }));
+      const l = await post<Language>('/languages', code ? { code, nativeCode: native } : own ? { code: own.code, nativeCode: native } : { name: other.trim(), nativeCode: native });
+      onAdded(l.code === 'zh' ? await put<Language>(`/languages/${l.id}`, { script }) : l);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -30,6 +33,9 @@ export function PickLanguage({ state, onAdded, onClose }: { state: AppState; onA
             <button key={c} className={`pick ${code === c ? 'on' : ''}`} aria-pressed={code === c} onClick={() => (setCode(c), setOther(''))}><span className="hello" lang={c}>{HELLO[c]}</span><b>{c === 'zh' ? 'Chinese' : 'French'}</b></button>
           ))}
         </div>
+        {(code || own?.code) === 'zh' && (
+          <div className="row wrap"><span>Characters</span>{(['simplified', 'traditional'] as const).map((s) => <button key={s} className="chip" aria-pressed={script === s} onClick={() => setScript(s)}>{s === 'simplified' ? 'Simplified 汉字' : 'Traditional 漢字'}</button>)}</div>
+        )}
         <label className="field">Another language<input type="text" list="languages" value={other} onChange={(e) => (setOther(e.target.value), setCode(''))} placeholder="Type any language" /></label>
         <datalist id="languages">{state.catalog.map((c) => <option key={c.code} value={c.name} />)}</datalist>
         <label className="field">Meanings are shown in<select value={native} onChange={(e) => setNative(e.target.value)} style={{ maxWidth: 260 }}>{state.catalog.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
@@ -106,8 +112,8 @@ export function Placement() {
         <div className="win"><div className="emoji">🧭</div><h1>You’re at {result.level.label}</h1><p className="soft">{result.band < 0 ? 'Start from the first lesson.' : 'Words up to there count as known. Ones you missed come back as cards.'} You can change your level in Settings.</p><button className="btn main big" onClick={close}>Continue</button></div>
       ) : item && (
         <>
-          <h2>What does this mean?</h2>
-          <div className="card"><div className="face" style={{ minHeight: 180 }}><div className="bigterm" lang={lang.code}>{item.term}</div>{item.reading && <div className="reading">{item.reading}</div>}</div></div>
+          <h2><Cue name="means" /></h2>
+          <div className="card"><div className="face" style={{ minHeight: 180 }}><div className="bigterm" lang={tag(lang)}>{glyphs(lang, item.term)}</div>{item.reading && <div className="reading">{item.reading}</div>}</div></div>
           <div className="choices">{item.choices.map((c, i) => <button key={i} className="btn" onClick={() => answer(i)}><kbd>{i + 1}</kbd>{c}</button>)}</div>
           <button className="btn bare" onClick={() => answer(-1)}>I don’t know</button>
         </>

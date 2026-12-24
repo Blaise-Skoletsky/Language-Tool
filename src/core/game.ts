@@ -4,7 +4,7 @@ import { dayStart } from './scheduler.ts';
 // Coins are paid for work that helps, and buy two things: a day off that keeps
 // the streak, and looks for the app.
 
-export const PAY = { card: 1, lesson: 20, checkpoint: 60, listen: 2, read: 15, talk: 2, level: 200 } as const;
+export const PAY = { card: 1, lesson: 20, checkpoint: 60, listen: 2, read: 15, talk: 2, grammar: 25, draw: 2, level: 200 } as const;
 export type Reason = keyof typeof PAY;
 
 export const SHOP = [
@@ -16,7 +16,7 @@ export const SHOP = [
 
 export function pay(db: Db, langId: number, reason: Reason, now = Date.now()): number {
   // Talking and listening are paid by the turn, so cap what one day can bring in.
-  const cap = { talk: 40, listen: 60, read: 45 }[reason as string];
+  const cap = { talk: 40, listen: 60, read: 45, draw: 40 }[reason as string];
   if (cap) {
     const today = db.get('SELECT COALESCE(SUM(amount), 0) AS n FROM coins WHERE reason = ? AND ts >= ?', reason, dayStart(now))!.n;
     if (today >= cap) return 0;

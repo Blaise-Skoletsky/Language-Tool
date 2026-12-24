@@ -1,5 +1,6 @@
 import { pinyin } from 'pinyin-pro';
 import { pinyinFits } from '../shared/mandarin.ts';
+import { toSimplified } from '../shared/hanzi.ts';
 import { Db, UserError, type Row } from './db.ts';
 import { languageInfo } from './languages.ts';
 import { keyOf, wordList, type ListWord } from './lists.ts';
@@ -45,7 +46,7 @@ export function getWord(db: Db, id: number): Word {
 
 function toLanguage(r: Row): Language {
   return {
-    id: r.id, code: r.code, name: r.name, native: r.native, nativeCode: r.native_code, offset: r.offset, newPerDay: r.new_per_day,
+    id: r.id, code: r.code, name: r.name, native: r.native, nativeCode: r.native_code, offset: r.offset, newPerDay: r.new_per_day, script: r.script,
     sides: r.sides.split(',').filter((s: string) => SIDES.includes(s as Side)),
   };
 }
@@ -74,7 +75,7 @@ export function addLanguage(db: Db, code: string, name: string, nativeCode: stri
 
 export function stageCounts(db: Db, langId: number): StageCounts {
   const counts: StageCounts = { unknown: 0, learning: 0, confident: 0, known: 0 };
-  for (const r of db.all("SELECT stage, COUNT(*) AS n FROM words WHERE lang_id = ? AND kind = 'word' GROUP BY 1", langId)) counts[r.stage as Stage] = r.n;
+  for (const r of db.all("SELECT stage, COUNT(*) AS n FROM words WHERE lang_id = ? AND kind = 'word' AND prepared = 0 GROUP BY 1", langId)) counts[r.stage as Stage] = r.n;
   return counts;
 }
 
@@ -119,21 +120,25 @@ export interface AddOptions {
   rough?: boolean;
 }
 
+/** Chinese is kept in simplified characters and shown in the learner's choice, so both forms are one word. */
+const stored = (lang: Language, text: string) => (lang.code === 'zh' ? toSimplified(text) : text);
+
 /**
  * Adds a word, or fills the gaps of the one already there. A word exists once
  * per language however many decks hold it, so its progress is shared.
  */
 export function addWord(db: Db, lang: Language, input: NewWord, opts: AddOptions = {}): { id: number; added: boolean } {
   const now = opts.now ?? Date.now();
-  const term = clean(input.term);
+  const given = clean(input.term);
+  const term = stored(lang, given);
   if (!term) throw new UserError('A word needs its written form.');
-  const example = clean(input.example);
+  const example = stored(lang, clean(input.example));
   const v = {
     reading: safeReading(lang.code, term, clean(input.reading)), meaning: clean(input.meaning), example,
     example_reading: example ? safeReading(lang.code, example, clean(input.exampleReading)) : '', example_meaning: clean(input.exampleMeaning),
     notes: clean(input.notes), emoji: clean(input.emoji), picture_query: clean(input.pictureQuery).slice(0, 100),
   };
-  const old = db.get('SELECT * FROM words WHERE lang_id = ? AND term = ?', lang.id, term);
+  const old = db.get('SELECT * FROM words WHERE lang_id = ? AND term IN (?, ?) ORDER BY term = ? DESC', lang.id, term, given, term);
   let id = old?.id as number | undefined;
   if (id === undefined) {
     id = db.run(
@@ -153,6 +158,7 @@ export function addWord(db: Db, lang: Language, input: NewWord, opts: AddOptions
       pick('picture_query'), better || !opts.rough ? 0 : old.rough, id,
     );
   }
+  if (old?.prepared) db.run('UPDATE words SET suspended = 0, prepared = 0 WHERE id = ?', id);
   if (opts.deckId) db.run('INSERT INTO deck_words VALUES (?, ?) ON CONFLICT DO NOTHING', opts.deckId, id);
   syncSkills(db, id, now);
   return { id, added: !old };
@@ -162,7 +168,7 @@ export function editWord(db: Db, id: number, input: Partial<NewWord>): Word {
   const old = getWord(db, id);
   const lang = getLanguage(db, old.langId);
   const next = { ...old, ...input };
-  const term = clean(next.term);
+  const term = stored(lang, clean(next.term));
   if (!term) throw new UserError('A word needs its written form.');
   if (db.get('SELECT id FROM words WHERE lang_id = ? AND term = ? AND id <> ?', old.langId, term, id)) throw new UserError(`"${term}" is already in your list.`);
   return db.tx(() => {
@@ -183,6 +189,29 @@ export function assume(db: Db, id: number, known: boolean): void {
     db.run("UPDATE words SET assumed = 0, stage = 'unknown', started = 0, last_review = 0 WHERE id = ?", id);
     db.run('UPDATE skills SET due = 0, stability = 0, difficulty = 0, state = 0, steps = 0, scheduled_days = 0, reps = 0, lapses = 0, last_review = 0 WHERE word_id = ?', id);
   }
+}
+
+/** What a learner types to confirm that a language's progress should go. */
+export const confirmPhrase = (action: 'delete' | 'restart', lang: { name: string }) => `${action} my ${lang.name.replace(/ \(.*/, '')}`;
+
+export function requirePhrase(action: 'delete' | 'restart', lang: Language, typed: unknown): void {
+  if (String(typed ?? '').trim().toLowerCase() !== confirmPhrase(action, lang).toLowerCase()) throw new UserError(`Type "${confirmPhrase(action, lang)}" to confirm.`);
+}
+
+/** Back to level 0. Decks and their cards stay, all as new. */
+export function restart(db: Db, langId: number): void {
+  db.tx(() => {
+    db.run('DELETE FROM words WHERE lang_id = ? AND assumed = 1 AND id NOT IN (SELECT word_id FROM deck_words)', langId);
+    for (const w of db.all('SELECT id FROM words WHERE lang_id = ?', langId)) assume(db, w.id, false);
+    db.run('DELETE FROM reviews WHERE word_id IN (SELECT id FROM words WHERE lang_id = ?)', langId);
+    for (const table of ['checkpoints', 'chats', 'texts', 'links', 'steps', 'drawings']) db.run(`DELETE FROM ${table} WHERE lang_id = ?`, langId);
+    // Sentences the app wrote for listening fitted the old level.
+    db.run("DELETE FROM words WHERE lang_id = ? AND kind = 'sentence' AND suspended = 1 AND id NOT IN (SELECT word_id FROM deck_words)", langId);
+    db.run('UPDATE words SET heard = 0 WHERE lang_id = ?', langId);
+    db.run('UPDATE grammar SET done = 0 WHERE lang_id = ?', langId);
+    db.run('UPDATE languages SET offset = 0 WHERE id = ?', langId);
+    db.run('DELETE FROM settings WHERE key = ?', `best:${langId}`);
+  });
 }
 
 /** A word turned out harder than its stage says. Brings its weakest side back today, or starts teaching it. */

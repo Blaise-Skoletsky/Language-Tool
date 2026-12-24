@@ -86,6 +86,15 @@ assert.deepEqual(facts, { isolated: true, node: 'undefined', mic: 1, camera: 're
 assert.deepEqual(errors, []);
 step('microphone allowed, camera and other sites refused');
 
+const chinese = await run(`(async () => {
+  const api = (path, body) => fetch('/api' + path, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
+  const { id } = await api('/languages', { code: 'zh', nativeCode: 'en' });
+  const [found] = await api('/languages/' + id + '/dictionary?q=xiexie');
+  return { term: found.term, traditional: found.traditional, strokes: (await api('/strokes?char=' + encodeURIComponent('你'))).strokes.length };
+})()`);
+assert.deepEqual(chinese, { term: '谢谢', traditional: '謝謝', strokes: 7 });
+step('the dictionary and the strokes are in the app');
+
 clearTimeout(late);
 socket.close();
 const gone = new Promise((done) => child.once('exit', done));

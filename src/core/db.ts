@@ -85,11 +85,36 @@ CREATE TABLE IF NOT EXISTS coins (
   id INTEGER PRIMARY KEY, ts INTEGER NOT NULL, lang_id INTEGER, amount INTEGER NOT NULL, reason TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS coins_ts ON coins (ts);
+CREATE TABLE IF NOT EXISTS grammar (
+  lang_id INTEGER NOT NULL REFERENCES languages(id) ON DELETE CASCADE, unit INTEGER NOT NULL,
+  title TEXT NOT NULL, body TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (lang_id, unit)
+);
+-- The parts of a unit other than word lessons: listening, talking, reading, grammar and drawing.
+CREATE TABLE IF NOT EXISTS steps (
+  lang_id INTEGER NOT NULL REFERENCES languages(id) ON DELETE CASCADE, unit INTEGER NOT NULL, kind TEXT NOT NULL,
+  state TEXT NOT NULL, PRIMARY KEY (lang_id, unit, kind)
+);
+CREATE TABLE IF NOT EXISTS drawings (
+  lang_id INTEGER NOT NULL REFERENCES languages(id) ON DELETE CASCADE, char TEXT NOT NULL,
+  last INTEGER NOT NULL, best INTEGER NOT NULL, times INTEGER NOT NULL, days INTEGER NOT NULL, due INTEGER NOT NULL,
+  PRIMARY KEY (lang_id, char)
+);
+CREATE TABLE IF NOT EXISTS lookups (lang TEXT NOT NULL, term TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (lang, term));
 CREATE TABLE IF NOT EXISTS links (
   id INTEGER PRIMARY KEY, lang_id INTEGER NOT NULL REFERENCES languages(id) ON DELETE CASCADE,
   url TEXT NOT NULL, body TEXT NOT NULL, created INTEGER NOT NULL, UNIQUE (lang_id, url)
 );
 `;
+
+/** Columns that came after the first version, for word bases made before them. */
+const ADDED: [string, string, string][] = [
+  ['languages', 'script', "TEXT NOT NULL DEFAULT 'simplified'"],
+  ['texts', 'url', "TEXT NOT NULL DEFAULT ''"],
+  ['texts', 'opened', 'INTEGER NOT NULL DEFAULT 0'],
+  ['words', 'heard', 'INTEGER NOT NULL DEFAULT 0'],
+  // 1 while a word waits for its lesson. It is already described, but not yet in the cards.
+  ['words', 'prepared', 'INTEGER NOT NULL DEFAULT 0'],
+];
 
 export type Row = Record<string, any>;
 
@@ -106,6 +131,10 @@ export class Db {
     this.sql = new DatabaseSync(join(dir, 'words.db'));
     this.sql.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
     this.sql.exec(SCHEMA);
+    for (const [table, column, type] of ADDED) {
+      const has = this.sql.prepare(`SELECT 1 FROM pragma_table_info('${table}') WHERE name = '${column}'`).get();
+      if (!has) this.sql.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+    }
   }
 
   private prepare(query: string): StatementSync {

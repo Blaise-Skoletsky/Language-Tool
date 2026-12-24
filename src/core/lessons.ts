@@ -1,7 +1,9 @@
 import { Db, UserError } from './db.ts';
 import { pay } from './game.ts';
+import { topicFor } from './grammar.ts';
 import { keyOf, listFor, wordList, type ListWord } from './lists.ts';
 import { describeWords } from './decks.ts';
+import { canDraw } from './draw.ts';
 import { queueMedia } from './media.ts';
 import { start } from './scheduler.ts';
 import { addListWord, currentLevel, findWord, getLanguage, getWord, missed } from './words.ts';
@@ -14,11 +16,25 @@ import type { Language, Side, Word } from './types.ts';
 const LESSON = 8;
 const PER_UNIT = 5; // A checkpoint closes every five lessons.
 
+export type StepKind = 'draw' | 'listen' | 'grammar' | 'read' | 'talk';
+
+/** A part of a unit that is not a word lesson. None of them holds up the path. */
+export interface PathStep {
+  kind: StepKind;
+  /** Comes after this many of the unit's word lessons. */
+  after: number;
+  title: string;
+  state: 'done' | 'skipped' | 'open' | 'locked';
+}
+
 export interface PathUnit {
   number: number;
   band: string;
   lessons: { number: number; words: string[]; state: 'done' | 'open' | 'locked' }[];
+  steps: PathStep[];
   checkpoint: 'done' | 'open' | 'locked';
+  /** Where the unit's grammar topic stands in its level. */
+  place: { band: number; index: number; label: string };
 }
 
 function lessonWords(db: Db, lang: Language): ListWord[][] {
@@ -35,23 +51,37 @@ function lessonWords(db: Db, lang: Language): ListWord[][] {
   return out;
 }
 
-export function path(db: Db, langId: number): { units: PathUnit[]; current: number; total: number } {
+export function path(db: Db, langId: number, all = false): { units: PathUnit[]; current: number; total: number } {
   const lang = getLanguage(db, langId);
   const lessons = lessonWords(db, lang);
   const begun = new Map(db.all("SELECT key, assumed, stage FROM words WHERE lang_id = ? AND kind = 'word' AND stage <> 'unknown'", langId).map((r) => [r.key as string, !!r.assumed]));
   const passed = new Set(db.all('SELECT number FROM checkpoints WHERE lang_id = ?', langId).map((r) => r.number));
   const labels = wordList(lang.code)!.bands.map((b) => b.label);
   const units: PathUnit[] = [];
+  const steps = new Map(db.all('SELECT unit, kind, state FROM steps WHERE lang_id = ?', langId).map((r) => [`${r.unit} ${r.kind}`, r.state as 'done' | 'skipped']));
+  const topics = new Map(db.all('SELECT unit, title FROM grammar WHERE lang_id = ?', langId).map((r) => [r.unit as number, r.title as string]));
+  const inBand = new Map<number, number>();
   let open = true;
   for (let u = 0; u * PER_UNIT < lessons.length; u++) {
     const own = lessons.slice(u * PER_UNIT, (u + 1) * PER_UNIT);
     const keys = own.flat().map((w) => keyOf(w.term, lang.code));
-    const unit: PathUnit = { number: u + 1, band: labels[own.flat()[0]?.band ?? 0], lessons: [], checkpoint: 'locked' };
+    const band = Math.max(0, own.flat()[0]?.band ?? 0);
+    const index = inBand.get(band) ?? 0;
+    inBand.set(band, index + 1);
+    const unit: PathUnit = { number: u + 1, band: labels[band], lessons: [], steps: [], checkpoint: 'locked', place: { band, index, label: labels[band] } };
     own.forEach((words, i) => {
       const done = words.every((w) => begun.has(keyOf(w.term, lang.code)));
       unit.lessons.push({ number: u * PER_UNIT + i + 1, words: words.map((w) => w.term), state: done ? 'done' : open ? 'open' : 'locked' });
       if (!done) open = false;
     });
+    for (const [kind, after] of ORDER) {
+      if (kind === 'draw' && !canDraw(lang.code)) continue;
+      const reached = after <= unit.lessons.filter((l) => l.state === 'done').length;
+      unit.steps.push({
+        kind, after, title: kind === 'grammar' ? topics.get(u + 1) ?? topicFor(lang.code, band, index).split(' | ')[0] : '',
+        state: steps.get(`${u + 1} ${kind}`) ?? (reached ? 'open' : 'locked'),
+      });
+    }
     const placed = keys.filter((k) => begun.get(k)).length >= keys.length / 2; // The test or the chosen level covered this unit.
     if (passed.has(u + 1) || (placed && unit.lessons.every((l) => l.state === 'done'))) unit.checkpoint = 'done';
     else {
@@ -62,7 +92,37 @@ export function path(db: Db, langId: number): { units: PathUnit[]; current: numb
   }
   const at = units.findIndex((u) => u.checkpoint !== 'done');
   const current = at < 0 ? units.length - 1 : at;
-  return { units: units.slice(Math.max(0, current - 1), current + 3), current: current + 1, total: units.length };
+  return { units: all ? units : units.slice(Math.max(0, current - 1), current + 3), current: current + 1, total: units.length };
+}
+
+const ORDER: [StepKind, number][] = [['draw', 1], ['listen', 2], ['grammar', 3], ['read', 4], ['talk', 5]];
+
+export function markStep(db: Db, langId: number, unit: number, kind: string, state: string): void {
+  if (!ORDER.some(([k]) => k === kind) || !['done', 'skipped'].includes(state)) throw new UserError('Unknown step.');
+  // Doing a step later still counts, and skipping one that is done changes nothing.
+  db.run("INSERT INTO steps VALUES (?, ?, ?, ?) ON CONFLICT (lang_id, unit, kind) DO UPDATE SET state = excluded.state WHERE steps.state <> 'done'", langId, unit, kind, state);
+}
+
+/** Describes the words of the next lesson ahead of time. They stay out of the cards until the lesson is opened. */
+export async function prepareLesson(db: Db, root: string, langId: number, number: number): Promise<void> {
+  const lang = getLanguage(db, langId);
+  const words = lessonWords(db, lang)[number - 1] ?? [];
+  const missing = words.filter((w) => !findWord(db, lang, w.term));
+  const bare = missing.filter((w) => !w.meaning || !w.example);
+  if (!bare.length) return;
+  await describeWords(db, root, lang, bare, null);
+  db.tx(() => {
+    for (const w of bare) {
+      const made = findWord(db, lang, w.term);
+      if (made) db.run("UPDATE words SET prepared = 1, suspended = 1 WHERE id = ? AND started = 0 AND assumed = 0 AND id NOT IN (SELECT word_id FROM deck_words)", made.id);
+      else if (!w.meaning) db.run('INSERT INTO skipped VALUES (?, ?) ON CONFLICT DO NOTHING', langId, keyOf(w.term, lang.code));
+    }
+  });
+}
+
+export function needsDescribing(db: Db, langId: number, number: number): boolean {
+  const lang = getLanguage(db, langId);
+  return (lessonWords(db, lang)[number - 1] ?? []).some((w) => (!w.meaning || !w.example) && !findWord(db, lang, w.term));
 }
 
 /** Gets a lesson's words ready. Lists without meanings need the AI for this. */
@@ -83,7 +143,9 @@ export async function openLesson(db: Db, root: string, langId: number, number: n
     const thin = words.filter((w) => !findWord(db, lang, w.term)?.example);
     if (thin.length) describeWords(db, root, lang, thin, null).catch(() => {});
   }
-  const ready = words.map((w) => findWord(db, lang, w.term)).filter((w) => w !== null);
+  const found = words.map((w) => findWord(db, lang, w.term)).filter((w) => w !== null);
+  for (const w of found) db.run('UPDATE words SET prepared = 0, suspended = 0 WHERE id = ? AND prepared = 1', w.id);
+  const ready = found.map((w) => getWord(db, w.id));
   queueMedia(db, ready.filter((w) => !w.audio).map((w) => w.id));
   return { words: ready };
 }

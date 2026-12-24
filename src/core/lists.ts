@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { toSimplified } from '../shared/hanzi.ts';
 
 // Bundled word lists. Chinese has the official HSK lists with readings and
 // meanings. Other languages have their 8,000 most common dictionary forms.
@@ -89,7 +90,7 @@ const ARTICLES: Record<string, RegExp> = {
 
 /** The form a word is matched by: lower case, no punctuation, and "le chien" becomes "chien". */
 export function keyOf(term: string, code: string): string {
-  const s = term.normalize('NFKC').toLocaleLowerCase().replace(/[’‘`]/g, "'").replace(/[([（【][^)\]）】]*[)\]）】]/g, ' ').replace(/[^\p{L}\p{M}\p{N}' -]+/gu, ' ').replace(/\s+/g, ' ').trim();
+  const s = (code === 'zh' ? toSimplified(term) : term).normalize('NFKC').toLocaleLowerCase().replace(/[’‘`]/g, "'").replace(/[([（【][^)\]）】]*[)\]）】]/g, ' ').replace(/[^\p{L}\p{M}\p{N}' -]+/gu, ' ').replace(/\s+/g, ' ').trim();
   const bare = ARTICLES[code] ? s.replace(ARTICLES[code], '') : s;
   return bare || s;
 }

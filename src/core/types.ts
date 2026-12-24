@@ -13,6 +13,8 @@ export interface Language {
   nativeCode: string;
   offset: number;
   newPerDay: number;
+  /** Which Chinese characters to show. Other languages ignore it. */
+  script: 'simplified' | 'traditional';
   sides: Side[];
 }
 
@@ -107,12 +109,15 @@ export interface GlossEntry {
 export interface ReadingText {
   id: number;
   title: string;
+  /** Where a text from the web comes from, or empty. */
+  url: string;
   created: number;
   finished: number | null;
   rating: Difficulty | null;
-  sentences: { text: string; translation: string }[];
+  /** `end` marks the last sentence of a paragraph. */
+  sentences: { text: string; translation: string; end?: boolean }[];
   glossary: GlossEntry[];
-  questions: { question: string; answer: string }[];
+  questions: Question[];
 }
 
 export interface Token {
@@ -132,6 +137,10 @@ export interface FoundText {
   /** Share of running words that are in the word base, or null when the page could not be read. */
   coverage: number | null;
   checked: string;
+  /** The copy to read inside the app, or null when the page could not be opened. */
+  textId: number | null;
+  opened: boolean;
+  finished: boolean;
 }
 
 export interface ChatTurn {
@@ -154,6 +163,31 @@ export interface ProviderStatus {
   subscription: boolean;
   detail: string;
   path: string;
+}
+
+export interface DictEntry {
+  term: string;
+  /** Traditional characters where they differ. */
+  traditional: string;
+  reading: string;
+  meaning: string;
+  level: string;
+  /** The learner's own card for this word. */
+  wordId: number | null;
+  source: string;
+}
+
+export interface Example {
+  text: string;
+  reading: string;
+  translation: string;
+  source: string;
+}
+
+export interface Question {
+  question: string;
+  choices: string[];
+  answer: number;
 }
 
 export interface Job {

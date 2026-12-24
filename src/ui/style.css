@@ -38,6 +38,7 @@ a { color: var(--sound); }
 button, input, textarea, select { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid var(--sound); outline-offset: 2px; }
 [lang='zh'], [lang='yue'] { font-family: 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', 'Noto Sans CJK SC', 'WenQuanYi Zen Hei', sans-serif; }
+[lang='zh-Hant'] { font-family: 'Microsoft JhengHei UI', 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', 'Noto Sans CJK TC', 'WenQuanYi Zen Hei', sans-serif; }
 [lang='ja'] { font-family: 'Yu Gothic UI', 'Hiragino Sans', 'Noto Sans JP', sans-serif; }
 .soft { color: var(--soft); }
 .small { font-size: 14px; }
@@ -147,6 +148,7 @@ rt { font: 500 0.42em var(--body); color: var(--soft); user-select: none; }
 .cue::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--hue); }
 .bigterm { font: 600 clamp(38px, 7vw, 72px) / 1.15 var(--display); overflow-wrap: anywhere; }
 .bigterm:lang(zh), .bigterm:lang(ja) { font-family: 'Microsoft YaHei UI', 'Noto Sans SC', 'Noto Sans CJK SC', 'WenQuanYi Zen Hei', sans-serif; font-weight: 500; }
+.bigterm:lang(zh-Hant) { font-family: 'Microsoft JhengHei UI', 'Noto Sans TC', 'Noto Sans CJK TC', 'WenQuanYi Zen Hei', sans-serif; }
 .bigterm.long { font-size: 30px; line-height: 1.4; }
 .reading { font-size: 25px; color: var(--reading); }
 .mean { font-size: 23px; }
@@ -232,6 +234,9 @@ rt { font: 500 0.42em var(--body); color: var(--soft); user-select: none; }
 .reader .tools button { background: none; border: 0; padding: 5px; cursor: pointer; color: var(--sound); display: flex; border-radius: 7px; }
 .reader .sent:hover .tools, .tools:focus-within { opacity: 1; }
 .reader .trans { display: block; font-size: 16px; line-height: 1.5; color: var(--soft); padding-bottom: 8px; }
+.reader .para { display: block; height: 0.5em; }
+.textlink { background: none; border: 0; padding: 4px 0; font-size: 18px; font-weight: 600; text-align: left; cursor: pointer; color: var(--text); text-decoration: none; }
+.textlink:hover { text-decoration: underline; }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; align-items: start; }
 
 /* Words */
@@ -280,3 +285,45 @@ rt { font: 500 0.42em var(--body); color: var(--soft); user-select: none; }
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
   .burst, .fly { display: none; }
 }
+
+/* Prompts in the language being learned */
+.phrase { display: inline-grid; justify-items: inherit; line-height: 1.25; }
+.phrase small { font: 400 14px var(--body); color: var(--soft); }
+.btn .phrase, .focus .phrase { justify-items: center; text-align: center; }
+.btn.main .phrase small { color: inherit; opacity: 0.75; }
+.type { display: flex; gap: 8px; width: min(420px, 100%); }
+
+/* Extra steps on the path */
+.node.small { width: 58px; height: 58px; }
+.node.small .core { inset: 5px; border: 2px solid var(--line); background: var(--panel); color: var(--hue); }
+.node.small.open .core { border-color: var(--hue); }
+.node.small.done .core { background: var(--hue); color: var(--deep); border-color: var(--hue); }
+.node.small.skipped { opacity: 0.55; }
+.node.small .hint { left: 72px; }
+.node-row.flip .node.small .hint { right: 72px; }
+.node-row.step { height: 80px; }
+.now-box { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+
+/* Grammar */
+.lesson { width: min(740px, 100%); display: grid; gap: 22px; justify-items: start; align-self: start; }
+.compare { border-left: 4px solid var(--reading); padding-left: 16px; font-size: 18px; }
+.points { margin: 0; padding-left: 22px; display: grid; gap: 8px; font-size: 18px; }
+.example { font-size: 23px; padding: 12px 0; border-bottom: 1px solid var(--line); width: 100%; }
+.example .own { font-size: 15px; color: var(--reading); }
+.pieces { display: flex; gap: 8px; flex-wrap: wrap; min-height: 58px; align-items: center; width: min(620px, 100%); }
+.pieces.answer { border-bottom: 2px solid var(--line); }
+.pieces .btn { font-size: 20px; font-weight: 500; }
+
+/* Drawing */
+.pad { width: 320px; height: 320px; background: var(--paper, #fbfaf6); border-radius: 20px; position: relative; touch-action: none; cursor: crosshair; overflow: hidden; }
+.pad::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(#d8574733, #d8574733) 50% 0 / 1.5px 100% no-repeat, linear-gradient(#d8574733, #d8574733) 0 50% / 100% 1.5px no-repeat; }
+.pad svg { display: block; position: relative; }
+.score { font: 700 40px var(--display); }
+
+/* Dictionary */
+.lookup { display: flex; gap: 10px; width: 100%; }
+.lookup input { font-size: 20px; min-height: 54px; }
+.entry { display: grid; grid-template-columns: minmax(130px, 1fr) minmax(0, 2.4fr) auto; gap: 16px; align-items: center; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 12px 6px; cursor: pointer; }
+.entry:hover { background: var(--panel); }
+.entry .term { font-size: 24px; }
+.entry .gloss { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

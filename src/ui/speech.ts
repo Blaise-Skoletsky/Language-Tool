@@ -13,6 +13,14 @@ const waiting = new Map<number, { resolve: (v: any) => void; reject: (e: Error) 
 const listeners = new Set<(p: { loaded: number; total: number }) => void>();
 export const speech = { size: 'small' };
 
+/** How fast sentences are played, from 0.5 to 2. The voice keeps its pitch. */
+export const pace = { value: Number(localStorage.getItem('pace')) || 1 };
+export function setPace(value: number): void {
+  pace.value = value;
+  localStorage.setItem('pace', String(value));
+  if (playing && paced) playing.playbackRate = value;
+}
+
 // The worker does one job at a time. What the learner is waiting for goes ahead of sounds prepared for later.
 interface Work {
   message: Record<string, unknown>;
@@ -27,7 +35,8 @@ let busy = false;
 
 function advance(): void {
   if (busy || !line.length) return;
-  const rank = (w: Work) => (w.clip === null ? 2 : wanted.has(w.clip) ? 1 : 0);
+  // Speaking comes before checking, so that a long text never waits for the checks of its earlier sentences.
+  const rank = (w: Work) => (w.clip === null ? 3 : wanted.has(w.clip) ? (w.message.type === 'speak' ? 2 : 1) : 0);
   const work = line.reduce((best, w) => (rank(w) > rank(best) ? w : best));
   line.splice(line.indexOf(work), 1);
   busy = true;
@@ -79,6 +88,7 @@ export const hear = (audio: Float32Array, lang: string, clip: string | null = nu
 // ---- Playing ---------------------------------------------------------------
 
 let playing: HTMLAudioElement | null = null;
+let paced = false;
 
 export function stopSound(): void {
   playing?.pause();
@@ -86,10 +96,11 @@ export function stopSound(): void {
   speechSynthesis?.cancel();
 }
 
-export function play(url: string, rate = 1): Promise<void> {
+export function play(url: string, rate = 1, sentence = false): Promise<void> {
   stopSound();
+  paced = sentence && rate === 1;
   const a = new Audio(url);
-  a.playbackRate = rate;
+  a.playbackRate = paced ? pace.value : rate;
   playing = a;
   return new Promise((resolve) => {
     a.onended = a.onerror = a.onpause = () => resolve();
@@ -104,16 +115,27 @@ interface Clip {
   kind: VoiceKind;
 }
 
-const clips = new Map<string, Promise<Clip>>();
+interface Making {
+  /** The first sound there is, perhaps before it has been checked. */
+  first: Promise<Clip>;
+  done: Promise<Clip>;
+}
+const clips = new Map<string, Making>();
 
 /** Finds or makes the sound of a text. `word` looks for a recording first. `soon` puts it ahead of the others. */
-export function clip(text: string, lang: { id: number; code: string }, opts: { word?: boolean; reading?: string; soon?: boolean; early?: (c: Clip) => void } = {}): Promise<Clip> {
+export function clip(text: string, lang: { id: number; code: string }, opts: { word?: boolean; reading?: string; soon?: boolean } = {}): Promise<Clip> {
+  return making(text, lang, opts).done;
+}
+
+function making(text: string, lang: { id: number; code: string }, opts: { word?: boolean; reading?: string; soon?: boolean }): Making {
   const key = `${lang.code}|${text}|${opts.reading ?? ''}`;
   if (opts.soon) wanted.add(key);
   if (!clips.has(key)) {
-    const p = make(text, lang, opts, key).finally(() => wanted.delete(key));
-    clips.set(key, p);
-    p.then((c) => c.kind === 'none' && clips.delete(key), () => clips.delete(key));
+    let early: (c: Clip) => void;
+    const first = new Promise<Clip>((r) => (early = r));
+    const done = make(text, lang, { ...opts, early: early! }, key).finally(() => wanted.delete(key));
+    clips.set(key, { first: Promise.race([first, done]), done });
+    done.then((c) => c.kind === 'none' && clips.delete(key), () => clips.delete(key));
   }
   return clips.get(key)!;
 }
@@ -133,7 +155,7 @@ async function make(text: string, lang: { id: number; code: string }, opts: { wo
     let good = false;
     // The app listens to its own voice. If it hears something else, it tries another voice and otherwise says so.
     for (let take = 0; take < VOICES[lang.code] && !good; take++) {
-      const samples = await call<Float32Array>({ type: 'speak', text, reading: opts.word ? (opts.reading ?? '') : '', lang: lang.code, take }, key);
+      const samples = trim(await call<Float32Array>({ type: 'speak', text, reading: opts.word ? (opts.reading ?? '') : '', lang: lang.code, take }, key), 24_000);
       const attempt = toWav(samples, 24_000);
       wav ??= attempt;
       if (!take) opts.early?.({ url: URL.createObjectURL(attempt), kind: 'checking' });
@@ -157,40 +179,45 @@ let turn = 0;
 
 /**
  * Says a text. A later call wins over an earlier one that is still being prepared.
- * With `onKind`, for live conversation, a new computer voice is played while it is still being checked.
+ * With `onKind`, for conversation and reading aloud, a new computer voice is played while it is still being checked.
  */
 export async function say(text: string, lang: { id: number; code: string }, opts: { word?: boolean; reading?: string; url?: string; rate?: number; onKind?: (k: VoiceKind) => void } = {}): Promise<VoiceKind> {
   const mine = ++turn;
   stopSound();
+  const sentence = !opts.word;
   if (opts.url) {
-    await play(opts.url, opts.rate);
+    await play(opts.url, opts.rate, sentence);
     return 'person';
   }
-  let started: Promise<void> | null = null;
-  const early = opts.onKind && ((c: Clip) => {
-    if (mine !== turn) return;
-    opts.onKind!(c.kind);
-    started = play(c.url, opts.rate);
-  });
-  const c = await clip(text, lang, { ...opts, soon: true, early });
-  opts.onKind?.(c.kind);
-  if (started) {
-    await started;
-    return c.kind;
-  }
+  const m = making(text, lang, { ...opts, soon: true });
+  if (opts.onKind) m.done.then((c) => opts.onKind!(c.kind), () => {});
+  const c = await (opts.onKind ? m.first : m.done);
   if (mine !== turn) return c.kind;
-  if (c.url) await play(c.url, opts.rate);
+  if (c.kind === 'checking') opts.onKind?.('checking');
+  if (c.url) await play(c.url, opts.rate, sentence);
   else if (c.kind === 'system') {
     const u = new SpeechSynthesisUtterance(text);
     u.voice = systemVoice(lang.code) ?? null;
     u.lang = u.voice?.lang ?? lang.code;
-    u.rate = (opts.rate ?? 1) * 0.9;
+    u.rate = (opts.rate ?? 1) * (sentence ? pace.value : 1);
     await new Promise<void>((r) => {
       u.onend = u.onerror = () => r();
       speechSynthesis.speak(u);
     });
   }
   return c.kind;
+}
+
+/** Whether the speech models for a language are on this computer, so sounds can be made without a download. */
+export const speechReady = (code: string): boolean => localStorage.getItem(`speech-${code}-${speech.size}`) === 'true';
+
+/** Cuts the silence that the voice leaves around a sentence, which makes reading aloud drag. */
+function trim(data: Float32Array, rate: number): Float32Array {
+  let from = 0;
+  let to = data.length;
+  while (from < to && Math.abs(data[from]) < 0.008) from++;
+  while (to > from && Math.abs(data[to - 1]) < 0.008) to--;
+  return to - from < rate / 10 ? data : data.slice(Math.max(0, from - Math.round(rate * 0.04)), Math.min(data.length, to + Math.round(rate * 0.12)));
 }
 
 async function resample(data: Float32Array, from: number, to: number): Promise<Float32Array> {

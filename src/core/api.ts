@@ -8,15 +8,19 @@ import { currentProvider, openLogin, providerStatus } from './ai/cli.ts';
 import { listJobs, makeDeck, stopJob } from './decks.ts';
 import { Db, UserError } from './db.ts';
 import { buy, pay, SHOP, streak, wallet } from './game.ts';
-import { finishCheckpoint, finishLesson, noteLevel, openCheckpoint, openLesson, path } from './lessons.ts';
-import { listenSet, writeListening } from './listening.ts';
+import { askDictionary, dictionaryLinks, examplesFor, fillWords, searchDictionary, wiktionary, writeExamples } from './dictionary.ts';
+import { drawSet, saveDrawing, strokes } from './draw.ts';
+import { finishGrammar, listGrammar, openGrammar } from './grammar.ts';
+import { finishCheckpoint, finishLesson, markStep, noteLevel, openCheckpoint, openLesson, path } from './lessons.ts';
+import { listenSet, markHeard, unheard, writeListening } from './listening.ts';
 import { tokenize, WordIndex } from './text.ts';
 import { LANGUAGES } from './languages.ts';
 import { setDataRoot, listFor, wordList } from './lists.ts';
-import { checkMeaning, checkSentence, checkWord } from './match.ts';
-import { attachPicture, ensureAudio, fetchPicture, findRecording, mediaPath, queueMedia, saveMedia, searchPictures, setPicture } from './media.ts';
+import { checkMeaning, checkSentence, checkTyped, checkWord } from './match.ts';
+import { attachPicture, ensureAudio, fetchPicture, findRecording, mediaPath, queueMedia, retryMedia, saveMedia, searchPictures, setPicture } from './media.ts';
 import { placementResult, placementTest } from './placement.ts';
-import { findTexts, finishText, getText, listLinks, listTexts, lookUp, openText, pasteText, writeText } from './reading.ts';
+import { deleteLink, findTexts, finishText, getText, listLinks, listTexts, lookUp, openText, pasteText, writeQuestions, writeText } from './reading.ts';
+import { budget, lessonFinished, preparing, topUp } from './stock.ts';
 import { nextCard, review, start, stats, syncSkills, undo } from './scheduler.ts';
 import { chatReply, chatTurns, judge, listChats, startChat } from './tutor.ts';
 import type { Side } from './types.ts';
@@ -39,7 +43,7 @@ const HEADERS = {
 type Params = { id: number; body: any; query: URLSearchParams; req: Request };
 type Route = (p: Params) => unknown;
 
-const SETTINGS = ['provider', 'claudeModel', 'codexModel', 'claudePath', 'codexPath', 'speechModel', 'autoplay', 'quiet', 'theme', 'language'];
+const SETTINGS = ['provider', 'claudeModel', 'codexModel', 'claudePath', 'codexPath', 'speechModel', 'autoplay', 'quiet', 'theme', 'language', 'stockLimit', 'immersion'];
 
 /**
  * The whole backend as one function from request to response. Electron calls it
@@ -57,6 +61,7 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
       catalog: LANGUAGES,
       settings: Object.fromEntries(SETTINGS.map((k) => [k, db.setting(k)])),
       provider: currentProvider(db),
+      budget: budget(db),
     }),
     'PUT /api/settings': ({ body }) => {
       if (body.theme && !wallet(db).owned.includes(body.theme)) throw new UserError('Buy that look in the shop first.');
@@ -77,6 +82,7 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
     'PUT /api/languages/:id': ({ id, body }) => {
       words.getLanguage(db, id);
       if (Number.isFinite(body.newPerDay)) db.run('UPDATE languages SET new_per_day = ? WHERE id = ?', Math.max(0, Math.min(500, Math.round(body.newPerDay))), id);
+      if (['simplified', 'traditional'].includes(body.script)) db.run('UPDATE languages SET script = ? WHERE id = ?', body.script, id);
       if (Array.isArray(body.sides)) {
         const sides = words.SIDES.filter((s) => body.sides.includes(s));
         if (!sides.length) throw new UserError('Keep at least one side.');
@@ -87,7 +93,26 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
       }
       return words.getLanguage(db, id);
     },
-    'DELETE /api/languages/:id': ({ id }) => (db.run('DELETE FROM languages WHERE id = ?', id), {}),
+    'DELETE /api/languages/:id': ({ id, body }) => {
+      words.requirePhrase('delete', words.getLanguage(db, id), body.confirm);
+      db.tx(() => {
+        db.run('DELETE FROM languages WHERE id = ?', id);
+        for (const key of ['best', 'texts', 'searched']) db.run('DELETE FROM settings WHERE key = ?', `${key}:${id}`);
+      });
+      return {};
+    },
+    'POST /api/languages/:id/restart': ({ id, body }) => {
+      words.requirePhrase('restart', words.getLanguage(db, id), body.confirm);
+      words.restart(db, id);
+      return {};
+    },
+    // Asked for when the app opens and when something was used up. Works in the background.
+    'POST /api/languages/:id/prepare': ({ id }) => {
+      words.getLanguage(db, id);
+      topUp(db, opts.root, id);
+      retryMedia(db, id);
+      return { preparing: preparing(db) };
+    },
     'GET /api/languages/:id/home': ({ id }) => ({
       counts: words.stageCounts(db, id), decks: words.listDecks(db, id), stats: stats(db, id), level: words.currentLevel(db, words.getLanguage(db, id)),
       wallet: wallet(db), streak: streak(db), levelUp: noteLevel(db, id),
@@ -136,7 +161,10 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
         }
       });
       if (!ids.length) throw new UserError('There are no words to add.');
-      if (ids.length <= 200) queueMedia(db, ids);
+      if (ids.length <= 200) {
+        queueMedia(db, ids);
+        if (!body.known) fillWords(db, id, ids);
+      }
       return { added, already: ids.length - added, ids };
     },
     'POST /api/words/bulk': ({ body }) => {
@@ -159,6 +187,7 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
       const w = words.getWord(db, id);
       const heard = String(body.heard ?? '');
       const lang = words.getLanguage(db, w.langId);
+      if (body.typed && body.side !== 'meaning') return checkTyped(heard, w.term, w.reading, lang.code, w.kind === 'sentence');
       if (body.side === 'meaning') return w.kind === 'sentence' ? checkSentence(heard, w.meaning, lang.nativeCode) : checkMeaning(heard, w.meaning);
       return w.kind === 'sentence' ? checkSentence(heard, w.term, lang.code) : checkWord(heard, w.term, w.reading, lang.code);
     },
@@ -225,13 +254,50 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
 
     'GET /api/languages/:id/path': ({ id }) => path(db, id),
     'POST /api/languages/:id/lesson': ({ id, body }) => openLesson(db, opts.root, id, Number(body.number)),
-    'POST /api/languages/:id/lesson/done': ({ id, body }) => finishLesson(db, id, body.words),
+    'POST /api/languages/:id/lesson/done': ({ id, body }) => {
+      const out = finishLesson(db, id, body.words);
+      if (out.coins) lessonFinished(db, id);
+      topUp(db, opts.root, id);
+      return out;
+    },
+    'POST /api/languages/:id/step': ({ id, body }) => (markStep(db, id, Number(body.unit), String(body.kind), String(body.state)), topUp(db, opts.root, id), {}),
+    'GET /api/languages/:id/grammar': ({ id }) => listGrammar(db, id),
+    'POST /api/languages/:id/grammar': ({ id, body }) => {
+      const unit = path(db, id, true).units.find((u) => u.number === Number(body.unit));
+      if (!unit) throw new UserError('That lesson does not exist.', 404);
+      return openGrammar(db, id, unit.number, unit.place);
+    },
+    'POST /api/languages/:id/grammar/done': ({ id, body }) => (markStep(db, id, Number(body.unit), 'grammar', 'done'), finishGrammar(db, id, Number(body.unit))),
+    'GET /api/languages/:id/draw': ({ id, query }) => drawSet(db, opts.root, id, query.get('text') ?? ''),
+    'POST /api/languages/:id/draw': ({ id, body }) => {
+      saveDrawing(db, id, String(body.char), Number(body.score));
+      return { coins: Number(body.score) >= 80 ? pay(db, id, 'draw') : 0 };
+    },
+    'GET /api/strokes': ({ query }) => new Response(strokes(opts.root, query.get('char') ?? ''), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=31536000' } }),
+
+    'GET /api/languages/:id/dictionary': ({ id, query }) => searchDictionary(db, opts.root, id, query.get('q') ?? ''),
+    'GET /api/languages/:id/dictionary/more': async ({ id, query }) => {
+      const term = query.get('term') ?? '';
+      const lang = words.getLanguage(db, id);
+      return { links: dictionaryLinks(lang, term), word: words.findWord(db, lang, term) };
+    },
+    'GET /api/languages/:id/dictionary/wiktionary': ({ id, query }) => wiktionary(db, id, query.get('term') ?? ''),
+    'GET /api/languages/:id/dictionary/examples': ({ id, query }) => examplesFor(db, id, query.get('term') ?? ''),
+    'POST /api/languages/:id/dictionary/examples': ({ id, body }) => writeExamples(db, id, String(body.term ?? ''), String(body.meaning ?? '')),
+    'POST /api/languages/:id/dictionary/ask': ({ id, body }) => askDictionary(db, id, String(body.q ?? '')),
     'POST /api/languages/:id/checkpoint': ({ id, body }) => openCheckpoint(db, id, Number(body.number)),
     'POST /api/languages/:id/checkpoint/done': ({ id, body }) => finishCheckpoint(db, id, Number(body.number), body.results),
     'GET /api/languages/:id/listen': ({ id }) => listenSet(db, id),
     'POST /api/languages/:id/listen': async ({ id }) => {
-      await writeListening(db, id);
+      if (unheard(db, id) < 8) await writeListening(db, id);
       return listenSet(db, id);
+    },
+    'POST /api/languages/:id/heard': ({ id, body }) => (markHeard(db, (body.ids as unknown[]).map(Number)), topUp(db, opts.root, id), {}),
+    // The next sentences to be heard, so the page can make their voices in quiet moments.
+    'GET /api/languages/:id/ahead': ({ id }) => {
+      // The first lines of the next text too, so that reading aloud starts at once.
+      const text = db.get('SELECT id FROM texts WHERE lang_id = ? AND opened = 0 AND finished IS NULL ORDER BY id DESC LIMIT 1', id);
+      return [...listenSet(db, id, 16).filter((i) => !i.audio).map((i) => i.text), ...(text ? getText(db, text.id).sentences.slice(0, 4).map((s) => s.text) : [])];
     },
     'POST /api/languages/:id/pay': ({ id, body }) => ({ coins: body.reason === 'listen' ? pay(db, id, 'listen') : 0 }),
     'GET /api/shop': () => ({ items: SHOP, ...wallet(db) }),
@@ -250,7 +316,9 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
       return { word: words.findWord(db, lang, term), listed: listed ? { surface: term, base: listed.term, reading: listed.reading, meaning: listed.meaning } : null };
     },
     'GET /api/languages/:id/say': async ({ id, query }) => {
-      const found = await findRecording(db, words.getLanguage(db, id), query.get('text') ?? '');
+      // A learner who pressed the button should not wait for a slow website. The search goes on and its recording is kept for next time.
+      const search = findRecording(db, words.getLanguage(db, id), query.get('text') ?? '').catch(() => null);
+      const found = await Promise.race([search, new Promise<null>((r) => setTimeout(r, 1500, null))]);
       return found ? { url: found } : {};
     },
 
@@ -272,7 +340,7 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
     },
     'DELETE /api/chats/:id': ({ id }) => (db.run('DELETE FROM chats WHERE id = ?', id), {}),
 
-    'GET /api/languages/:id/texts': ({ id }) => ({ texts: listTexts(db, id), links: listLinks(db, id) }),
+    'GET /api/languages/:id/texts': ({ id }) => ({ texts: listTexts(db, id), links: listLinks(db, id), preparing: preparing(db) }),
     'POST /api/languages/:id/texts': async ({ id, body }) => {
       const text = body.body ? pasteText(db, id, String(body.title ?? ''), String(body.body)) : await writeText(db, id, String(body.topic ?? ''), Number(body.length));
       return openText(db, text);
@@ -280,13 +348,15 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
     'POST /api/languages/:id/find': ({ id, body }) => findTexts(db, id, String(body.topic ?? '')),
     'POST /api/languages/:id/lookup': ({ id, body }) => lookUp(db, id, String(body.surface ?? ''), String(body.sentence ?? '')),
     'GET /api/texts/:id': ({ id }) => openText(db, id),
+    'POST /api/texts/:id/questions': ({ id }) => writeQuestions(db, id),
     'POST /api/texts/:id/finish': ({ id, body }) => {
       const before = getText(db, id).finished;
+      const langId = db.get('SELECT lang_id FROM texts WHERE id = ?', id)!.lang_id as number;
       const out = finishText(db, id, (body.lookedUp as unknown[]).map(Number).filter(Number.isInteger));
-      return { ...out, coins: before ? 0 : pay(db, db.get('SELECT lang_id FROM texts WHERE id = ?', id)!.lang_id, 'read') };
+      return { ...out, coins: before ? 0 : pay(db, langId, 'read') };
     },
     'DELETE /api/texts/:id': ({ id }) => (db.run('DELETE FROM texts WHERE id = ?', id), {}),
-    'DELETE /api/links/:id': ({ id }) => (db.run('DELETE FROM links WHERE id = ?', id), {}),
+    'DELETE /api/links/:id': ({ id }) => (deleteLink(db, id), {}),
 
     // Sentences spoken by the computer voice are kept, so each is made only once.
     'GET /api/clip': ({ query }) => {
@@ -304,7 +374,7 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
       db.run('INSERT OR REPLACE INTO clips VALUES (?, ?, ?, ?)', lang, text, file, query.get('verified') === '1' ? 1 : 0);
       return {};
     },
-    'POST /api/compare': ({ body }) => checkSentence(String(body.heard ?? ''), String(body.text ?? ''), String(body.lang ?? ''), !!body.tones),
+    'POST /api/compare': ({ body }) => (body.typed ? checkTyped(String(body.heard ?? ''), String(body.text ?? ''), '', String(body.lang ?? ''), true) : checkSentence(String(body.heard ?? ''), String(body.text ?? ''), String(body.lang ?? ''), !!body.tones)),
     'GET /api/media/:id': ({ id }) => {
       const m = db.get('SELECT * FROM media WHERE id = ?', id);
       const path = m && mediaPath(db, m.file);
@@ -331,8 +401,8 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
 
   async function api(req: Request, url: URL): Promise<Response> {
     let id = 0;
-    const path = url.pathname.replace(/\/(\d+)(?=\/|$)/, (_, n) => ((id = Number(n)), '/:id'));
-    const route = routes[`${req.method} ${path}`];
+    const at = url.pathname.replace(/\/(\d+)(?=\/|$)/, (_, n) => ((id = Number(n)), '/:id'));
+    const route = routes[`${req.method} ${at}`];
     if (!route) throw new UserError('Not found.', 404);
     const json = req.method !== 'GET' && (req.headers.get('content-type') ?? '').includes('json');
     const out = await route({ id, body: json ? JSON.parse((await req.text()) || '{}') : {}, query: url.searchParams, req });
@@ -348,7 +418,7 @@ function side(value: unknown): Side {
 }
 
 function listWords(db: Db, langId: number, query: URLSearchParams) {
-  const where = ['w.lang_id = ?'];
+  const where = ['w.lang_id = ?', 'w.prepared = 0'];
   const args: (string | number)[] = [langId];
   const stage = query.get('stage');
   if (stage) {

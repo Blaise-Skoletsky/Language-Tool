@@ -10,16 +10,24 @@ A desktop app for learning a language. Flashcards, lessons, listening, conversat
 2. For the AI parts, install [Claude Code](https://code.claude.com/docs/en/setup) or [Codex](https://developers.openai.com/codex/cli) and sign in with your own subscription. The app finds either one, and you can switch between them in Settings. It never asks for an API key.
 3. Open the app, pick a language, and let it download its speech tools (about 350 MB, once).
 
-The first lessons, flashcards and Anki decks work without any AI.
+The first lessons, flashcards, Anki decks, drawing and the Chinese dictionary work without any AI.
 
 ## What it does
 
 - **Cards.** Each word has up to five sides: characters, pinyin, meaning, sound and picture. A card shows one at random and you say the rest into the microphone. Each side is scheduled separately, with the same FSRS method Anki uses, and a word counts as known only when all of its sides are.
 - **Anki decks.** Import `.apkg` files with their sound, pictures and progress, and export any deck back.
 - **Decks from a request.** "All HSK 1 words", "sentences from the 1,000 most common words", or anything you can describe.
-- **Lessons and checkpoints.** Eight words at a time, along a path from level 0. A level test, or picking your level, moves you ahead.
-- **Listen, Talk, Read.** Sentences, conversations and texts written around your words, and links to real texts with how much of each you can read.
-- **Every word.** Point at it to hear it. Click it for its meaning, and save it as a card.
+- **A path of lessons.** New words, drawing, listening, grammar, reading and talking take turns, from level 0. Skip any part you like. A level test, or picking your level, moves you ahead.
+- **Grammar.** Short lessons that compare each point with your own language, with exercises.
+- **Listen, Talk, Read.** Sentences, conversations and texts written around your words, and real texts from the web that open in the app. Read-aloud runs from 0.5x to 2x, and each text ends with questions.
+- **Drawing.** Watch the strokes of a Chinese character, trace it, then draw it from memory for a score.
+- **Dictionary.** Look up any word, with examples, sound and links to other dictionaries. In any text, click a word for its meaning and its sound button.
+- **Simplified or traditional** characters, for the same words and progress.
+- **Several languages,** each with its own progress.
+
+## How it uses your subscription
+
+The app makes the next lesson, about five texts and at least ten sentences ready in the background, and saves them, so nothing is made twice. One AI request makes several at once. Background work stops at 10 requests a day, which you can change or turn off in Settings.
 
 ## Pronunciation
 

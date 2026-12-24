@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChatTurn, Difficulty, GlossEntry } from '../../core/types.ts';
 import { del, get, post } from '../api.ts';
-import { plural, useApp, useLoad, useStored } from '../context.ts';
+import { plural, useApp, useLoad, useStored, tag, glyphs } from '../context.ts';
 import { Icon } from '../icons.tsx';
-import { MicButton, SoundButton, Text, VoiceNote, Waiting } from '../parts.tsx';
+import { MicButton, Pace, SoundButton, Text, VoiceNote, Waiting } from '../parts.tsx';
 import { say, stopSound, type VoiceKind } from '../speech.ts';
 
 const TOPICS = ['My day', 'Ordering food', 'Weekend plans', 'My family', 'Travel', 'Work or school', 'Films and music', 'Surprise me'];
@@ -56,7 +56,7 @@ export function Talk() {
 }
 
 function Chat({ chat, onClose }: { chat: { id: number; turns: ChatTurn[] }; onClose: () => void }) {
-  const { lang, run, refresh, reward, state } = useApp();
+  const { lang, run, refresh, reward, state, finishStep } = useApp();
   const [turns, setTurns] = useState(chat.turns);
   const [sending, setSending] = useState('');
   const [typed, setTyped] = useState('');
@@ -76,6 +76,7 @@ function Chat({ chat, onClose }: { chat: { id: number; turns: ChatTurn[] }; onCl
     fresh.current = out.turns.at(-1)?.id;
     setTurns(out.turns);
     if (out.coins) reward(out.coins);
+    if (out.turns.filter((t) => t.role === 'you').length >= 3) finishStep('talk');
     refresh();
   }
   const rate = (turn: ChatTurn, rating: Difficulty) => run(async () => {
@@ -87,15 +88,16 @@ function Chat({ chat, onClose }: { chat: { id: number; turns: ChatTurn[] }; onCl
       <div className="row between">
         <button className="btn" onClick={onClose}>End conversation</button>
         <button className="chip" aria-pressed={earOnly} onClick={() => setEarOnly(!earOnly)}><Icon name="eye" /> Listen before reading</button>
+        <Pace />
       </div>
       <div className="turns" aria-live="polite">
         {turns.map((t) => <Turn key={t.id} turn={t} hide={earOnly && t.id === last?.id} speak={t.id === fresh.current && state.settings.autoplay !== '0'} onRate={(r) => rate(t, r)} />)}
-        {sending && <><div className="turn you"><div className="bubble" lang={lang.code}>{sending}</div></div><Waiting>Thinking</Waiting></>}
+        {sending && <><div className="turn you"><div className="bubble" lang={tag(lang)}>{sending}</div></div><Waiting>Thinking</Waiting></>}
         <div ref={end} />
       </div>
       <form className="composer" onSubmit={(e) => (e.preventDefault(), send(typed, false))}>
         <MicButton lang={lang.code} disabled={!!sending} onHeard={(t) => send(t, true)} />
-        <input type="text" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Speak, or type your answer" aria-label="Your answer" lang={lang.code} />
+        <input type="text" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Speak, or type your answer" aria-label="Your answer" lang={tag(lang)} />
         <button className="btn main" disabled={!typed.trim() || !!sending}>Send</button>
       </form>
     </div>
@@ -122,7 +124,7 @@ function Turn({ turn, hide, speak, onRate }: { turn: ChatTurn; hide: boolean; sp
     return (
       <div className="turn you">
         <div className="bubble"><Text text={turn.text} /></div>
-        {turn.used.length > 0 && <span className="small" style={{ color: 'var(--right)' }}>Used well: <span lang={lang.code}>{turn.used.join(', ')}</span></span>}
+        {turn.used.length > 0 && <span className="small" style={{ color: 'var(--right)' }}>Used well: <span lang={tag(lang)}>{turn.used.join(', ')}</span></span>}
         {turn.correction && (
           <div className="fix">
             <div style={{ fontSize: 19 }}><Text text={turn.correction.corrected} /></div>
@@ -154,7 +156,7 @@ function Turn({ turn, hide, speak, onRate }: { turn: ChatTurn; hide: boolean; sp
       <VoiceNote kind={voice} />
       {!hidden && turn.newWords.length > 0 && (
         <div className="row wrap" style={{ gap: 8 }}>
-          {turn.newWords.map((g) => <button key={g.base} className="chip" disabled={saved.includes(g.base)} onClick={() => add(g)} title="Save as card"><Icon name={saved.includes(g.base) ? 'check' : 'plus'} /><span lang={lang.code}>{g.base}</span><span className="soft">{g.meaning}</span></button>)}
+          {turn.newWords.map((g) => <button key={g.base} className="chip" disabled={saved.includes(g.base)} onClick={() => add(g)} title="Save as card"><Icon name={saved.includes(g.base) ? 'check' : 'plus'} /><span lang={tag(lang)}>{glyphs(lang, g.base)}</span><span className="soft">{g.meaning}</span></button>)}
         </div>
       )}
     </div>

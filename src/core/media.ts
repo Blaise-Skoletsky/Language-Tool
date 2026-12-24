@@ -177,11 +177,13 @@ export async function searchSentences(term: string, iso3: string, nativeIso3: st
   return readTatoeba(await res.json(), iso3);
 }
 
+const RUDE = /\b(bitch|fuck\w*|shit\w*|whore|slut|asshole|bastard|cunt|dick|rape\w*|suicide|kill(ed|s)? (him|her|my|your)self)\b/i;
+
 export function readTatoeba(body: any, iso3: string): Tatoeba[] {
   return (body?.data ?? []).flatMap((s: any) => {
     const translations = (s.translations ?? []).flat();
     const translation = (translations.find((t: any) => t?.is_direct) ?? translations[0])?.text;
-    if (!s.text || !translation) return [];
+    if (!s.text || !translation || RUDE.test(translation)) return [];
     // An empty licence means the speaker did not allow use outside Tatoeba.
     const audio = (s.audios ?? []).find((a: any) => String(a.license ?? '').trim());
     return [{
@@ -300,16 +302,34 @@ export function attachPicture(db: Db, wordId: number, media: number | null): Wor
   return getWord(db, wordId);
 }
 
+const ODD_PHOTO = /damag|wreck|crash|fire|dead|accident|destroy|ruin|map|logo|diagram|chart|flag|stamp|poster|sign\b|war\b/i;
+
+/** Puts photos first whose file name says little more than what was asked for. The others often show something special. */
+export function plainest(found: PictureChoice[], query: string): PictureChoice[] {
+  const asked = same(query).split(' ');
+  const cost = (p: PictureChoice) => {
+    const name = same(decodeURIComponent(p.source.split('File:').at(-1) ?? '').replace(/\.\w+$/, '').replace(/[^\p{L}]+/gu, ' ')).split(' ');
+    const hit = asked.filter((a) => name.some((n) => n.startsWith(a.slice(0, Math.max(3, a.length - 1))))).length / asked.length;
+    return (1 - hit) * 6 + (name.length - asked.length) * 0.4 + (ODD_PHOTO.test(name.join(' ')) ? 8 : 0);
+  };
+  return found.map((p, i) => ({ p, c: cost(p) + i * 0.15 })).sort((a, b) => a.c - b.c).map((x) => x.p);
+}
+
 async function ensurePicture(db: Db, wordId: number): Promise<void> {
   const w = db.get('SELECT picture_id, picture_query, picture_checked FROM words WHERE id = ?', wordId);
   if (!w || w.picture_id || !w.picture_query || w.picture_checked) return;
   try {
-    const [first] = await searchPictures(w.picture_query);
+    const [first] = plainest(await searchPictures(w.picture_query), w.picture_query);
     if (first) await setPicture(db, wordId, first);
     else db.run('UPDATE words SET picture_checked = ? WHERE id = ?', Date.now(), wordId);
   } catch (e) {
     if (!(e instanceof TryLater || e instanceof UserError)) throw e;
   }
+}
+
+/** Tries again for words whose recording could not be fetched earlier, because the site was busy or the computer offline. */
+export function retryMedia(db: Db, langId: number): void {
+  queueMedia(db, db.all("SELECT id FROM words WHERE lang_id = ? AND kind = 'word' AND assumed = 0 AND audio_id IS NULL AND audio_checked = 0 ORDER BY started DESC LIMIT 15", langId).map((r) => r.id));
 }
 
 let queue: Promise<void> = Promise.resolve();
@@ -325,7 +345,7 @@ export function queueMedia(db: Db, wordIds: number[]): void {
       } catch {
         // The word was deleted while it waited. Carry on with the rest.
       }
-      await new Promise((r) => setTimeout(r, 300).unref());
+      await new Promise((r) => setTimeout(r, 1500).unref());
     }
   });
 }

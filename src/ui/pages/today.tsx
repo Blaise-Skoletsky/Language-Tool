@@ -1,21 +1,43 @@
-import type { PathUnit } from '../../core/lessons.ts';
-import { get } from '../api.ts';
-import { plural, STAGE_HUE, STAGES, useApp, useLoad } from '../context.ts';
+import { Fragment } from 'react';
+import type { PathStep, PathUnit, StepKind } from '../../core/lessons.ts';
+import { get, post } from '../api.ts';
+import { glyphs, plural, STAGE_HUE, STAGES, useApp, useLoad, tag } from '../context.ts';
 import { Icon, type IconName } from '../icons.tsx';
 import { hueOf, Ring } from '../parts.tsx';
 import type { StudyCard } from '../../core/types.ts';
 
 const SIDES = ['written', 'reading', 'meaning', 'sound', 'picture'] as const;
 
+export const STEPS: Record<StepKind, { name: string; about: string; icon: IconName; hue: string }> = {
+  draw: { name: 'Draw', about: 'Write characters from your words', icon: 'draw', hue: 'var(--written)' },
+  listen: { name: 'Listen', about: 'Sentences built from your words', icon: 'listen', hue: 'var(--sound)' },
+  grammar: { name: 'Grammar', about: 'How it differs from your language', icon: 'grammar', hue: 'var(--reading)' },
+  read: { name: 'Read', about: 'A text at your level', icon: 'read', hue: 'var(--picture)' },
+  talk: { name: 'Talk', about: 'A short conversation', icon: 'talk', hue: 'var(--meaning)' },
+};
+
+/** What comes next on the path: a word lesson, one of the other steps, or the checkpoint. */
+function nextUp(units: PathUnit[]) {
+  const unit = units.find((u) => u.checkpoint !== 'done');
+  if (!unit) return null;
+  for (let i = 0; i <= unit.lessons.length; i++) {
+    const step = unit.steps.find((s) => s.after === i && s.state === 'open');
+    if (step) return { unit, step };
+    if (unit.lessons[i]?.state === 'open') return { unit, lesson: unit.lessons[i].number };
+  }
+  return unit.checkpoint === 'open' ? { unit, gate: true } : null;
+}
+
 export function Today() {
-  const { lang, home, focus, go, version } = useApp();
+  const { lang, home, focus, go, version, run, refresh, startStep } = useApp();
   const { data: next } = useLoad(() => get<StudyCard | { done: true }>(`/languages/${lang.id}/next`), [lang.id, version]);
   const { data: trail } = useLoad(() => (home?.hasLists ? get<{ units: PathUnit[]; current: number; total: number }>(`/languages/${lang.id}/path`) : Promise.resolve(null)), [lang.id, version, home?.hasLists]);
   if (!home) return null;
   const counts = next && !('done' in next) ? next.counts : null;
   const due = counts ? counts.fresh + counts.learning + counts.review : 0;
-  const lesson = trail?.units.flatMap((u) => u.lessons).find((l) => l.state === 'open');
-  const gate = trail?.units.find((u) => u.checkpoint === 'open');
+  const up = trail ? nextUp(trail.units) : null;
+  const kind = up?.step && STEPS[up.step.kind];
+  const skip = () => run(async () => (await post(`/languages/${lang.id}/step`, { unit: up!.unit.number, kind: up!.step!.kind, state: 'skipped' }), await refresh()));
   const plans: { icon: IconName; hue: string; name: string; about: string; act: () => void }[] = [
     { icon: 'listen', hue: 'var(--sound)', name: 'Listen', about: 'Sentences built from your words', act: () => focus({ kind: 'listen' }) },
     { icon: 'talk', hue: 'var(--written)', name: 'Talk', about: 'A conversation at your level', act: () => go('talk') },
@@ -26,15 +48,18 @@ export function Today() {
       <section className="go">
         <Ring size={92} width={13} parts={SIDES.map((s) => ({ hue: hueOf(s), fill: due ? home.stats.today / (home.stats.today + due) : home.stats.today ? 1 : 0 }))} />
         <div className="grow stack" style={{ gap: 4 }}>
-          <h1>{due ? `${plural(due, 'card')} to go` : home.stats.today ? 'Cards done for today' : gate ? `Checkpoint ${gate.number} is open` : lesson ? 'Start with a lesson' : 'Make your first deck'}</h1>
+          <h1>{due ? `${plural(due, 'card')} to go` : up?.gate ? `Checkpoint ${up.unit.number} is open` : kind ? `Next: ${kind.name}` : up ? 'Next: new words' : 'Make a deck'}</h1>
           <p className="soft">
-            {counts ? [counts.review && `${counts.review} to review`, counts.learning && `${counts.learning} still learning`, counts.fresh && `${counts.fresh} new`].filter(Boolean).join(', ') : home.stats.today ? `You answered ${home.stats.today} today. Pick something else, or come back tomorrow.` : lesson ? 'Eight words at a time. What you meet comes back in your cards.' : 'Ask for any set of words, or bring in an Anki deck.'}
+            {counts ? [counts.review && `${counts.review} to review`, counts.learning && `${counts.learning} still learning`, counts.fresh && `${counts.fresh} new`].filter(Boolean).join(', ') : kind ? `${up!.step!.title || kind.about}. You can skip this part.` : up ? 'Eight words at a time. What you meet comes back in your cards.' : 'Ask for any set of words, or bring in an Anki deck.'}
           </p>
         </div>
-        {due ? <button className="btn main big" onClick={() => focus({ kind: 'cards' })}>Study cards</button>
-          : gate ? <button className="btn main big" onClick={() => focus({ kind: 'checkpoint', number: gate.number })}>Take it</button>
-          : lesson ? <button className="btn main big" onClick={() => focus({ kind: 'lesson', number: lesson.number })}>Start lesson</button>
-          : <button className="btn main big" onClick={() => go('cards')}>Make a deck</button>}
+        <div className="now-box">
+          {due > 0 && <button className="btn main big" onClick={() => focus({ kind: 'cards' })}>Study cards</button>}
+          {up?.gate ? <button className={`btn big ${due ? '' : 'main'}`} onClick={() => focus({ kind: 'checkpoint', number: up.unit.number })}>Take it</button>
+            : up?.lesson ? <button className={`btn big ${due ? '' : 'main'}`} onClick={() => focus({ kind: 'lesson', number: up.lesson! })}>{due ? 'Next lesson' : 'Start lesson'}</button>
+            : up?.step ? <><button className={`btn big ${due ? '' : 'main'}`} onClick={() => startStep(up.unit.number, up.step!.kind)}>{due ? `Next: ${kind!.name}` : 'Start'}</button><button className="btn bare" onClick={skip}>Skip</button></>
+            : !due && <button className="btn main big" onClick={() => go('cards')}>Make a deck</button>}
+        </div>
       </section>
       <div className="today">
         <section>
@@ -51,7 +76,7 @@ export function Today() {
             </div>
           )}
           <div className="panel stack wide">
-            <div className="row between wide"><h2>Your words</h2><button className="btn bare" onClick={() => go('words')}>See all</button></div>
+            <div className="row between wide"><h2>Your words</h2><button className="btn bare" onClick={() => go('dictionary')}>See all</button></div>
             <StageBar counts={home.counts} />
           </div>
           <div className="panel wide">
@@ -108,13 +133,16 @@ function Unit({ unit }: { unit: PathUnit }) {
       <div className="unit-head"><h2>Unit {unit.number}</h2><span className="soft">{unit.band}</span></div>
       <div className="trail">
         {unit.lessons.map((l, i) => (
-          <div key={l.number} className={`node-row ${side < 0 ? 'flip' : ''}`} style={{ translate: `${side * -SWAY[i]}px 0` }}>
+          <Fragment key={l.number}>
+          <div className={`node-row ${side < 0 ? 'flip' : ''}`} style={{ translate: `${side * -SWAY[i]}px 0` }}>
             <button className={`node ${l.state}`} disabled={l.state === 'locked'} onClick={() => focus({ kind: 'lesson', number: l.number })} aria-label={`Lesson ${l.number}, ${l.state === 'done' ? 'done, practise again' : l.state === 'open' ? 'start' : 'locked'}`}>
               <Ring size={78} width={9} parts={SIDES.map((s) => ({ hue: hueOf(s), fill: l.state === 'done' ? 1 : 0 }))} />
-              <span className="core">{l.state === 'locked' ? l.number : <span lang={lang.code} style={{ fontSize: Math.max(10, Math.min(24, 42 / (l.words[0]?.length || 1))) }}>{l.words[0]}</span>}</span>
-              {l.state !== 'locked' && <span className="hint"><b>Lesson {l.number}</b><span lang={lang.code}>{l.words.slice(0, 4).join(lang.code === 'zh' ? '、' : ', ')}</span></span>}
+              <span className="core">{l.state === 'locked' ? l.number : <span lang={tag(lang)} style={{ fontSize: Math.max(10, Math.min(24, 42 / (l.words[0]?.length || 1))) }}>{glyphs(lang, l.words[0] ?? '')}</span>}</span>
+              {l.state !== 'locked' && <span className="hint"><b>Lesson {l.number}</b><span lang={tag(lang)}>{glyphs(lang, l.words.slice(0, 4).join(lang.code === 'zh' ? '、' : ', '))}</span></span>}
             </button>
           </div>
+          {unit.steps.filter((x) => x.after === i + 1).map((x) => <Extra key={x.kind} unit={unit.number} step={x} flip={side < 0} shift={side * -((SWAY[i] + (SWAY[i + 1] ?? 0)) / 2)} />)}
+          </Fragment>
         ))}
         <div className={`node-row ${side < 0 ? 'flip' : ''}`}>
           <button className={`node gate ${unit.checkpoint}`} disabled={unit.checkpoint === 'locked'} onClick={() => focus({ kind: 'checkpoint', number: unit.number })} aria-label={`Checkpoint ${unit.number}, ${unit.checkpoint}`}>
@@ -123,6 +151,19 @@ function Unit({ unit }: { unit: PathUnit }) {
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+function Extra({ unit, step, flip, shift }: { unit: number; step: PathStep; flip: boolean; shift: number }) {
+  const { startStep } = useApp();
+  const s = STEPS[step.kind];
+  return (
+    <div className={`node-row step ${flip ? 'flip' : ''}`} style={{ translate: `${shift}px 0` }}>
+      <button className={`node small ${step.state}`} style={{ ['--hue' as string]: s.hue }} disabled={step.state === 'locked'} onClick={() => startStep(unit, step.kind)} aria-label={`${s.name}, ${step.state}`}>
+        <span className="core"><Icon name={step.state === 'done' ? 'check' : s.icon} /></span>
+        <span className="hint"><b>{s.name}</b>{step.state === 'skipped' ? 'Skipped. You can still do it' : step.title || s.about}</span>
+      </button>
     </div>
   );
 }
