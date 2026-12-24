@@ -410,6 +410,19 @@ export function FocusScreen({ progress, tools, children, onClose }: { progress?:
   );
 }
 
+/** An exercise that is a page of its own, next to the menu. */
+export function Practice({ progress, tools, children }: { progress: number; tools?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="practice">
+      <header>
+        <div className="bar" role="progressbar" aria-valuenow={Math.round(progress * 100)}><i style={{ width: `${progress * 100}%` }} /></div>
+        {tools}
+      </header>
+      <div className="exercise">{children}</div>
+    </section>
+  );
+}
+
 export const Waiting = ({ children }: { children: ReactNode }) => <p className="row soft"><span className="spin" /> {children}</p>;
 
 /** Prepares sounds ahead of time so that they play at once. */

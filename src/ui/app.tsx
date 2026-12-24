@@ -19,7 +19,7 @@ import { Study } from './pages/study.tsx';
 import { Talk } from './pages/talk.tsx';
 import { Today } from './pages/today.tsx';
 
-const NAV: [Page, string, IconName][] = [['today', 'Today', 'today'], ['cards', 'Cards', 'cards'], ['talk', 'Talk', 'talk'], ['read', 'Read', 'read'], ['dictionary', 'Dictionary', 'dictionary']];
+const NAV: [Page, string, IconName][] = [['today', 'Today', 'today'], ['cards', 'Cards', 'cards'], ['listen', 'Listen', 'listen'], ['draw', 'Draw', 'draw'], ['talk', 'Talk', 'talk'], ['read', 'Read', 'read'], ['dictionary', 'Dictionary', 'dictionary']];
 
 interface Reward {
   id: number;
@@ -32,6 +32,7 @@ export function App() {
   const [home, setHome] = useState<Home | null>(null);
   const [version, setVersion] = useState(0);
   const [page, setPage] = useState<Page>('today');
+  const [drawing, setDrawing] = useState('');
   const [focus, setFocus] = useState<Focus | null>(null);
   const [adding, setAdding] = useState(false);
   const [welcome, setWelcome] = useState(false);
@@ -102,7 +103,7 @@ export function App() {
   }, [langId]);
 
   // Whenever nothing else is open, the next lesson, texts, sentences and voices are made ready.
-  const idle = !!langId && !welcome && !adding && !focus;
+  const idle = !!langId && !welcome && !adding && !focus && page !== 'listen' && page !== 'draw';
   useEffect(() => {
     if (!idle) return;
     let live = true;
@@ -137,11 +138,13 @@ export function App() {
   };
   if (!lang || adding) return <PickLanguage state={state} onAdded={added} onClose={lang ? () => setAdding(false) : undefined} />;
 
-  const go = (p: Page) => (stopSound(), setPage(p));
+  const canDraw = lang.code === 'zh' || lang.code === 'yue';
+  const go = (p: Page) => (stopSound(), setDrawing(''), setPage(p));
+  const draw = (text: string) => (go('draw'), setFocus(null), setLooked(null), setDrawing(text));
+  const shown = page === 'draw' && !canDraw ? 'today' : page;
   const startStep = (unit: number, kind: StepKind) => {
     step.current = { unit, kind };
-    if (kind === 'listen' || kind === 'draw') setFocus({ kind });
-    else if (kind === 'grammar') setFocus({ kind, unit });
+    if (kind === 'grammar') setFocus({ kind, unit });
     else go(kind);
   };
   const finishStep = (kind: StepKind) => {
@@ -154,7 +157,7 @@ export function App() {
     });
   };
   const openWord = (term: string) => setLooked({ term, traditional: '', reading: '', meaning: '', level: '', wordId: null, source: '' });
-  const ctx: AppContext = { state, lang, home, version, refresh, reload, go, focus: setFocus, toast, run, reward, startStep, finishStep, openWord, addLanguage: () => setAdding(true) };
+  const ctx: AppContext = { state, lang, home, version, refresh, reload, go, draw, focus: setFocus, toast, run, reward, startStep, finishStep, openWord, addLanguage: () => setAdding(true) };
   return (
     <Context.Provider value={ctx}>
       {welcome ? (home ? <Welcome onDone={() => setWelcome(false)} /> : <div className="setup"><Waiting>Opening</Waiting></div>) : (
@@ -168,10 +171,7 @@ export function App() {
               {state.languages.map((l) => <option key={l.id} value={l.id}>{l.name.replace(/ \(.*/, '')}</option>)}
               <option value="add">Add a language</option>
             </select>
-            {NAV.slice(0, 2).map((n) => <NavButton key={n[0]} item={n} page={page} go={go} />)}
-            <button className="nav" onClick={() => setFocus({ kind: 'listen' })}><Icon name="listen" /><span>Listen</span></button>
-            {['zh', 'yue'].includes(lang.code) && <button className="nav" onClick={() => setFocus({ kind: 'draw' })}><Icon name="draw" /><span>Draw</span></button>}
-            {NAV.slice(2).map((n) => <NavButton key={n[0]} item={n} page={page} go={go} />)}
+            {NAV.filter((n) => n[0] !== 'draw' || canDraw).map((n) => <NavButton key={n[0]} item={n} page={shown} go={go} />)}
             <div className="foot">
               {home && (
                 <div className="purse" style={{ padding: '6px 8px', flexWrap: 'wrap', gap: '6px 14px' }}>
@@ -179,20 +179,18 @@ export function App() {
                   <button onClick={() => setShop(true)} title="Spend coins"><span className="coin" />{home.wallet.coins}</button>
                 </div>
               )}
-              <NavButton item={['settings', 'Settings', 'settings']} page={page} go={go} />
+              <NavButton item={['settings', 'Settings', 'settings']} page={shown} go={go} />
             </div>
           </nav>
-          <div className="stage" key={`${page}-${lang.id}`}>
-            {!home && page !== 'settings' ? <div className="page"><Waiting>Opening</Waiting></div> : { today: <Today />, cards: <Cards />, talk: <Talk />, read: <Read />, dictionary: <Dictionary />, settings: <Settings /> }[page]}
+          <div className="stage" key={`${shown}-${drawing}-${lang.id}`}>
+            {!home && shown !== 'settings' ? <div className="page"><Waiting>Opening</Waiting></div> : { today: <Today />, cards: <Cards />, listen: <Listen />, draw: <Draw text={drawing} />, talk: <Talk />, read: <Read />, dictionary: <Dictionary />, settings: <Settings /> }[shown]}
           </div>
         </div>
       )}
       {focus?.kind === 'cards' && <Study key={`cards-${focus.deck}`} deck={focus.deck} daily={focus.daily} />}
       {focus?.kind === 'lesson' && <Lesson key={focus.number} number={focus.number} />}
       {focus?.kind === 'checkpoint' && <Checkpoint key={focus.number} number={focus.number} />}
-      {focus?.kind === 'listen' && <Listen />}
       {focus?.kind === 'grammar' && <Grammar key={focus.unit} unit={focus.unit} />}
-      {focus?.kind === 'draw' && <Draw key={focus.text} text={focus.text} />}
       {focus?.kind === 'placement' && <Placement />}
       {looked && <Entry entry={looked} onClose={() => setLooked(null)} />}
       {shop && <Shop onClose={() => setShop(false)} />}

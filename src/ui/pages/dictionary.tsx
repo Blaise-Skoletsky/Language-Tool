@@ -72,7 +72,7 @@ export function Entry({ entry: given, onClose }: { entry: DictEntry; onClose: ()
 }
 
 function Opened({ entry, onClose }: { entry: DictEntry; onClose: () => void }) {
-  const { lang, run, refresh, toast, focus, version } = useApp();
+  const { lang, run, refresh, toast, draw, version } = useApp();
   const at = `/languages/${lang.id}/dictionary`;
   const term = encodeURIComponent(entry.term);
   const { data: more } = useLoad(() => get<{ links: { name: string; url: string }[]; word: Word | null }>(`${at}/more?term=${term}`), [entry.term, version]);
@@ -115,7 +115,7 @@ function Opened({ entry, onClose }: { entry: DictEntry; onClose: () => void }) {
       <div className="row wrap">
         {word ? <span className="row"><WordRing word={word} size={30} width={12} /> {STAGES[word.stage]}{word.suspended ? ', paused' : ''}</span> : <button className="btn main" disabled={!meaning} onClick={() => add(false)}><Icon name="plus" /> Save as card</button>}
         {word?.stage !== 'known' && <button className="btn" onClick={() => add(true)}>I know this</button>}
-        {lang.code === 'zh' && <button className="btn" onClick={() => (onClose(), focus({ kind: 'draw', text: entry.term }))}><Icon name="draw" /> Draw it</button>}
+        {lang.code === 'zh' && <button className="btn" onClick={() => (onClose(), draw(entry.term))}><Icon name="draw" /> Draw it</button>}
       </div>
       <div className="stack wide">
         <h3>Examples</h3>

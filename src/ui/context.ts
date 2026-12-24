@@ -4,16 +4,14 @@ import type { Language, Side } from '../core/types.ts';
 import { inScript } from '../shared/hanzi.ts';
 import type { AppState, Home } from './api.ts';
 
-export type Page = 'today' | 'cards' | 'talk' | 'read' | 'dictionary' | 'settings';
+export type Page = 'today' | 'cards' | 'listen' | 'draw' | 'talk' | 'read' | 'dictionary' | 'settings';
 
 /** Screens that take over the window until they are finished or closed. */
 export type Focus =
   | { kind: 'cards'; deck?: number; daily?: boolean }
   | { kind: 'lesson'; number: number }
   | { kind: 'checkpoint'; number: number }
-  | { kind: 'listen' }
   | { kind: 'grammar'; unit: number }
-  | { kind: 'draw'; text?: string }
   | { kind: 'placement' };
 
 export interface AppContext {
@@ -25,6 +23,8 @@ export interface AppContext {
   refresh: () => Promise<void>;
   reload: () => Promise<void>;
   go: (page: Page) => void;
+  /** Opens the drawing page with the characters of one word. */
+  draw: (text: string) => void;
   focus: (f: Focus | null) => void;
   toast: (text: string, bad?: boolean) => void;
   /** Runs an action and shows its error, if any. */

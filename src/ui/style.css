@@ -134,6 +134,9 @@ rt { font: 500 0.42em var(--body); color: var(--soft); user-select: none; }
 .focus { position: fixed; inset: 0; background: var(--ground); z-index: 30; display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .focus > header { display: flex; align-items: center; gap: 18px; padding: 14px 22px; }
 .focus > main { overflow-y: auto; display: grid; justify-items: center; align-content: safe center; padding: 12px 24px 32px; gap: 22px; }
+.practice { min-height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.practice > header { display: flex; align-items: center; gap: 18px; padding: 22px 32px 10px; }
+.exercise { display: grid; justify-items: center; align-content: safe center; padding: 12px 24px 32px; gap: 22px; }
 .tally { display: flex; gap: 16px; font: 600 16px var(--display); }
 .tally span { display: inline-flex; gap: 7px; align-items: center; }
 .tally i { width: 9px; height: 9px; border-radius: 50%; }
@@ -301,7 +304,7 @@ rt { font: 500 0.42em var(--body); color: var(--soft); user-select: none; }
 /* Prompts in the language being learned */
 .phrase { display: inline-grid; justify-items: inherit; line-height: 1.25; }
 .phrase small { font: 400 14px var(--body); color: var(--soft); }
-.btn .phrase, .focus .phrase { justify-items: center; text-align: center; }
+.btn .phrase, .focus .phrase, .exercise .phrase { justify-items: center; text-align: center; }
 .btn.main .phrase small { color: inherit; opacity: 0.75; }
 .type { display: flex; gap: 8px; width: min(420px, 100%); }
 

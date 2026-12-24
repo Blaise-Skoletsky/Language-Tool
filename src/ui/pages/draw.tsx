@@ -1,22 +1,25 @@
 import HanziWriter from 'hanzi-writer';
 import { useEffect, useRef, useState } from 'react';
 import type { DrawItem } from '../../core/draw.ts';
+import { backwards, fits, type Point } from '../../shared/strokes.ts';
 import { get, post, raw } from '../api.ts';
 import { glyphs, tag, useApp, useLoad } from '../context.ts';
 import { Cue } from '../cue.tsx';
 import { Icon } from '../icons.tsx';
-import { Burst, FocusScreen, SoundButton, Waiting } from '../parts.tsx';
+import { Burst, Practice, SoundButton, Waiting } from '../parts.tsx';
 import { chime, say, stopSound } from '../speech.ts';
 
 const SIZE = 320;
+/** After this many tries the stroke is drawn for the learner. */
+const TRIES = 3;
 
-export function Draw({ text }: { text?: string }) {
-  const { lang, focus, refresh, reward, finishStep } = useApp();
-  const { data, error } = useLoad(() => get<DrawItem[]>(`/languages/${lang.id}/draw?text=${encodeURIComponent(text ?? '')}`), [lang.id, text]);
+export function Draw({ text }: { text: string }) {
+  const { lang, go, refresh, reward, finishStep } = useApp();
+  const { data, error } = useLoad(() => get<DrawItem[]>(`/languages/${lang.id}/draw?text=${encodeURIComponent(text)}`), [lang.id, text]);
   const [at, setAt] = useState(0);
   const [scores, setScores] = useState<number[]>([]);
   const [coins, setCoins] = useState(0);
-  const close = () => (stopSound(), focus(null), refresh());
+  const close = () => (stopSound(), go('today'), refresh());
   async function done(score: number) {
     const all = [...scores, score];
     setScores(all);
@@ -30,7 +33,7 @@ export function Draw({ text }: { text?: string }) {
   }
   const item = data?.[at];
   return (
-    <FocusScreen onClose={close} progress={data?.length ? at / data.length : 0}>
+    <Practice progress={data?.length ? at / data.length : 0}>
       {error && <p className="error">{error}</p>}
       {!data && !error && <Waiting>Choosing characters</Waiting>}
       {data && !data.length && <div className="win"><h1>No strokes for that yet</h1><button className="btn main big" onClick={close}>Done</button></div>}
@@ -45,7 +48,7 @@ export function Draw({ text }: { text?: string }) {
           <button className="btn main big" onClick={close}>Done</button>
         </div>
       )}
-    </FocusScreen>
+    </Practice>
   );
 }
 
@@ -66,12 +69,14 @@ function One({ item, onDone }: { item: DrawItem; onDone: (score: number) => void
     missed.current.clear();
     setNote('');
     let live = true;
-    let count = 0;
+    let lines: Point[][] = [];
     const w = HanziWriter.create(box, item.char, {
       width: SIZE, height: SIZE, padding: 18, showCharacter: false, showOutline: stage !== 'memory', strokeColor: '#23313a', outlineColor: '#d5d3ca', drawingColor: '#23313a', highlightColor: '#e2574c', radicalColor: null,
-      drawingWidth: 22, strokeAnimationSpeed: 1.3, delayBetweenStrokes: 180, showHintAfterMisses: stage === 'memory' ? 3 : 1,
+      drawingWidth: 22, strokeAnimationSpeed: 1.3, delayBetweenStrokes: 180, showHintAfterMisses: stage === 'memory' ? 2 : 1,
+      // The library's own check is switched off, because fits() below decides.
+      leniency: 0,
       charDataLoader: (char, done) => void raw('GET', `/strokes?char=${encodeURIComponent(char)}`).then((r) => r.json()).then((d) => {
-        count = d.strokes.length;
+        lines = d.medians.map((s: number[][]) => s.map(([x, y]) => ({ x, y })));
         done(d);
       }),
     });
@@ -79,19 +84,27 @@ function One({ item, onDone }: { item: DrawItem; onDone: (score: number) => void
     if (stage === 'watch') w.animateCharacter({ onComplete: () => live && setNote('done') });
     else {
       w.quiz({
-        onMistake: (s) => {
-          missed.current.set(s.strokeNum, (missed.current.get(s.strokeNum) ?? 0) + 1);
-          setNote(s.mistakesOnStroke >= 2 ? `Stroke ${s.strokeNum + 1} is shown in red.` : `That was not stroke ${s.strokeNum + 1}. Check where it starts and which way it goes.`);
+        onMistake: ({ strokeNum, mistakesOnStroke, drawnPath }) => {
+          if (fits(drawnPath.points, lines, strokeNum)) {
+            setNote('');
+            return w.skipQuizStroke();
+          }
+          missed.current.set(strokeNum, mistakesOnStroke);
+          const name = `stroke ${strokeNum + 1}`;
+          if (mistakesOnStroke >= TRIES) {
+            setNote(`Here is ${name}. Go on with the next one.`);
+            return w.skipQuizStroke();
+          }
+          setNote(backwards(drawnPath.points, lines, strokeNum) ? `Right line, but ${name} goes the other way.` : stage === 'trace' || mistakesOnStroke > 1 ? `Not quite. Follow the red line for ${name}.` : `Not quite. Think where ${name} starts and which way it goes.`);
         },
-        onCorrectStroke: () => setNote(''),
         onComplete: () => {
           if (!live) return;
           if (stage === 'trace') return void setTimeout(() => live && setStage('memory'), 500);
-          // Each missed try costs a third of its stroke.
-          const lost = [...missed.current.values()].reduce((n, m) => n + Math.min(1, m / 3), 0);
-          const value = Math.max(0, Math.round(100 * (1 - lost / count) * (helpedRef.current ? 0.7 : 1)));
+          // The first miss costs little, and a stroke that had to be shown counts as missed.
+          const lost = [...missed.current.values()].reduce((n, m) => n + (m >= TRIES ? 1 : m / 4), 0);
+          const value = Math.max(0, Math.round(100 * (1 - lost / lines.length) * (helpedRef.current ? 0.7 : 1)));
           chime(value >= 80 ? 'right' : 'wrong');
-          setScore({ value, strokes: count, slips: [...missed.current.keys()].map((n) => n + 1), helped: helpedRef.current });
+          setScore({ value, strokes: lines.length, slips: [...missed.current.keys()].map((n) => n + 1), helped: helpedRef.current });
         },
       });
     }

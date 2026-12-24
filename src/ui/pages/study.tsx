@@ -211,7 +211,7 @@ export function Back({ word, prompt, onPlay, voice }: { word: Word; prompt?: Sid
 }
 
 function Finished({ done, count, daily, onClose, onReward }: { done: Done; count: number; daily?: boolean; onClose: () => void; onReward: (n: number, big?: boolean) => void }) {
-  const { home, focus } = useApp();
+  const { home, focus, go } = useApp();
   useEffect(() => {
     if (count) onReward(count, true);
   }, []);
@@ -231,7 +231,7 @@ function Finished({ done, count, daily, onClose, onReward }: { done: Done; count
       </p>
       <div className="row wrap" style={{ justifyContent: 'center' }}>
         <button className={`btn big ${home?.hasLists && daily ? '' : 'main'}`} onClick={onClose}>{daily ? 'See today' : 'Done'}</button>
-        <button className="btn big" onClick={() => focus({ kind: 'listen' })}>Practise listening</button>
+        <button className="btn big" onClick={() => (focus(null), go('listen'))}>Practise listening</button>
       </div>
     </div>
   );

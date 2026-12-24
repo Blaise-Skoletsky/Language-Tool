@@ -4,17 +4,17 @@ import { get, post } from '../api.ts';
 import { useApp, useKeys, useLoad, tag } from '../context.ts';
 import { Icon } from '../icons.tsx';
 import { Cue } from '../cue.tsx';
-import { Burst, FocusScreen, MicButton, Pace, SoundButton, Text, VoiceNote, Waiting, type Answer } from '../parts.tsx';
+import { Burst, MicButton, Pace, Practice, SoundButton, Text, VoiceNote, Waiting, type Answer } from '../parts.tsx';
 import { chime, clip, say, stopSound, type VoiceKind } from '../speech.ts';
 
 export function Listen() {
-  const { lang, focus, run, refresh, reward, finishStep } = useApp();
+  const { lang, go, run, refresh, reward, finishStep } = useApp();
   const { data, error, set } = useLoad(() => get<ListenItem[]>(`/languages/${lang.id}/listen`), [lang.id]);
   const [writing, setWriting] = useState(false);
   const [at, setAt] = useState(0);
   const [right, setRight] = useState(0);
   const [coins, setCoins] = useState(0);
-  const close = () => (stopSound(), focus(null), refresh());
+  const close = () => (stopSound(), go('today'), refresh());
   useEffect(() => {
     // The next two are made ready while this one plays.
     data?.slice(at, at + 3).forEach((i) => i.audio || clip(i.text, lang).catch(() => {}));
@@ -38,7 +38,7 @@ export function Listen() {
   }
   const item = data?.[at];
   return (
-    <FocusScreen onClose={close} progress={data?.length ? at / data.length : 0} tools={<Pace />}>
+    <Practice progress={data?.length ? at / data.length : 0} tools={<Pace />}>
       {error && <p className="error">{error}</p>}
       {!data && !error && <Waiting>Choosing sentences</Waiting>}
       {writing ? <Waiting>Getting new sentences</Waiting> : data && (item ? <Item key={`${at}-${item.text}`} item={item} onDone={next} /> : (
@@ -49,7 +49,7 @@ export function Listen() {
           <div className="row"><button className="btn main big" onClick={write}>{data.length ? 'Keep going' : 'Write some sentences'}</button><button className="btn big" onClick={close}>Done</button></div>
         </div>
       ))}
-    </FocusScreen>
+    </Practice>
   );
 }
 
