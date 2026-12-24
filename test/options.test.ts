@@ -9,7 +9,7 @@ const FRENCH = [
   ['hier', 'yesterday'], ['chien', 'dog'], ['manger', 'to eat'], ['rouge', 'red'], ['maison', 'house'], ['pain', 'bread'], ['courir', 'to run'], ['bleu', 'blue'],
   ['demain', 'tomorrow'], ['chat', 'cat'], ['boire', 'to drink'], ['lent', 'slow'], ['mère', 'mother; mum'], ['maman', 'mum'], ['père', 'father'], ['aujourd\'hui', 'today'],
 ].map(([t, m]) => entry(t, m));
-const TIMES = ['today', 'tomorrow', 'last week', 'next week', 'this evening', 'the day after tomorrow', 'the day before yesterday', 'yesterday'];
+const TIMES = ['today', 'tomorrow', 'last week', 'last month', 'last year', 'next week', 'this evening', 'the day after tomorrow', 'the day before yesterday', 'yesterday'];
 
 test('answers get closer as a word gets stronger, but not always', () => {
   const likeIt = (strength: number) => {
