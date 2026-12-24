@@ -25,7 +25,7 @@ test('writing opens with enough words, asks, corrects pinyin and grows', async (
   const made = await call('POST', `${at}/writing`);
   assert.equal(made.next.length, 4);
   assert.equal(made.goal, 2);
-  assert.match(made.next[0].reading, /^nǐ xǐ huan/);
+  assert.match(made.next[0].reading, /^nǐ xǐhuan/);
 
   // Typed without tones, and a word that was started earlier earns credit for its written side.
   const { ids } = await call('POST', `${at}/words`, { words: [{ term: '茶', meaning: 'tea' }] });

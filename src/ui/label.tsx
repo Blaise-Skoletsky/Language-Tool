@@ -3,7 +3,7 @@ import { put } from './api.ts';
 import { glyphs, tag, useApp } from './context.ts';
 
 // The app's own text. It is written in English in the code, and shows in the
-// language being learned once the learner knows its words.
+// language being learned once the learner is good at all of its words.
 
 type Mode = 'off' | 'words' | 'all';
 
@@ -72,21 +72,6 @@ export function LanguageSwitch() {
     <button className="switch" onClick={change} aria-pressed={!off} title={off ? `Show what you know in ${name}` : `Show the whole app in ${lang.native}`}>
       <span className={off ? 'on' : ''}>{lang.nativeCode.toUpperCase()}</span><span className={off ? '' : 'on'}>{lang.code === 'zh' || lang.code === 'yue' ? '中' : lang.code.toUpperCase()}</span>
     </button>
-  );
-}
-
-/** A prompt of an exercise. It is in the language being learned from the start, with a translation until the learner can read it. */
-export function Cue({ children }: { children: string }) {
-  const { lang } = useApp();
-  const { find, mode } = useLabels();
-  const { flipped, handlers } = useFlip();
-  const l = find(children);
-  if (!l.target || mode === 'off') return <>{l.own}</>;
-  return (
-    <span className="phrase t" title={[l.reading, l.own].filter(Boolean).join('\n')} {...handlers}>
-      {flipped ? <span>{l.own}</span> : <span lang={tag(lang)}>{l.target}</span>}
-      {!l.ready && !flipped && <small>{l.own}</small>}
-    </span>
   );
 }
 

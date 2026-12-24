@@ -75,7 +75,7 @@ RULES
 - Explain by comparing with ${lang.native}, the language the learner already knows. Say plainly where a word-for-word translation goes wrong.
 - Three to five points, in plain words. Explain any grammar term you use.
 - Four to six examples, from very easy to a little harder. Use words the learner has started or the most common ones, so that only the grammar is new.${place.about ? ` Let the sentences be about ${place.about} where that is natural.` : ''}
-- Six exercises: four "gap" with three or four choices of which exactly one is right, and two "order" where choices are the 3 to 7 pieces of the sentence in mixed order, which joined in the right order give the answer. An "order" sentence must have only one natural order.
+- Six exercises: four "gap" with three or four choices of which exactly one is right and the others are what a learner would really mix up, and two "order" where choices are the 3 to 7 pieces of the sentence in mixed order, which joined in the right order give the answer. An "order" sentence must have only one natural order.
 - Every sentence must be correct, natural ${lang.name}.${lang.code === 'zh' ? ' Use simplified characters.' : ''}`,
   });
   const exercises = out.exercises.filter(usable);

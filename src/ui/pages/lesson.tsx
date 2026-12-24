@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Word } from '../../core/types.ts';
+import type { Option, Quiz, Word } from '../../core/types.ts';
 import { post } from '../api.ts';
 import { plural, useApp, useKeys, useLoad, tag, glyphs } from '../context.ts';
-import { Cue, Meaning, T } from '../label.tsx';
+import { Meaning, T } from '../label.tsx';
 import { Icon } from '../icons.tsx';
 import { Burst, FocusScreen, hueOf, Picture, Ring, sayWord, VoiceNote, Waiting, warm } from '../parts.tsx';
 import { SayIt, useSaid } from '../say-it.tsx';
@@ -11,40 +11,42 @@ import { Back } from './study.tsx';
 
 type Step =
   | { kind: 'meet'; word: Word }
-  | { kind: 'hear' | 'read' | 'find'; word: Word; choices: Word[] } // Pick the meaning by ear, by eye, or pick the word for a meaning.
+  | { kind: 'hear' | 'read' | 'find'; word: Word; choices: Option[] } // Pick the meaning by ear, by eye, or pick the word for a meaning.
   | { kind: 'say'; word: Word };
 
 const mix = <T,>(a: T[]): T[] => a.map((v) => [Math.random(), v] as const).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
 
-/** Words that sound the same, such as 他 and 她, are never both offered by ear. */
-function quiz(kind: 'hear' | 'read' | 'find', word: Word, all: Word[]): Step {
-  const others = mix(all.filter((w) => w.id !== word.id && w.meaning !== word.meaning && w.term !== word.term && !(kind === 'hear' && word.reading && w.reading === word.reading))).slice(0, 3);
-  return { kind, word, choices: mix([word, ...others]) };
+interface Data {
+  words: Word[];
+  quizzes: Record<number, Quiz>;
 }
 
+const quiz = (kind: keyof Quiz, word: Word, data: Data): Step => ({ kind, word, choices: data.quizzes[word.id][kind] });
+
 /** Meet four words, use them, meet four more, then mix them all. */
-function plan(words: Word[]): Step[] {
+function plan(data: Data): Step[] {
+  const { words } = data;
   const steps: Step[] = [];
   for (let i = 0; i < words.length; i += 4) {
     const own = words.slice(i, i + 4);
     steps.push(...own.map((word): Step => ({ kind: 'meet', word })));
-    steps.push(...mix(own).map((w) => quiz('hear', w, words)));
+    steps.push(...mix(own).map((w) => quiz('hear', w, data)));
     steps.push(...mix(own).map((word): Step => ({ kind: 'say', word })));
   }
-  steps.push(...mix(words).map((w, i) => quiz(i % 2 ? 'find' : 'read', w, words)));
+  steps.push(...mix(words).map((w, i) => quiz(i % 2 ? 'find' : 'read', w, data)));
   return steps;
 }
 
 export function Lesson({ number }: { number: number }) {
   const { lang, focus, refresh, run, reward } = useApp();
-  const { data, error, again } = useLoad(() => post<{ words: Word[] }>(`/languages/${lang.id}/lesson`, { number }), [number]);
+  const { data, error, again } = useLoad(() => post<Data>(`/languages/${lang.id}/lesson`, { number }), [number]);
   const [steps, setSteps] = useState<Step[]>([]);
   const [at, setAt] = useState(0);
   const [slips, setSlips] = useState(0);
   const [won, setWon] = useState<number | null>(null);
   useEffect(() => {
     if (!data) return;
-    setSteps(plan(data.words));
+    setSteps(plan(data));
     setAt(0);
     warm(data.words, lang);
   }, [data]);
@@ -87,21 +89,22 @@ const Failed = ({ error, again }: { error: string; again: () => void }) => (
 function StepView({ step, onDone, test }: { step: Step; onDone: (right: boolean) => void; test?: boolean }) {
   const { lang, state } = useApp();
   const [voice, setVoice] = useState<VoiceKind | null>(null);
-  const [picked, setPicked] = useState<Word | null>(null);
+  const [picked, setPicked] = useState<Option | null>(null);
   const [said, setSaid] = useSaid(0);
   const mic = useRef<(() => void) | null>(null);
   const { word } = step;
   const play = (rate = 1) => sayWord(word, lang, rate).then(setVoice);
-  const right = picked?.id === word.id;
+  const isRight = (o: Option) => o.term === word.term;
+  const right = !!picked && isRight(picked);
   const quiet = state.settings.quiet === '1';
   useEffect(() => {
     if (step.kind === 'hear' || (step.kind === 'meet' && !quiet)) play();
   }, []);
 
-  function pick(w: Word) {
+  function pick(o: Option) {
     if (picked) return;
-    setPicked(w);
-    chime(w.id === word.id ? 'right' : 'wrong');
+    setPicked(o);
+    chime(isRight(o) ? 'right' : 'wrong');
     if (step.kind !== 'hear' && !quiet) setTimeout(() => play(), 300);
   }
   const spoken = said.word;
@@ -120,14 +123,14 @@ function StepView({ step, onDone, test }: { step: Step; onDone: (right: boolean)
     return (
       <>
         <div className="card"><div className="face"><Back word={word} onPlay={play} voice={voice} /></div></div>
-        <button className="btn main big" onClick={() => onDone(true)}><Cue>Next</Cue></button>
+        <button className="btn main big" onClick={() => onDone(true)}><T>Next</T></button>
       </>
     );
   }
   if (step.kind === 'say') {
     return (
       <>
-        <h2><Cue>How do you say this?</Cue></h2>
+        <h2><T>How do you say this?</T></h2>
         <div className={`card ${spoken?.passed ? 'right' : ''}`}>
           <div className="face">
             <Picture word={word} />
@@ -148,7 +151,7 @@ function StepView({ step, onDone, test }: { step: Step; onDone: (right: boolean)
   }
   return (
     <>
-      <h2><Cue>{step.kind === 'hear' ? 'What did you hear?' : step.kind === 'read' ? 'What does this mean?' : 'Which one is this?'}</Cue></h2>
+      <h2><T>{step.kind === 'hear' ? 'What did you hear?' : step.kind === 'read' ? 'What does this mean?' : 'Which one is this?'}</T></h2>
       <div className={`card ${picked ? (right ? 'right' : 'shake') : ''}`}>
         <div className="face" style={{ minHeight: 190 }}>
           {step.kind === 'hear' && <button className="sound-big" aria-label="Play again" onClick={() => play()}><Icon name="sound" /></button>}
@@ -161,24 +164,24 @@ function StepView({ step, onDone, test }: { step: Step; onDone: (right: boolean)
       {right && <Burst count={18} y="38%" />}
       <div className="choices">
         {step.choices.map((c, i) => (
-          <button key={c.id} className={`btn ${picked ? (c.id === word.id ? 'yes' : c.id === picked.id ? 'no' : '') : ''}`} disabled={!!picked} onClick={() => pick(c)}>
+          <button key={i} className={`btn ${picked ? (isRight(c) ? 'yes' : c === picked ? 'no' : '') : ''}`} disabled={!!picked} onClick={() => pick(c)}>
             <kbd>{i + 1}</kbd>{step.kind === 'find' ? <span lang={tag(lang)} style={{ fontSize: 22 }}>{glyphs(lang, c.term)}</span> : c.meaning}
           </button>
         ))}
       </div>
-      {picked && <button className="btn main big" onClick={() => onDone(right)}><Cue>Next</Cue></button>}
+      {picked && <button className="btn main big" onClick={() => onDone(right)}><T>Next</T></button>}
     </>
   );
 }
 
 export function Checkpoint({ number }: { number: number }) {
   const { lang, state, focus, refresh, run, reward } = useApp();
-  const { data, error, again } = useLoad(() => post<{ words: Word[] }>(`/languages/${lang.id}/checkpoint`, { number }), [number]);
+  const { data, error, again } = useLoad(() => post<Data>(`/languages/${lang.id}/checkpoint`, { number }), [number]);
   const steps = useMemo(() => {
     const kinds = state.settings.quiet === '1' ? (['read', 'find'] as const) : (['say', 'hear', 'read', 'find'] as const);
     return (data?.words ?? []).map((w, i): Step => {
       const kind = kinds[i % kinds.length];
-      return kind === 'say' ? { kind, word: w } : quiz(kind, w, data!.words);
+      return kind === 'say' ? { kind, word: w } : quiz(kind, w, data!);
     });
   }, [data]);
   const [results, setResults] = useState<{ id: number; correct: boolean }[]>([]);

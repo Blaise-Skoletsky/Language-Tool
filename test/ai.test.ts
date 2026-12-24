@@ -12,7 +12,7 @@ import { publicUrl } from '../src/core/reading.ts';
 import { getLanguage } from '../src/core/words.ts';
 import { app, fakeTool, waitFor } from './helpers.ts';
 
-const word = (term: string, more = {}) => ({ term, reading: '', meaning: `m-${term}`, example: '', exampleReading: '', exampleMeaning: '', notes: '', emoji: '', pictureQuery: '', ...more });
+const word = (term: string, more = {}) => ({ term, reading: '', meaning: `m-${term}`, example: '', exampleReading: '', exampleMeaning: '', notes: '', emoji: '', pictureQuery: '', near: [], ...more });
 
 async function setup(code: string, provider: string, script: string) {
   const a = app();
@@ -31,7 +31,7 @@ test('a topic deck goes through Claude Code with no tools and no API key', async
   process.env.ANTHROPIC_API_KEY = 'must-not-leak';
   const { call, lang, dir } = await setup('zh', 'claude', CLAUDE(`(input) => input.includes('Turn a request')
     ? { deckName: 'Kitchen', kind: 'words', source: 'topic', levels: [], from: 0, to: 0, count: 2, topic: '' }
-    : { words: ${JSON.stringify([word('锅', { reading: 'guó' }), word('碗', { reading: 'wǎn', example: '我洗碗。', exampleReading: 'Wǒ xǐ wán.' })])} }`));
+    : { words: ${JSON.stringify([word('锅', { reading: 'guó', near: ['bowl', 'knife', 'stove'] }), word('碗', { reading: 'wǎn', example: '我洗碗。', exampleReading: 'Wǒ xǐ wán.' })])} }`));
   await call('POST', `/api/languages/${lang.id}/decks/generate`, { request: 'kitchen words' });
   const [job] = await waitFor(() => call('GET', `/api/languages/${lang.id}/jobs`), (j) => j[0]?.state !== 'running');
   assert.equal(job.state, 'done', job.message);
@@ -42,7 +42,7 @@ test('a topic deck goes through Claude Code with no tools and no API key', async
   const { words } = await call('GET', `/api/languages/${lang.id}/words`);
   // The AI's wrong tones are replaced with the dictionary's.
   assert.equal(words.find((w: any) => w.term === '锅').reading, 'guō');
-  assert.match(words.find((w: any) => w.term === '碗').exampleReading, /xǐ wǎn/);
+  assert.match(words.find((w: any) => w.term === '碗').exampleReading, /xǐ ?wǎn/);
   assert.equal(readdirSync(join(dir, 'ai')).length, 0);
 });
 

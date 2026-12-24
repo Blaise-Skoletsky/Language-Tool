@@ -3,7 +3,7 @@ import type { Difficulty, FoundText, Question, ReadingText, Token } from '../../
 import { del, get, post } from '../api.ts';
 import { useApp, useLoad, useStored, tag, glyphs } from '../context.ts';
 import { Icon } from '../icons.tsx';
-import { Cue, T } from '../label.tsx';
+import { T } from '../label.tsx';
 import { Dialog, Pace, Text, VoiceNote, Waiting } from '../parts.tsx';
 import { chime, clip, say, speechReady, stopSound, type VoiceKind } from '../speech.ts';
 
@@ -177,7 +177,7 @@ function Reader({ open: first, onClose }: { open: Open; onClose: () => void }) {
             </select>
           )}
           <Pace />
-          <button className="btn" onClick={readAloud}><Icon name="sound" /> <Cue>{reading === null ? 'Read it to me' : 'Stop'}</Cue></button>
+          <button className="btn" onClick={readAloud}><Icon name="sound" /> <T>{reading === null ? 'Read it to me' : 'Stop'}</T></button>
         </div>
       </div>
       <article className="stack">
@@ -206,9 +206,9 @@ function Reader({ open: first, onClose }: { open: Open; onClose: () => void }) {
       </article>
       <Quiz text={text} />
       <section className="panel stack">
-        <h2>{finished ? 'You’ve read this' : <Cue>How hard was it?</Cue>}</h2>
+        <h2>{finished ? 'You’ve read this' : <T>How hard was it?</T>}</h2>
         {finished ? <button className="btn main" onClick={onClose}><T>Read something else</T></button> : (
-          <div className="row wrap"><button className="btn" onClick={() => finish('easy')}><Cue>Too easy</Cue></button><button className="btn main" onClick={() => finish('right')}><Cue>About right</Cue></button><button className="btn" onClick={() => finish('hard')}><Cue>Too hard</Cue></button></div>
+          <div className="row wrap"><button className="btn" onClick={() => finish('easy')}><T>Too easy</T></button><button className="btn main" onClick={() => finish('right')}><T>About right</T></button><button className="btn" onClick={() => finish('hard')}><T>Too hard</T></button></div>
         )}
       </section>
     </div>
@@ -234,7 +234,7 @@ function Quiz({ text }: { text: ReadingText }) {
   const right = questions.filter((q, i) => picked[i] === q.answer).length;
   return (
     <section className="stack">
-      <h2><Cue>Questions about the text</Cue></h2>
+      <h2><T>Questions about the text</T></h2>
       {busy && <Waiting>Writing questions about this text</Waiting>}
       {error && <div className="row wrap"><span className="error">{error}</span><button className="btn" onClick={load}><T>Try again</T></button></div>}
       {questions.map((q, i) => (
@@ -249,7 +249,7 @@ function Quiz({ text }: { text: ReadingText }) {
           </div>
         </div>
       ))}
-      {questions.length > 0 && Object.keys(picked).length === questions.length && <p>{right} / {questions.length} {right === questions.length && <Cue>Well done</Cue>}</p>}
+      {questions.length > 0 && Object.keys(picked).length === questions.length && <p>{right} / {questions.length} {right === questions.length && <T>Well done</T>}</p>}
     </section>
   );
 }

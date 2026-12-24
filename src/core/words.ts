@@ -1,4 +1,4 @@
-import { pinyin } from 'pinyin-pro';
+import { pinyin, sentencePinyin } from '../shared/pinyin.ts';
 import { pinyinFits } from '../shared/mandarin.ts';
 import { toSimplified } from '../shared/hanzi.ts';
 import { Db, UserError, type Row } from './db.ts';
@@ -100,10 +100,18 @@ export function listDecks(db: Db, langId: number, now = Date.now()): Deck[] {
 
 const clean = (s: string | undefined) => (s ?? '').normalize('NFC').trim();
 
+let listed: { from: ListWord[]; terms: Set<string> } | null = null;
+/** Whether the official Chinese list has a word. */
+function isListed(word: string): boolean {
+  const from = wordList('zh')?.words ?? [];
+  if (listed?.from !== from) listed = { from, terms: new Set(from.map((w) => w.term)) };
+  return listed.terms.has(word);
+}
+
 /** Fills in a missing Mandarin reading, and replaces one that does not fit the characters. */
 export function safeReading(code: string, text: string, reading: string): string {
   if (code !== 'zh' || !/\p{Script=Han}/u.test(text)) return reading;
-  return reading && pinyinFits(text, reading) ? reading : pinyin(text, { nonZh: 'consecutive' }).replace(/\s+([，。！？、；：,.!?])/g, '$1');
+  return reading && pinyinFits(text, reading) ? reading : [...text].length > 4 || /\P{Script=Han}/u.test(text) ? sentencePinyin(text, isListed) : pinyin(text);
 }
 
 /** Tells sentences from words, so sentences are not counted as vocabulary. */
@@ -137,15 +145,16 @@ export function addWord(db: Db, lang: Language, input: NewWord, opts: AddOptions
     reading: safeReading(lang.code, term, clean(input.reading)), meaning: clean(input.meaning), example,
     example_reading: example ? safeReading(lang.code, example, clean(input.exampleReading)) : '', example_meaning: clean(input.exampleMeaning),
     notes: clean(input.notes), emoji: clean(input.emoji), picture_query: clean(input.pictureQuery).slice(0, 100),
+    near: (input.near ?? []).map((n) => clean(n).replaceAll('|', '/')).filter(Boolean).slice(0, 5).join(' | '),
   };
   const old = db.get('SELECT * FROM words WHERE lang_id = ? AND term IN (?, ?) ORDER BY term = ? DESC', lang.id, term, given, term);
   let id = old?.id as number | undefined;
   if (id === undefined) {
     id = db.run(
-      `INSERT INTO words (lang_id, kind, term, key, reading, meaning, example, example_reading, example_meaning, notes, emoji, picture_query, rough, created)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO words (lang_id, kind, term, key, reading, meaning, example, example_reading, example_meaning, notes, emoji, picture_query, near, rough, created)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       lang.id, input.kind ?? (looksLikeSentence(term) ? 'sentence' : 'word'), term, keyOf(term, lang.code), v.reading, v.meaning, v.example,
-      v.example_reading, v.example_meaning, v.notes, v.emoji, v.picture_query, opts.rough ? 1 : 0, now,
+      v.example_reading, v.example_meaning, v.notes, v.emoji, v.picture_query, v.near, opts.rough ? 1 : 0, now,
     ).id;
   } else if (old) {
     const pick = (k: keyof typeof v) => old[k] || v[k];
@@ -153,9 +162,9 @@ export function addWord(db: Db, lang: Language, input: NewWord, opts: AddOptions
     // The example and its reading and translation belong together, so they are filled as a group.
     const ex = old.example ? old : v;
     db.run(
-      `UPDATE words SET reading = ?, meaning = ?, example = ?, example_reading = ?, example_meaning = ?, notes = ?, emoji = ?, picture_query = ?, rough = ? WHERE id = ?`,
+      `UPDATE words SET reading = ?, meaning = ?, example = ?, example_reading = ?, example_meaning = ?, notes = ?, emoji = ?, picture_query = ?, near = ?, rough = ? WHERE id = ?`,
       pick('reading'), better ? v.meaning : pick('meaning'), ex.example, ex.example_reading, ex.example_meaning, pick('notes'), pick('emoji'),
-      pick('picture_query'), better || !opts.rough ? 0 : old.rough, id,
+      pick('picture_query'), pick('near'), better || !opts.rough ? 0 : old.rough, id,
     );
   }
   if (old?.prepared) db.run('UPDATE words SET suspended = 0, prepared = 0 WHERE id = ?', id);
@@ -176,7 +185,7 @@ export function editWord(db: Db, id: number, input: Partial<NewWord>): Word {
       `UPDATE words SET term = ?, key = ?, reading = ?, meaning = ?, example = ?, example_reading = ?, example_meaning = ?, notes = ?, emoji = ?, rough = 0 WHERE id = ?`,
       term, keyOf(term, lang.code), clean(next.reading), clean(next.meaning), clean(next.example), clean(next.exampleReading), clean(next.exampleMeaning), clean(next.notes), clean(next.emoji), id,
     );
-    if (term !== old.term || next.meaning !== old.meaning) db.run("UPDATE words SET definition = '' WHERE id = ?", id);
+    if (term !== old.term || next.meaning !== old.meaning) db.run("UPDATE words SET definition = '', near = '' WHERE id = ?", id);
     if (term !== old.term) db.run("UPDATE words SET audio_id = NULL, audio_hint = '', audio_checked = 0 WHERE id = ?", id);
     syncSkills(db, id);
     return getWord(db, id);

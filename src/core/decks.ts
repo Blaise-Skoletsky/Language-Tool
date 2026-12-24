@@ -83,6 +83,7 @@ export const MAX_ITEMS = 1000;
 
 const wordFields = {
   term: str(), reading: str(), meaning: str(), example: str(), exampleReading: str(), exampleMeaning: str(), notes: str(), emoji: str(), pictureQuery: str(),
+  near: list(str('Meaning of a different word, in the style of "meaning", that a learner could confuse with this one: same kind of word, same subject, never also right. For "yesterday": today, tomorrow, last week. Give three.')),
 };
 
 function skill(root: string): string {

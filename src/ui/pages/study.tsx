@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Rating, Side, StudyCard, Word } from '../../core/types.ts';
 import { get, post } from '../api.ts';
 import { plural, sideName, useApp, useKeys, tag, glyphs } from '../context.ts';
-import { Cue, Meaning, T } from '../label.tsx';
+import { Meaning, T } from '../label.tsx';
 import { Icon } from '../icons.tsx';
 import { Burst, FocusScreen, hueOf, Picture, SoundButton, Text, VoiceNote, Waiting, warm, WordRing, sayWord } from '../parts.tsx';
 import { SayIt, useSaid } from '../say-it.tsx';
@@ -128,7 +128,7 @@ export function Study({ deck, daily }: { deck?: number; daily?: boolean }) {
         <>
           <div key={`${serial}-${turned}`} className={`card ${turned ? 'turned' : ''} ${glow ? 'right' : ''}`}>
             <div className="face">
-              {study.intro ? <span className="cue" style={{ ['--hue' as string]: 'var(--sound)' }}><Cue>New word</Cue></span>
+              {study.intro ? <span className="cue" style={{ ['--hue' as string]: 'var(--sound)' }}><T>New word</T></span>
                 : <span className="cue" style={{ ['--hue' as string]: hueOf(study.prompt) }}><T>{sideName(lang, study.prompt)}</T></span>}
               {study.intro || turned ? <Back word={word} prompt={study.intro ? undefined : study.prompt} onPlay={play} voice={voice} /> : <Front word={word} side={study.prompt} onPlay={play} voice={voice} />}
             </div>

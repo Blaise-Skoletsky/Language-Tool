@@ -3,7 +3,7 @@ import type { ListenItem } from '../../core/listening.ts';
 import { get, post } from '../api.ts';
 import { useApp, useKeys, useLoad, tag } from '../context.ts';
 import { Icon } from '../icons.tsx';
-import { Cue, T } from '../label.tsx';
+import { T } from '../label.tsx';
 import { Burst, MicButton, Pace, Practice, SoundButton, Text, VoiceNote, Waiting, type Answer } from '../parts.tsx';
 import { chime, clip, say, stopSound, type VoiceKind } from '../speech.ts';
 
@@ -91,7 +91,7 @@ function Item({ item, onDone }: { item: ListenItem; onDone: (ok: boolean) => voi
   });
   return (
     <>
-      <h2><Cue>{item.dictation ? 'Repeat or type what you hear' : 'What did they say?'}</Cue></h2>
+      <h2><T>{item.dictation ? 'Repeat or type what you hear' : 'What did they say?'}</T></h2>
       <div className={`card ${result === null ? '' : result ? 'right' : 'shake'}`}>
         <div className="face">
           <div className="row">
@@ -116,7 +116,7 @@ function Item({ item, onDone }: { item: ListenItem; onDone: (ok: boolean) => voi
             <input type="text" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={lang.code === 'zh' ? 'Or type it, in characters or pinyin' : 'Or type it here'} aria-label="What you heard" lang={tag(lang)} />
             <button className="btn" disabled={!typed.trim()}><T>Check</T></button>
           </form>
-        ) : <p>{result ? <Cue>Correct</Cue> : answer ? <>You said: <span lang={tag(lang)}>{answer.heard}</span></> : 'Listen again with the text above.'} {answer?.note}</p>
+        ) : <p>{result ? <T>Correct</T> : answer ? <>You said: <span lang={tag(lang)}>{answer.heard}</span></> : 'Listen again with the text above.'} {answer?.note}</p>
       ) : (
         <div className="choices">
           {item.choices.map((c, i) => (
@@ -125,7 +125,7 @@ function Item({ item, onDone }: { item: ListenItem; onDone: (ok: boolean) => voi
         </div>
       )}
       {result === null ? <button className="btn bare" onClick={() => (setAnswer(null), finish(false))}><T>I don’t know</T></button> : (
-        <div className="row"><button className="btn main big" onClick={() => onDone(result)}><Cue>Next</Cue></button><button className="btn" onClick={save}>Save sentence as card</button></div>
+        <div className="row"><button className="btn main big" onClick={() => onDone(result)}><T>Next</T></button><button className="btn" onClick={save}>Save sentence as card</button></div>
       )}
     </>
   );

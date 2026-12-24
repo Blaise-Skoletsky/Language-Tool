@@ -113,7 +113,7 @@ export function Settings() {
               <option value="words">{lang.name.replace(/ \(.*/, '')}, as I learn the words</option><option value="off">Always {lang.native}</option><option value="all">All in {lang.name.replace(/ \(.*/, '')} now</option>
             </select>
           </label>
-          <span className="small soft">Buttons, labels and later the meanings of words change over once you know their words. Point at one to see it in {lang.native}. Right-click it to turn it back, or click it if it is plain text.</span>
+          <span className="small soft">Buttons, labels and later the meanings of words change over once you have answered every word in them well several times. Point at one to see it in {lang.native}. Right-click it to turn it back, or click it if it is plain text.</span>
         </div>
         <label className="row"><T>New words a day</T><input type="number" min={0} max={500} defaultValue={lang.newPerDay} key={lang.id} onBlur={(e) => change({ newPerDay: Number(e.target.value) })} /></label>
         <div className="stack" style={{ gap: 8 }}>

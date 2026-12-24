@@ -106,7 +106,19 @@ export interface NewWord {
   emoji?: string;
   pictureQuery?: string;
   kind?: 'word' | 'sentence';
+  /** Meanings a learner could take for this one, used as wrong answers. */
+  near?: string[];
 }
+
+/** One answer of a multiple-choice question. Without a term it is only a meaning. */
+export interface Option {
+  term: string;
+  reading: string;
+  meaning: string;
+}
+
+/** Four answers for each way of asking: by ear, by eye, and for the word itself. */
+export type Quiz = Record<'hear' | 'read' | 'find', Option[]>;
 
 export type StageCounts = Record<Stage, number>;
 

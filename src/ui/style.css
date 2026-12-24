@@ -302,10 +302,6 @@ rt { font: 500 0.42em var(--body); color: var(--soft); user-select: none; }
 }
 
 /* Prompts in the language being learned */
-.phrase { display: inline-grid; justify-items: inherit; line-height: 1.25; }
-.phrase small { font: 400 14px var(--body); color: var(--soft); }
-.btn .phrase, .focus .phrase, .exercise .phrase { justify-items: center; text-align: center; }
-.btn.main .phrase small { color: inherit; opacity: 0.75; }
 .type { display: flex; gap: 8px; width: min(420px, 100%); }
 
 /* Extra steps on the path */

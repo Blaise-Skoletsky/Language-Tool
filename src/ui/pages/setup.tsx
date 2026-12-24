@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Language, QuizItem } from '../../core/types.ts';
 import { post, put, type AppState } from '../api.ts';
 import { useApp, useKeys, useLoad, tag, glyphs } from '../context.ts';
-import { Cue, T } from '../label.tsx';
+import { T } from '../label.tsx';
 import { FocusScreen, Waiting } from '../parts.tsx';
 import { AiChoice, SpeechDownload } from './settings.tsx';
 
@@ -112,7 +112,7 @@ export function Placement() {
         <div className="win"><div className="emoji">🧭</div><h1>You’re at {result.level.label}</h1><p className="soft">{result.band < 0 ? 'Start from the first lesson.' : 'Words up to there count as known. Ones you missed come back as cards.'} You can change your level in Settings.</p><button className="btn main big" onClick={close}><T>Continue</T></button></div>
       ) : item && (
         <>
-          <h2><Cue>What does this mean?</Cue></h2>
+          <h2><T>What does this mean?</T></h2>
           <div className="card"><div className="face" style={{ minHeight: 180 }}><div className="bigterm" lang={tag(lang)}>{glyphs(lang, item.term)}</div>{item.reading && <div className="reading">{item.reading}</div>}</div></div>
           <div className="choices">{item.choices.map((c, i) => <button key={i} className="btn" onClick={() => answer(i)}><kbd>{i + 1}</kbd>{c}</button>)}</div>
           <button className="btn bare" onClick={() => answer(-1)}><T>I don’t know</T></button>

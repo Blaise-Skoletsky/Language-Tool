@@ -4,7 +4,7 @@ import type { DrawItem } from '../../core/draw.ts';
 import { backwards, fits, type Point } from '../../shared/strokes.ts';
 import { get, post, raw } from '../api.ts';
 import { glyphs, tag, useApp, useLoad } from '../context.ts';
-import { Cue, T } from '../label.tsx';
+import { T } from '../label.tsx';
 import { Icon } from '../icons.tsx';
 import { Burst, Practice, SoundButton, Waiting } from '../parts.tsx';
 import { chime, say, stopSound } from '../speech.ts';
@@ -40,7 +40,7 @@ export function Draw({ text }: { text: string }) {
       {item && <One key={`${at}-${item.char}`} item={item} onDone={done} />}
       {data && data.length > 0 && !item && (
         <div className="win">
-          <h1><Cue>Well done</Cue></h1>
+          <h1><T>Well done</T></h1>
           <div className="row wrap" style={{ justifyContent: 'center', gap: 22 }}>
             {data.map((d, i) => <div key={i}><div className="bigterm" style={{ fontSize: 54 }} lang={tag(lang)}>{d.char}</div><span style={{ color: scores[i] >= 80 ? 'var(--right)' : 'var(--reading)' }}>{scores[i]}%</span></div>)}
           </div>
@@ -119,7 +119,7 @@ function One({ item, onDone }: { item: DrawItem; onDone: (score: number) => void
   return (
     <>
       <div className="win" style={{ gap: 4 }}>
-        <h2>{stage === 'watch' ? <Cue>Watch the strokes</Cue> : <Cue>Write this character</Cue>}</h2>
+        <h2>{stage === 'watch' ? <T>Watch the strokes</T> : <T>Write this character</T>}</h2>
         <div className="row"><span className="reading">{item.word.reading}</span><SoundButton onPlay={(rate) => say(item.word.term, lang, { word: true, reading: item.word.reading, rate })} /></div>
         <div className="mean">{item.word.meaning.split(';').slice(0, 2).join(';')}</div>
         {[...item.word.term].length > 1 && <span className="soft small">The character {score || stage !== 'memory' ? <b lang={tag(lang)}>{item.char}</b> : `number ${[...glyphs(lang, item.word.term)].indexOf(item.char) + 1}`} of this word</span>}
@@ -134,7 +134,7 @@ function One({ item, onDone }: { item: DrawItem; onDone: (score: number) => void
           <div className="row">
             <button className="btn" onClick={() => writer.current?.animateCharacter()}><T>Show the strokes</T></button>
             <button className="btn" onClick={() => (setScore(null), setHelped(false), setStage('trace'))}><T>Try again</T></button>
-            <button className="btn main big" onClick={() => onDone(score.value)}><Cue>Next</Cue></button>
+            <button className="btn main big" onClick={() => onDone(score.value)}><T>Next</T></button>
           </div>
         </div>
       ) : stage === 'watch' ? (

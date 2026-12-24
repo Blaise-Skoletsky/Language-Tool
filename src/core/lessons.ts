@@ -8,7 +8,8 @@ import { queueMedia } from './media.ts';
 import { start } from './scheduler.ts';
 import { addListWord, currentLevel, findWord, getLanguage, getWord, missed } from './words.ts';
 import { TOPICS, type Topic } from '../shared/topics.ts';
-import type { Language, Side, Word } from './types.ts';
+import { quizzes } from './options.ts';
+import type { Language, Quiz, Side, Word } from './types.ts';
 
 // Lessons walk through the level lists, eight words at a time. A lesson counts
 // as done when its words have been started, so the word base decides where the
@@ -208,7 +209,7 @@ export function needsDescribing(db: Db, langId: number, number: number): boolean
 }
 
 /** Gets a lesson's words ready. Lists without meanings need the AI for this. */
-export async function openLesson(db: Db, root: string, langId: number, number: number): Promise<{ words: Word[] }> {
+export async function openLesson(db: Db, root: string, langId: number, number: number): Promise<{ words: Word[]; quizzes: Record<number, Quiz> }> {
   const lang = getLanguage(db, langId);
   const words = lessonWords(db, lang)[number - 1];
   if (!words) throw new UserError('That lesson does not exist.', 404);
@@ -229,7 +230,7 @@ export async function openLesson(db: Db, root: string, langId: number, number: n
   for (const w of found) db.run('UPDATE words SET prepared = 0, suspended = 0 WHERE id = ? AND prepared = 1', w.id);
   const ready = found.map((w) => getWord(db, w.id));
   queueMedia(db, ready.filter((w) => !w.audio).map((w) => w.id));
-  return { words: ready };
+  return { words: ready, quizzes: quizzes(db, lang, ready) };
 }
 
 export function finishLesson(db: Db, langId: number, wordIds: number[], now = Date.now()): { coins: number } {
@@ -246,12 +247,12 @@ export function finishLesson(db: Db, langId: number, wordIds: number[], now = Da
 }
 
 /** Words for a checkpoint: a mix from its five lessons. */
-export function openCheckpoint(db: Db, langId: number, number: number): { words: Word[] } {
+export function openCheckpoint(db: Db, langId: number, number: number): { words: Word[]; quizzes: Record<number, Quiz> } {
   const lang = getLanguage(db, langId);
-  const words = lessonWords(db, lang).slice((number - 1) * PER_UNIT, number * PER_UNIT).flat();
-  const found = words.map((w) => findWord(db, lang, w.term)).filter((w) => w !== null && !!w.meaning) as Word[];
+  const found = lessonWords(db, lang).slice((number - 1) * PER_UNIT, number * PER_UNIT).flat().map((w) => findWord(db, lang, w.term)).filter((w) => w !== null && !!w.meaning) as Word[];
   if (!found.length) throw new UserError('Finish the lessons of this unit first.');
-  return { words: found.sort(() => Math.random() - 0.5).slice(0, 15) };
+  const words = found.sort(() => Math.random() - 0.5).slice(0, 15);
+  return { words, quizzes: quizzes(db, lang, words) };
 }
 
 export function finishCheckpoint(db: Db, langId: number, number: number, results: { id: number; correct: boolean }[], now = Date.now()) {

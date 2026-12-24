@@ -20,6 +20,7 @@ import { LANGUAGES } from './languages.ts';
 import { setDataRoot, listFor, wordList } from './lists.ts';
 import { checkMeaning, checkSentence, checkTyped, checkWord } from './match.ts';
 import { attachPicture, ensureAudio, fetchPicture, findRecording, mediaPath, queueMedia, retryMedia, saveMedia, searchPictures, setPicture } from './media.ts';
+import { setAlikeRoot } from './options.ts';
 import { placementResult, placementTest } from './placement.ts';
 import { deleteLink, findTexts, finishText, getText, listLinks, listTexts, lookUp, openText, pasteText, writeQuestions, writeText } from './reading.ts';
 import { budget, lessonFinished, preparing, topUp } from './stock.ts';
@@ -53,6 +54,7 @@ const SETTINGS = ['provider', 'claudeModel', 'codexModel', 'claudePath', 'codexP
  */
 export function createApp(opts: { dataDir: string; root: string; uiDir: string }) {
   setDataRoot(opts.root);
+  setAlikeRoot(opts.root);
   const db = new Db(opts.dataDir);
   const uploads = new Map<string, { data: Uint8Array; deck: ParsedDeck }>();
   const models = join(opts.dataDir, 'models');

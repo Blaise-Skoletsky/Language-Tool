@@ -1,4 +1,4 @@
-import { pinyin } from 'pinyin-pro';
+import { pinyin } from '../shared/pinyin.ts';
 import { toSimplified } from '../shared/hanzi.ts';
 import type { Verdict } from './types.ts';
 

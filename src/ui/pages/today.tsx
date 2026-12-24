@@ -167,8 +167,8 @@ function Unit({ unit }: { unit: PathUnit }) {
           <div className={`node-row ${side < 0 ? 'flip' : ''}`} style={{ translate: `${lean(i)}px 0` }}>
             <button className={`node ${l.state}`} disabled={l.state === 'locked'} onClick={() => focus({ kind: 'lesson', number: l.number })} aria-label={`Lesson ${l.number}, ${l.state === 'done' ? 'done, practise again' : l.state === 'open' ? 'start' : 'locked'}`}>
               <Ring size={78} width={9} parts={SIDES.map((s) => ({ hue: hueOf(s), fill: l.state === 'done' ? 1 : 0 }))} />
-              <span className="core">{l.state === 'locked' ? l.number : <span lang={tag(lang)} style={{ fontSize: Math.max(10, Math.min(24, 42 / (l.words[0]?.length || 1))) }}>{glyphs(lang, l.words[0] ?? '')}</span>}</span>
-              {l.state !== 'locked' && <span className="hint"><b><T n={l.number}>{'Lesson {n}'}</T></b><span lang={tag(lang)}>{glyphs(lang, l.words.slice(0, 4).join(lang.code === 'zh' ? '、' : ', '))}</span></span>}
+              <span className="core">{l.state !== 'done' ? l.number : <span lang={tag(lang)} style={{ fontSize: Math.max(10, Math.min(24, 42 / (l.words[0]?.length || 1))) }}>{glyphs(lang, l.words[0] ?? '')}</span>}</span>
+              {l.state !== 'locked' && <span className="hint"><b><T n={l.number}>{'Lesson {n}'}</T></b>{l.state === 'done' && <span lang={tag(lang)}>{glyphs(lang, l.words.slice(0, 4).join(lang.code === 'zh' ? '、' : ', '))}</span>}</span>}
             </button>
           </div>
           {extras(i).map((x) => <Extra key={x.kind} unit={unit.number} step={x} flip={side < 0} shift={between(i)} />)}

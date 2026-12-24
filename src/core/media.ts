@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
-import { convert, pinyin } from 'pinyin-pro';
+import { convert, pinyin } from '../shared/pinyin.ts';
 import { Db, UserError } from './db.ts';
 import { languageInfo } from './languages.ts';
 import { syncSkills } from './scheduler.ts';

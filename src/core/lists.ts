@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { pinyin } from 'pinyin-pro';
+import { pinyin } from '../shared/pinyin.ts';
 import { toSimplified } from '../shared/hanzi.ts';
 import { TOPIC_NAMES, type Topic } from '../shared/topics.ts';
 
@@ -38,6 +38,9 @@ export interface WordList {
   official: boolean;
 }
 
+/** The list writes ü as u: in a few places, and one neutral tone as a number. */
+const tidy = (reading: string) => reading.replace(/u:/g, 'ü').replace(/[˙5]/g, '');
+
 const HSK: Band[] = ['1', '2', '3', '4', '5', '6', '7-9'].map((n) => ({ label: `HSK ${n}`, about: '' }));
 const CEFR: [string, string, number][] = [
   ['A1', 'First words and simple phrases', 600], ['A2', 'Everyday situations', 1500], ['B1', 'Travel, work and opinions', 3000],
@@ -66,7 +69,7 @@ export function wordList(code: string): WordList | null {
     if (raw && code === 'zh') {
       const byUse = [...raw].sort((a, b) => a[5] - b[5]);
       const rank = new Map(byUse.map((r, i) => [r, i + 1]));
-      const words = raw.map((r) => ({ term: r[0], reading: r[1], meaning: r[2], emoji: r[6], rank: rank.get(r)!, band: r[3] - 1, oldLevel: r[4] }));
+      const words = raw.map((r) => ({ term: r[0], reading: tidy(r[1]), meaning: r[2], emoji: r[6], rank: rank.get(r)!, band: r[3] - 1, oldLevel: r[4] }));
       list = {
         official: true,
         words,

@@ -1,6 +1,7 @@
 import { Db, UserError } from './db.ts';
 import { ask } from './ai/cli.ts';
 import { list, obj, str } from './ai/schema.ts';
+import { sentenceOptions } from './options.ts';
 import { coverage, WordIndex } from './text.ts';
 import { learnerProfile, sampleWords } from './tutor.ts';
 import { addWord, getLanguage, safeReading } from './words.ts';
@@ -52,8 +53,8 @@ export function listenSet(db: Db, langId: number, count = 8): ListenItem[] {
   const off = (s: (typeof pool)[number]) => Math.abs(s.fit - aim) + (s.heard ? 1 : 0);
   const chosen = [...pool].sort((a, b) => off(a) - off(b) || a.heard - b.heard || a.id - b.id).slice(0, count);
   return chosen.map(({ fit, heard, ...s }, i) => {
-    const others = pool.filter((p) => p.translation !== s.translation).sort((a, b) => Math.abs(a.translation.length - s.translation.length) - Math.abs(b.translation.length - s.translation.length)).slice(0, 8).sort(() => Math.random() - 0.5).slice(0, 3);
-    const choices = [s.translation, ...others.map((o) => o.translation)].sort(() => Math.random() - 0.5);
+    // The more of its words are known, the closer the answers.
+    const choices = sentenceOptions(s.translation, pool.map((p) => p.translation), fit >= 0.95 ? 2 : fit >= 0.6 ? 1 : 0);
     return { ...s, choices, answer: choices.indexOf(s.translation), dictation: i % 3 === 2 };
   });
 }

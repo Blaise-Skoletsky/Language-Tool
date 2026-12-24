@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { pinyin } from 'pinyin-pro';
+import { pinyin } from '../shared/pinyin.ts';
 import { ask } from './ai/cli.ts';
 import { list, obj, str } from './ai/schema.ts';
 import { Db, UserError } from './db.ts';
@@ -10,7 +10,7 @@ import type { Labels, Language } from './types.ts';
 import { addWord, CONFIDENT_DAYS, currentLevel, ensureDeck, getLanguage } from './words.ts';
 
 // The app's own text, in the language being learned. A label changes over once
-// the learner can read its words, so the app slowly turns into that language.
+// the learner is good at every word in it, so the app slowly turns into that language.
 // data/labels.txt holds Chinese and French. The AI writes the others once.
 
 interface Label {
@@ -21,8 +21,8 @@ interface Label {
   words: string[];
 }
 
-const ALL = 0.85; // With this share of the labels known, the rest follow.
-const ENOUGH = 2; // So they do from the third level on: HSK 3, or B1.
+const TIMES = 3; // How often a word must have been answered before the app uses it.
+const ENOUGH = 2; // Meanings are explained in the language itself from the third level on: HSK 3, or B1.
 const DECK = 'Words of this app';
 
 let read: { root: string; rows: string[][] } | null = null;
@@ -69,14 +69,16 @@ function labelsOf(db: Db, root: string, lang: Language): Label[] {
 export function labelsFor(db: Db, root: string, langId: number): Labels {
   const lang = getLanguage(db, langId);
   const labels = labelsOf(db, root, lang);
-  // Reading a word is enough here, so its other sides may lag behind.
+  // Only words the learner has shown to be good at. A level test or a chosen level
+  // proves nothing about a single word, and one that was hard last time is not ready.
+  // Reading it is enough, so its other sides may lag behind.
   const known = new Set(db.all(
-    `SELECT w.key FROM words w WHERE w.lang_id = ? AND w.kind = 'word' AND (w.stage IN ('confident', 'known')
-       OR EXISTS (SELECT 1 FROM skills s WHERE s.word_id = w.id AND s.side = 'written' AND s.state = 2 AND s.stability >= ?))`, langId, CONFIDENT_DAYS,
+    `SELECT w.key FROM words w WHERE w.lang_id = ? AND w.kind = 'word' AND w.assumed = 0
+       AND (w.stage IN ('confident', 'known') OR EXISTS (SELECT 1 FROM skills s WHERE s.word_id = w.id AND s.side = 'written' AND s.state = 2 AND s.stability >= ?))
+       AND (SELECT COUNT(*) FROM reviews r WHERE r.word_id = w.id) >= ?
+       AND (SELECT r.rating FROM reviews r WHERE r.word_id = w.id ORDER BY r.id DESC LIMIT 1) >= 3`, langId, CONFIDENT_DAYS, TIMES,
   ).map((r) => r.key as string));
-  const ready = labels.map((l) => l.words.length > 0 && l.words.every((w) => known.has(w)));
-  const all = labels.length > 0 && ((currentLevel(db, lang)?.reached ?? -1) >= ENOUGH || ready.filter(Boolean).length >= labels.length * ALL);
-  return Object.fromEntries(labels.map((l, i) => [l.english, [l.text, l.reading, all || ready[i]]]));
+  return Object.fromEntries(labels.map((l) => [l.english, [l.text, l.reading, l.words.length > 0 && l.words.every((w) => known.has(w))]]));
 }
 
 /** Whether the AI still has to translate the labels. Text the app learned since then counts too. */

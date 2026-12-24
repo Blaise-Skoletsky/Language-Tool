@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { convert } from 'pinyin-pro';
+import { convert } from '../shared/pinyin.ts';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { toSimplified, toTraditional } from '../shared/hanzi.ts';

@@ -2,6 +2,7 @@ import { ask } from './ai/cli.ts';
 import { list, obj, str } from './ai/schema.ts';
 import { Db, UserError } from './db.ts';
 import { wordList, type ListWord } from './lists.ts';
+import { shuffle, wordOptions, type Entry } from './options.ts';
 import { getLanguage } from './words.ts';
 import type { QuizItem } from './types.ts';
 
@@ -17,23 +18,14 @@ const FRENCH: string[][] = [
   ['entraver = to hinder', 'désormais = from now on', 'dérisoire = laughably small', 'éphémère = short-lived', 'étayer = to back up with evidence', 'acharné = relentless', 'prôner = to advocate', 'ébranler = to shake', 'louche = shady; suspicious', 'enliser = to get bogged down', 'mièvre = sickly sweet; sappy', 'sournois = sly'],
 ];
 
-type Entry = Pick<ListWord, 'term' | 'reading' | 'meaning' | 'band'>;
-
-function shuffle<T>(items: T[]): T[] {
-  const a = [...items];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
+type Item = Pick<ListWord, 'term' | 'reading' | 'meaning' | 'band'> & { topic?: string };
 
 /** Builds a multiple-choice test that climbs through the levels. */
 export async function placementTest(db: Db, langId: number): Promise<QuizItem[]> {
   const lang = getLanguage(db, langId);
   const words = wordList(lang.code);
   if (!words) throw new UserError(`There is no test for ${lang.name}. Add words you know on the Words page.`);
-  let pool: Entry[];
+  let pool: Item[];
   if (lang.code === 'zh' && lang.nativeCode === 'en') {
     // Grammar words such as 了 have meanings in brackets, which make poor test questions.
     pool = words.words.filter((w) => w.band >= 0 && w.meaning && !w.meaning.startsWith('(') && w.meaning.length < 45);
@@ -52,18 +44,12 @@ export async function placementTest(db: Db, langId: number): Promise<QuizItem[]>
   }
   return words.bands.flatMap((_, band) => {
     const own = shuffle(pool.filter((w) => w.band === band));
+    const near = pool.filter((w) => Math.abs(w.band - band) < 2).map((w): Entry => ({ ...w, met: w.band === band }));
     return own.slice(0, PER_BAND).map((w) => {
-      const others = shuffle(own.filter((o) => o.term !== w.term && !overlap(o.meaning, w.meaning))).slice(0, 3);
-      const choices = shuffle([w.meaning, ...others.map((o) => o.meaning)]);
+      const choices = wordOptions(near.find((e) => e.term === w.term)!, 'read', near, band > 1 ? 2 : 1).map((o) => o.meaning);
       return { term: w.term, reading: w.reading, choices, answer: choices.indexOf(w.meaning), band };
     });
   });
-}
-
-function overlap(a: string, b: string): boolean {
-  const senses = (s: string) => s.toLowerCase().replace(/\(.*?\)/g, '').split(/[;,]/).map((x) => x.trim()).filter(Boolean);
-  const other = new Set(senses(b));
-  return senses(a).some((s) => other.has(s));
 }
 
 /** The highest level passed, counting up from the first one failed. -1 is level 0. */

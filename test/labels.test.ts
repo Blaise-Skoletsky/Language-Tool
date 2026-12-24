@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { labelRows } from '../src/core/labels.ts';
 import { keyOf, wordList } from '../src/core/lists.ts';
+import { review } from '../src/core/scheduler.ts';
 import { settled } from '../src/core/stock.ts';
 import { TOPICS } from '../src/shared/topics.ts';
 import { app, fakeTool, ROOT } from './helpers.ts';
@@ -28,7 +29,7 @@ test('all text marked for translation has a label', () => {
   for (const dir of ['src/ui', 'src/ui/pages']) {
     for (const f of readdirSync(join(ROOT, dir)).filter((f) => f.endsWith('.tsx'))) {
       const code = readFileSync(join(ROOT, dir, f), 'utf8');
-      const marked = [...code.matchAll(/<(?:T|Cue)(?: n=\{[^}]*\})?>([^<]+)<\/(?:T|Cue)>/g)].flatMap(([, text]) => (text.startsWith('{') ? [...text.matchAll(/'([A-Z8{](?:[^'\\]|\\.)*)'/g)].map((m) => m[1]) : [text]));
+      const marked = [...code.matchAll(/<T(?: n=\{[^}]*\})?>([^<]+)<\/T>/g)].flatMap(([, text]) => (text.startsWith('{') ? [...text.matchAll(/'([A-Z8{](?:[^'\\]|\\.)*)'/g)].map((m) => m[1]) : [text]));
       for (const text of [...marked, ...[...code.matchAll(/\bt\('((?:[^'\\]|\\.)*)'/g)].map((m) => m[1])]) if (!have.has(text)) lost.push(`${f}: ${text}`);
     }
   }
@@ -48,20 +49,28 @@ test('the words of the app are taught in an early unit', async () => {
   }
 });
 
-test('a label changes over once its words can be read, and all of them do in the end', async () => {
+test('a label changes over only once the learner is good at every word in it', async () => {
   const { call, db } = app();
   const { id } = await call('POST', '/api/languages', { code: 'zh', nativeCode: 'en' });
   const labels = async () => (await call('GET', `/api/languages/${id}/home`)).labels;
   assert.deepEqual((await labels()).Start, ['开始', 'kāishǐ', false]);
   assert.deepEqual((await labels())['Lesson {n}'], ['第{n}课', 'dì {n} kè', false]);
+  await call('POST', `/api/languages/${id}/level`, { band: 3 });
+  assert.ok(Object.values(await labels()).every((l: any) => !l[2]), 'words that are only assumed do not count');
+  await call('POST', `/api/languages/${id}/level`, { band: -1 });
+
   const { ids } = await call('POST', `/api/languages/${id}/words`, { words: [{ term: '开始', meaning: 'to start' }] });
-  db.run("UPDATE skills SET reps = 3, state = 2, stability = 8 WHERE word_id = ? AND side = 'written'", ids[0]);
+  const DAY = 86_400_000;
+  let now = Date.now() - 60 * DAY;
+  const answer = (rating: 1 | 2 | 3 | 4) => review(db, ids[0], 'written', rating, 'cards', (now += 12 * DAY));
+  answer(4);
+  assert.equal((await labels()).Start[2], false, 'one easy answer is not enough');
+  answer(3);
+  answer(3);
   assert.equal((await labels()).Start[2], true);
   assert.equal((await labels()).Skip[2], false);
-  await call('POST', `/api/languages/${id}/level`, { band: 1 });
-  assert.equal((await labels()).Settings[2], false);
-  await call('POST', `/api/languages/${id}/level`, { band: 2 });
-  assert.ok(Object.values(await labels()).every((l: any) => l[2]));
+  answer(2);
+  assert.equal((await labels()).Start[2], false, 'a word that got hard turns its labels back');
 });
 
 test('for other languages the AI translates the labels once, and their words become a deck', async () => {

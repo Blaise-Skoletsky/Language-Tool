@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { GrammarExercise, GrammarLesson } from '../../core/grammar.ts';
 import { post } from '../api.ts';
 import { glyphs, tag, useApp, useKeys, useLoad } from '../context.ts';
-import { Cue, T } from '../label.tsx';
+import { T } from '../label.tsx';
 import { Burst, FocusScreen, SoundButton, Text, Waiting } from '../parts.tsx';
 import { chime, clip, say, speechReady, stopSound } from '../speech.ts';
 
@@ -91,7 +91,7 @@ function Exercise({ item, onDone }: { item: GrammarExercise; onDone: (right: boo
   });
   return (
     <>
-      <h2><Cue>{item.kind === 'gap' ? 'Fill the gap' : 'Put the words in order'}</Cue></h2>
+      <h2><T>{item.kind === 'gap' ? 'Fill the gap' : 'Put the words in order'}</T></h2>
       <div className={`card ${result === null ? '' : result ? 'right' : 'shake'}`}>
         <div className="face" style={{ minHeight: 150 }}>
           {(item.kind === 'gap' || result !== null) && <div style={{ fontSize: 28 }} lang={tag(lang)}>{result === null ? glyphs(lang, item.prompt) : <Text text={whole} />}</div>}
@@ -110,7 +110,7 @@ function Exercise({ item, onDone }: { item: GrammarExercise; onDone: (right: boo
           <div className="pieces">{pieces.map((c, i) => !picked.includes(i) && <button key={i} className="btn" lang={tag(lang)} onClick={() => pick(i)}>{glyphs(lang, c)}</button>)}</div>
         </>
       )}
-      {result !== null && <button className="btn main big" onClick={() => onDone(result)}><Cue>Next</Cue></button>}
+      {result !== null && <button className="btn main big" onClick={() => onDone(result)}><T>Next</T></button>}
     </>
   );
 }

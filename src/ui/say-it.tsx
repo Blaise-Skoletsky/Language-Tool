@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Word } from '../core/types.ts';
 import { post } from './api.ts';
 import { sideName, tag, useApp, useStored } from './context.ts';
-import { Cue, T } from './label.tsx';
+import { T } from './label.tsx';
 import { MicButton, type Answer } from './parts.tsx';
 import { chime } from './speech.ts';
 
@@ -50,7 +50,7 @@ export function SayIt({ word, parts, said, onSaid, control }: {
             <div aria-live="polite">
               <div style={{ fontWeight: 600 }}>
                 {!a && (part === 'word' ? `Say it in ${lang.name.replace(/ \(.*/, '')}` : `Say what it means in ${sideName(lang, 'meaning')}`)}
-                {a && (a.passed ? <Cue>Correct</Cue> : a.verdict === 'close' ? 'Close' : <Cue>Not quite</Cue>)}
+                {a && (a.passed ? <T>Correct</T> : a.verdict === 'close' ? 'Close' : <T>Not quite</T>)}
               </div>
               {a && <div className="small soft">{a.typed ? 'You typed' : 'Heard'}: <span lang={code}>{a.heard || 'nothing'}</span></div>}
               {a?.note && <div className="small" style={{ maxWidth: 250 }}>{a.note}</div>}

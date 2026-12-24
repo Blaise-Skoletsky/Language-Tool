@@ -126,6 +126,8 @@ const ADDED: [string, string, string][] = [
   ['words', 'prepared', 'INTEGER NOT NULL DEFAULT 0'],
   // What the word means in the language being learned. '-' means the AI had no good one.
   ['words', 'definition', "TEXT NOT NULL DEFAULT ''"],
+  // Wrong answers close to the right one, from the AI, separated by " | ".
+  ['words', 'near', "TEXT NOT NULL DEFAULT ''"],
 ];
 
 export type Row = Record<string, any>;

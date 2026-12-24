@@ -1,4 +1,4 @@
-import { convert, pinyin } from 'pinyin-pro';
+import { convert, pinyin } from './pinyin.ts';
 
 // Turns Mandarin text into the phonetic symbols of the Kokoro 1.1 voice. The
 // tones are written out here, so the voice cannot pick a wrong one by itself.
