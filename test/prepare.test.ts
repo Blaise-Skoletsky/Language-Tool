@@ -74,7 +74,7 @@ test('a unit is always finished, and the daily limit holds back only extras', as
   assert.equal(asked().length, 5);
 });
 
-test('the next unit is made when two lessons are left, with its words waiting outside the cards', async () => {
+test('the next unit is made when three lessons are left, with its words waiting outside the cards', async () => {
   const { call, db, at, asked } = await ready();
   const finish = async (number: number) => {
     const { words } = await call('POST', `${at}/lesson`, { number });
@@ -82,10 +82,10 @@ test('the next unit is made when two lessons are left, with its words waiting ou
     await settled(db);
   };
   await finish(1);
-  await finish(2);
   assert.equal((await call('GET', `${at}/ready`)).units.length, 1);
   assert.equal(asked().filter((k) => k === 'grammar').length, 1);
-  await finish(3);
+  assert.ok(asked().slice(0, 2).includes('grammar'), 'the grammar lesson is among the first things made');
+  await finish(2);
   const { units } = await call('GET', `${at}/ready`);
   assert.deepEqual(units.map((u: any) => u.unit), [1, 2]);
   assert.equal(asked().filter((k) => k === 'grammar').length, 2);
@@ -102,6 +102,19 @@ test('the next unit is made when two lessons are left, with its words waiting ou
   // Choosing a level brings waiting words in as known.
   await call('POST', `${at}/level`, { band: 0 });
   assert.equal(db.get('SELECT COUNT(*) AS n FROM words WHERE assumed = 1 AND prepared = 1')!.n, 0);
+});
+
+test('a level or a language change starts on its unit at once, grammar first', async () => {
+  const { call, db, at, asked } = await ready();
+  await call('POST', `${at}/level`, { band: 1 });
+  await settled(db);
+  const { current, units } = await call('GET', `${at}/path`);
+  assert.ok(current > 1);
+  assert.ok(asked().slice(0, 2).includes('grammar'));
+  // Every unit on the path whose grammar can be opened has it.
+  const kept = db.all('SELECT unit FROM grammar').map((r) => r.unit);
+  for (const u of units) if (u.steps.some((s: any) => s.kind === 'grammar' && s.state === 'open')) assert.ok(kept.includes(u.number), `unit ${u.number}`);
+  assert.ok(kept.includes(current));
 });
 
 test('steps on the path open after their lesson, and can be skipped or done later', async () => {

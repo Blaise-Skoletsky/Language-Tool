@@ -69,14 +69,14 @@ function labelsOf(db: Db, root: string, lang: Language): Label[] {
 export function labelsFor(db: Db, root: string, langId: number): Labels {
   const lang = getLanguage(db, langId);
   const labels = labelsOf(db, root, lang);
-  // Only words the learner has shown to be good at. A level test or a chosen level
+  // Only words the learner has shown to be good at, or said they know. A level test or a chosen level
   // proves nothing about a single word, and one that was hard last time is not ready.
   // Reading it is enough, so its other sides may lag behind.
   const known = new Set(db.all(
-    `SELECT w.key FROM words w WHERE w.lang_id = ? AND w.kind = 'word' AND w.assumed = 0
+    `SELECT w.key FROM words w WHERE w.lang_id = ? AND w.kind = 'word' AND (w.claimed > 0 OR w.assumed = 0
        AND (w.stage IN ('confident', 'known') OR EXISTS (SELECT 1 FROM skills s WHERE s.word_id = w.id AND s.side = 'written' AND s.state = 2 AND s.stability >= ?))
        AND (SELECT COUNT(*) FROM reviews r WHERE r.word_id = w.id) >= ?
-       AND (SELECT r.rating FROM reviews r WHERE r.word_id = w.id ORDER BY r.id DESC LIMIT 1) >= 3`, langId, CONFIDENT_DAYS, TIMES,
+       AND (SELECT r.rating FROM reviews r WHERE r.word_id = w.id ORDER BY r.id DESC LIMIT 1) >= 3)`, langId, CONFIDENT_DAYS, TIMES,
   ).map((r) => r.key as string));
   return Object.fromEntries(labels.map((l) => [l.english, [l.text, l.reading, l.words.length > 0 && l.words.every((w) => known.has(w))]]));
 }

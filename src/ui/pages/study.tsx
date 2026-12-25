@@ -4,7 +4,7 @@ import { get, post } from '../api.ts';
 import { plural, sideName, useApp, useKeys, tag, glyphs } from '../context.ts';
 import { Meaning, T } from '../label.tsx';
 import { Icon } from '../icons.tsx';
-import { Burst, FocusScreen, hueOf, Picture, SoundButton, Text, VoiceNote, Waiting, warm, WordRing, sayWord } from '../parts.tsx';
+import { Burst, FocusScreen, hueOf, Picture, KnowWord, SoundButton, Text, VoiceNote, Waiting, warm, WordRing, sayWord } from '../parts.tsx';
 import { SayIt, useSaid } from '../say-it.tsx';
 import { chime, stopSound, type VoiceKind } from '../speech.ts';
 
@@ -156,6 +156,7 @@ export function Study({ deck, daily }: { deck?: number; daily?: boolean }) {
               {turned && !passed && <p className="small soft"><T>Say each part correctly to use Good and Easy.</T></p>}
             </>
           )}
+          <KnowWord word={word} onKnown={() => (setCount((n) => n + 1), load())} />
         </>
       )}
     </FocusScreen>
@@ -230,7 +231,7 @@ function Finished({ done, count, daily, onClose, onReward }: { done: Done; count
         {done.newLeft && !done.waiting ? `${plural(done.newLeft, 'new word')} left for the coming days.` : ''}
       </p>
       <div className="row wrap" style={{ justifyContent: 'center' }}>
-        <button className={`btn big ${home?.hasLists && daily ? '' : 'main'}`} onClick={onClose}><T>{daily ? 'See today' : 'Done'}</T></button>
+        <button className={`btn big ${home?.hasLists && daily ? '' : 'main'}`} onClick={onClose}><T>{daily ? 'See the roadmap' : 'Done'}</T></button>
         <button className="btn big" onClick={() => (focus(null), go('listen'))}><T>Practise listening</T></button>
       </div>
     </div>

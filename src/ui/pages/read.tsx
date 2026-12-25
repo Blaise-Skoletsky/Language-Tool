@@ -189,10 +189,10 @@ function Reader({ open: first, onClose }: { open: Open; onClose: () => void }) {
           <span><i style={{ background: 'var(--written)' }} />New to you</span><span><i style={{ background: 'var(--reading)' }} /><T>Just started</T></span>
           <span><T>Click a word for its meaning and sound.</T></span>
         </div>
-        <div className={`reader ${ruby !== 'none' && lang.code === 'zh' ? 'ruby' : ''}`}>
+        <div className={`reader ${ruby !== 'none' && lang.code === 'zh' ? 'ruby' : ''} ${reading !== null ? 'aloud' : ''}`}>
           {text.sentences.map((s, i) => (
             <Fragment key={i}>
-              <span className="sent" style={reading === i ? { background: 'var(--panel)' } : undefined}>
+              <span className={`sent ${reading === i ? 'on' : ''}`}>
                 <Text text={s.text} tokens={tokens[i]} marks ruby={ruby === 'none' ? null : ruby} onOpen={(t) => t.wordId && lookedUp.current.add(t.wordId)} />
                 <span className="tools"><span>
                   <button aria-label="Hear this sentence" title="Hear this sentence" onClick={() => say(s.text, lang)}><Icon name="sound" /></button>

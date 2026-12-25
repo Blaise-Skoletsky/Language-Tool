@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { Option, Quiz, Word } from '../../core/types.ts';
 import { post } from '../api.ts';
 import { plural, useApp, useKeys, useLoad, tag, glyphs } from '../context.ts';
 import { Meaning, T } from '../label.tsx';
 import { Icon } from '../icons.tsx';
-import { Burst, FocusScreen, hueOf, Picture, Ring, sayWord, VoiceNote, Waiting, warm } from '../parts.tsx';
+import { Burst, FocusScreen, hueOf, KnowWord, Picture, Ring, sayWord, VoiceNote, Waiting, warm } from '../parts.tsx';
 import { SayIt, useSaid } from '../say-it.tsx';
 import { chime, stopSound, type VoiceKind } from '../speech.ts';
 import { Back } from './study.tsx';
@@ -42,6 +42,7 @@ export function Lesson({ number }: { number: number }) {
   const { data, error, again } = useLoad(() => post<Data>(`/languages/${lang.id}/lesson`, { number }), [number]);
   const [steps, setSteps] = useState<Step[]>([]);
   const [at, setAt] = useState(0);
+  const [turn, setTurn] = useState(0);
   const [slips, setSlips] = useState(0);
   const [won, setWon] = useState<number | null>(null);
   useEffect(() => {
@@ -59,6 +60,16 @@ export function Lesson({ number }: { number: number }) {
     if (!right) setSlips((n) => n + 1);
     setSteps(all);
     if (at + 1 < all.length) return setAt(at + 1);
+    await finish();
+  }
+  /** Leaves out everything else the lesson had for a word. */
+  async function known(word: Word) {
+    const left = steps.slice(at).filter((s) => s.word.id !== word.id);
+    setTurn((n) => n + 1);
+    setSteps([...steps.slice(0, at), ...left]);
+    if (!left.length) await finish();
+  }
+  async function finish() {
     const out = await run(() => post<{ coins: number }>(`/languages/${lang.id}/lesson/done`, { words: data!.words.map((w) => w.id) }));
     if (!out) return;
     setWon(out.coins);
@@ -68,7 +79,7 @@ export function Lesson({ number }: { number: number }) {
     <FocusScreen onClose={close} progress={won !== null ? 1 : steps.length ? at / steps.length : 0}>
       {error && <Failed error={error} again={again} />}
       {!data && !error && <Waiting>Preparing the lesson</Waiting>}
-      {won === null && steps[at] && <StepView key={at} step={steps[at]} onDone={next} />}
+      {won === null && steps[at] && <Fragment key={`${at}-${turn}`}><StepView step={steps[at]} onDone={next} /><KnowWord word={steps[at].word} onKnown={() => known(steps[at].word)} /></Fragment>}
       {won !== null && data && (
         <div className="win">
           <Ring size={150} width={12} parts={(['written', 'reading', 'meaning', 'sound', 'picture'] as const).map((s) => ({ hue: hueOf(s), fill: 1 }))} />

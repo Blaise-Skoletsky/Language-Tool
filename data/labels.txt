@@ -73,7 +73,6 @@ Save as card | 做 成 卡片 | Garder dans les cartes | garder, carte
 Look it up with AI | 问 AI | Demander à l’IA | demander
 Explain it here | 这里 是 什么 意思 ？ | Expliquer ici | expliquer, ici
 Go to cards | 去 学习 卡片 | Aller aux cartes | aller, carte
-See today | 看 今天 的 | Voir aujourd’hui | voir, aujourd'hui
 Practise listening | 练习 听力 | Pratiquer l’écoute | pratiquer, écouter
 Practise it | 练习 | Pratiquer | pratiquer
 Show what this means | 这 是 什么 意思 ？ | Voir le sens | voir, sens
@@ -227,3 +226,22 @@ Words of this app | 这 个 软件 的 词 | Les mots de l’appli | mot
 Words | 词 | Mots | mot
 Getting this unit ready | 正在 准备 | En préparation | préparation
 All of it is ready | 都 准备 好 了 | Tout est prêt | tout, être, prêt
+Roadmap | 学习 路线 | Parcours | parcours
+See the roadmap | 看 学习 路线 | Voir le parcours | voir, parcours
+Back to the roadmap | 返回 学习 路线 | Retour au parcours | retour, parcours
+Extra practice | 更 多 练习 | Exercices en plus | exercice, plus
+I know this word | 我 认识 这 个 词 | Je connais ce mot | connaître, mot
+Ask me again | 再 问 我 | Demande-moi encore | demander, encore
+you said so | 你 说 的 | tu l’as dit | tu, dire
+Speaking | 说 | Parler | parler
+Understanding | 理解 | Comprendre | comprendre
+Writing | 写 | Écrire | écrire
+How would you write this? | 这 个 怎么 写 ？ | Comment écrit-on cela ? | comment, écrire, cela
+A few more words, to be sure of your level. | 再 来 几 个 词 ， 确定 你 的 水平 。 | Encore quelques mots pour être sûr de ton niveau. | encore, quelque, mot, sûr, niveau
+Doesn’t feel right? Pick your level yourself. | 不 对 吗 ？ 自己 选择 水平 。 | Pas le bon niveau ? Choisis-le toi-même. | bon, niveau, choisir, même
+Skip speaking | 跳过 说 | Passer l’oral | passer, oral
+Skip writing | 跳过 写 | Passer l’écrit | passer, écrit
+Checking | 正在 检查 | Vérification | vérifier
+Does yours say the same? | 你 写 的 意思 一样 吗 ？ | Ta phrase dit la même chose ? | phrase, dire, même, chose
+Yes, it does | 一样 | Oui | oui
+No | 不 一样 | Non | non

@@ -62,7 +62,7 @@ export function YourWords() {
               <input type="checkbox" aria-label={`Select ${w.term}`} checked={picked.has(w.id)} onChange={(e) => setPicked(new Set(e.target.checked ? [...picked, w.id] : [...picked].filter((x) => x !== w.id)))} />
               <WordRing word={w} size={34} width={11} />
               <div role="button" tabIndex={0} style={{ cursor: 'pointer' }} onClick={() => openWord(w.term)} onKeyDown={(e) => e.key === 'Enter' && openWord(w.term)}><span className="term" lang={tag(lang)}>{glyphs(lang, w.term)}</span>{w.reading && <div className="small" style={{ color: 'var(--reading)' }}>{w.reading}</div>}</div>
-              <div>{w.meaning || <span className="soft">No meaning yet</span>}{(w.suspended || w.assumed) && <span className="small soft"> {w.suspended ? 'Paused' : 'From your level'}</span>}</div>
+              <div>{w.meaning || <span className="soft">No meaning yet</span>}{(w.suspended || w.assumed) && <span className="small soft"> {w.suspended ? 'Paused' : w.claimed ? 'You said you know this' : 'From your level'}</span>}</div>
               <div className="row" style={{ gap: 6 }}><SoundButton onPlay={(r) => sayWord(w, lang, r)} /><button className="btn icon-btn" aria-label={`Edit ${w.term}`} title="Edit" onClick={() => setEditing(w)}><Icon name="edit" /></button></div>
             </div>
           ))}

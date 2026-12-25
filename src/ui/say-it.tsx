@@ -26,8 +26,8 @@ export function SayIt({ word, parts, said, onSaid, control }: {
   const current = parts.find((p) => !said[p]?.passed) ?? null;
   if (control) control.current = () => current && mics[current].current?.();
 
-  async function heard(part: Part, text: string, keys = false) {
-    const a = await run(() => post<Answer>(`/words/${word.id}/check`, { side: part, heard: text, typed: keys }));
+  async function heard(part: Part, text: string, keys = false, fits = false) {
+    const a = await run(() => post<Answer>(`/words/${word.id}/check`, { side: part, heard: text, typed: keys, fits }));
     if (!a) return;
     chime(a.verdict === 'correct' ? 'right' : 'wrong');
     onSaid(part, { ...a, typed: keys, passed: a.verdict === 'correct' });
@@ -46,7 +46,7 @@ export function SayIt({ word, parts, said, onSaid, control }: {
         const code = part === 'word' ? lang.code : lang.nativeCode;
         return (
           <div key={part} className={`ask ${a ? (a.passed ? 'correct' : 'wrong') : part === current ? 'now' : ''}`}>
-            <MicButton small={parts.length > 1} lang={code} onHeard={(t) => heard(part, t)} control={mics[part]} disabled={judging === part} />
+            <MicButton small={parts.length > 1} lang={code} expect={word.kind === 'word' ? `/words/${word.id}/expect?side=${part}` : undefined} onHeard={(t, fits) => heard(part, t, false, fits)} control={mics[part]} disabled={judging === part} />
             <div aria-live="polite">
               <div style={{ fontWeight: 600 }}>
                 {!a && (part === 'word' ? `Say it in ${lang.name.replace(/ \(.*/, '')}` : `Say what it means in ${sideName(lang, 'meaning')}`)}

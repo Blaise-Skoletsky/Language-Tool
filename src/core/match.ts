@@ -107,6 +107,17 @@ export function checkSentence(heardRaw: string, text: string, code: string, tone
   return { verdict: s >= 0.88 ? 'correct' : s >= 0.65 ? 'close' : 'wrong', heard: heardRaw.trim(), note: '' };
 }
 
+const ARTICLE = /^(el|la|los|las|le|les|l'|un|una|une|der|die|das|ein|eine|il|lo|i|gli|o|a|os|as|de|het|een|the|an|to) ?(?=\S)/;
+
+/** Everything a learner may say for a word, with and without its article. */
+export function spokenForms(term: string, code: string): string[] {
+  const forms = options(code === 'zh' ? toSimplified(term) : term).filter((f) => f.length < 40);
+  // The last option is the whole text, which nobody says when it lists several.
+  const single = forms.length > 1 ? forms.slice(0, -1) : forms;
+  if (code === 'zh') return single.map((f) => f.replace(/ /g, ''));
+  return [...new Set(single.flatMap((f) => [f, f.replace(ARTICLE, '')]))];
+}
+
 /** Compares what was said with the word itself. */
 export function checkWord(heardRaw: string, term: string, reading: string, code: string): Check {
   let heard = norm(heardRaw);
@@ -136,8 +147,7 @@ export function checkWord(heardRaw: string, term: string, reading: string, code:
     return { verdict, heard: heardRaw.trim(), note };
   }
   // A learner may say "perro" for "el perro", or the other way round.
-  const article = /^(el|la|los|las|le|les|l'|un|una|une|der|die|das|ein|eine|il|lo|i|gli|o|a|os|as|de|het|een|the|an|to) ?(?=\S)/;
-  const strip = (s: string) => s.replace(article, '');
+  const strip = (s: string) => s.replace(ARTICLE, '');
   return { verdict: fuzzy(strip(heard), wanted.map(strip)), heard: heardRaw.trim(), note: '' };
 }
 

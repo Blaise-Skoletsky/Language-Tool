@@ -133,6 +133,9 @@ const ADDED: [string, string, string][] = [
   ['words', 'definition', "TEXT NOT NULL DEFAULT ''"],
   // Wrong answers close to the right one, from the AI, separated by " | ".
   ['words', 'near', "TEXT NOT NULL DEFAULT ''"],
+  // When the learner said "I know this word", and how often they have missed it since.
+  ['words', 'claimed', 'INTEGER NOT NULL DEFAULT 0'],
+  ['words', 'slips', 'INTEGER NOT NULL DEFAULT 0'],
 ];
 
 export type Row = Record<string, any>;

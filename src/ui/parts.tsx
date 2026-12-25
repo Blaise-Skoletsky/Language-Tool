@@ -1,12 +1,12 @@
 import { pinyin } from '../shared/pinyin.ts';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import type { GlossEntry, Language, Side, Stage, Token, Verdict, Word } from '../core/types.ts';
+import type { Expected, GlossEntry, Language, Side, Stage, Token, Verdict, Word } from '../core/types.ts';
 import { get, post } from './api.ts';
 import { STAGES, useApp, tag, glyphs } from './context.ts';
 import { LanguageSwitch, Meaning, T } from './label.tsx';
 import { Icon } from './icons.tsx';
-import { clip, hear, pace, record, say, setPace, type Take, type VoiceKind } from './speech.ts';
+import { clip, hear, hearWord, pace, record, say, setPace, type Take, type VoiceKind } from './speech.ts';
 
 // ---- Ring ------------------------------------------------------------------
 
@@ -92,8 +92,10 @@ export function Pace() {
 
 // ---- Microphone ------------------------------------------------------------
 
-export function MicButton({ onHeard, lang, small, disabled, control }: {
-  onHeard: (text: string) => void;
+export function MicButton({ onHeard, lang, small, disabled, control, expect }: {
+  onHeard: (text: string, fits: boolean) => void;
+  /** Where the words come from that a single word is compared with. */
+  expect?: string;
   lang: string;
   small?: boolean;
   disabled?: boolean;
@@ -134,9 +136,9 @@ export function MicButton({ onHeard, lang, small, disabled, control }: {
     }
     setMode('thinking');
     try {
-      const text = await hear(audio, lang);
+      const { text, fits } = expect ? await hearWord(audio, lang, await get<Expected>(expect)) : { text: await hear(audio, lang), fits: false };
       if (!alive.current) return;
-      if (text) onHeard(text);
+      if (text || fits) onHeard(text, fits);
       else toast('No words were heard. Try again, a little closer to the microphone.', true);
     } catch {
       toast('Speech recognition is not ready. It needs the internet once, to download. You can do that in Settings.', true);
@@ -330,11 +332,12 @@ function WordPopup({ token, at, sentence, onClose }: { token: Token; at: DOMRect
         <VoiceNote kind={voice} />
         <div className="row wide wrap" style={{ gap: 8 }}>
           {word ? (
-            <span className="row small" style={{ gap: 8 }}><WordRing word={word} size={26} width={12} /> <T>{STAGES[word.stage]}</T>{word.assumed ? ', from your level' : ''}</span>
+            <span className="row small" style={{ gap: 8 }}><WordRing word={word} size={26} width={12} /> <T>{STAGES[word.stage]}</T>{word.claimed ? <>, <T>you said so</T></> : word.assumed ? ', from your level' : ''}</span>
           ) : (
             entry && <button className="btn main" onClick={() => add(false)}><T>Save as card</T></button>
           )}
-          {(!word || word.stage !== 'known') && <button className="btn bare" onClick={() => add(true)}><T>I know this</T></button>}
+          {word?.claimed && <button className="btn bare" onClick={() => run(async () => (await post('/words/bulk', { ids: [word.id], action: 'unsure' }), await refresh(), onClose()))}><T>Ask me again</T></button>}
+          {(!word || (word.stage !== 'known' && !word.assumed)) && <button className="btn bare" onClick={() => add(true)}><T>I know this</T></button>}
           {(shown.meaning && !here && !asking) && <button className="btn bare" onClick={explain}><T>Explain it here</T></button>}
           {asking && shown.meaning && <span className="spin" />}
           <button className="btn bare" onClick={() => (onClose(), openWord(shown.term))}><T>Dictionary</T></button>
@@ -343,6 +346,17 @@ function WordPopup({ token, at, sentence, onClose }: { token: Token; at: DOMRect
     </div>,
     document.body,
   );
+}
+
+/** Stops questions about a word. It comes back by itself if the learner keeps missing it. */
+export function KnowWord({ word, onKnown }: { word: Word; onKnown: () => void }) {
+  const { lang, run, toast } = useApp();
+  const known = () => run(async () => {
+    await post('/words/bulk', { ids: [word.id], action: 'known' });
+    toast(`You won’t be asked about ${glyphs(lang, word.term)} any more. It comes back only if you keep missing it.`);
+    onKnown();
+  });
+  return word.kind === 'word' && <button className="btn bare" onClick={known}><T>I know this word</T></button>;
 }
 
 // ---- Pictures --------------------------------------------------------------

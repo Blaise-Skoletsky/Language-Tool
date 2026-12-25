@@ -16,23 +16,32 @@ import { askQuestions, needsQuestions } from './writing.ts';
 // one a few lessons before it starts. Each request to the AI makes several
 // items, and nothing is made twice.
 
-const EARLY = 2; // With this many lessons left in a unit, the next one is made.
+const EARLY = 3; // With this many lessons left in a unit, the next one is made.
 const TEXT_REQUESTS = 2; // For each unit, with BATCH texts each.
 const BATCH = 3;
 const SENTENCES = 10; // Unheard sentences to keep ready between units.
 const FEW_TEXTS = 2;
 const READABLE = 0.6; // The share of known words a text from the web needs to be put on the shelf unasked.
 export const DAILY = 10; // Extras stop after this many requests a day. Units do not, or one could stay half made.
-const MOST = 40; // Nothing goes past this in a day, whatever goes wrong.
+const MOST = 100; // Nothing goes past this in a day, whatever goes wrong.
+const LANES = 2; // Requests at the same time.
+const REST = [1, 5, 20]; // Minutes to wait after one, two and more failures in a row.
 
 interface State {
-  running: boolean;
-  /** After a failure the AI is left alone for a while. */
+  /** The language on screen. Requests are always for this one, so a new language never waits for the last. */
+  langId: number;
+  /** What is being made now. */
+  busy: Set<string>;
+  lanes: number;
+  /** In a row. After two, the trouble is not one bad reply, so everything rests. */
+  failures: number;
+  /** Items that went wrong, and when to try them again. The others go on without them. */
+  failed: Map<string, number>;
   restUntil: number;
   problem: string;
 }
 const states = new WeakMap<Db, State>();
-const stateOf = (db: Db) => states.get(db) ?? states.set(db, { running: false, restUntil: 0, problem: '' }).get(db)!;
+const stateOf = (db: Db) => states.get(db) ?? states.set(db, { langId: 0, busy: new Set(), lanes: 0, failures: 0, failed: new Map(), restUntil: 0, problem: '' }).get(db)!;
 
 export function budget(db: Db, now = Date.now()): { used: number; limit: number } {
   const [day, used] = db.setting('stockUsed').split(':');
@@ -74,75 +83,113 @@ function adopt(db: Db, langId: number, unit: number): void {
   if (db.setting(`searched:${langId}`)) made(db, langId, unit, 'web');
 }
 
-function unitNeed(db: Db, root: string, langId: number, u: PathUnit): Need | null {
+function grammarNeed(db: Db, langId: number, u: PathUnit): Need | null {
+  if (db.get('SELECT 1 AS x FROM grammar WHERE lang_id = ? AND unit = ?', langId, u.number)) return null;
+  return { kind: 'grammar', unit: u.number, run: () => openGrammar(db, langId, u.number, u.place, u.lessons.flatMap((l) => l.words)) };
+}
+
+/** Everything a unit still misses. What the learner reaches first, and would have to wait for, comes first. */
+function unitNeeds(db: Db, root: string, langId: number, u: PathUnit): Need[] {
   const lang = getLanguage(db, langId);
   const { about } = u.place;
-  const need = (kind: Kind, run: () => Promise<unknown>): Need => ({ kind, unit: u.number, run });
+  const needs: (Need | null)[] = [];
+  const need = (kind: Kind, run: () => Promise<unknown>) => needs.push({ kind, unit: u.number, run });
   const words = u.lessons.flatMap((l) => l.words);
   // Texts about using an app would be help pages.
   const reading = u.topic === 'app' ? '' : about;
+  needs.push(grammarNeed(db, langId, u));
   // One more try than needed, for words the AI left out.
-  if (bareWords(db, lang, u.number).length && times(db, langId, u.number, 'words') < Math.ceil(words.length / 25) + 1) return need('words', () => prepareWords(db, root, langId, u.number));
-  if (!db.get('SELECT 1 AS x FROM grammar WHERE lang_id = ? AND unit = ?', langId, u.number)) return need('grammar', () => openGrammar(db, langId, u.number, u.place, words));
-  if (!times(db, langId, u.number, 'listening')) return need('listening', () => writeListening(db, langId, about, words));
+  if (bareWords(db, lang, u.number).length && times(db, langId, u.number, 'words') < Math.ceil(words.length / 25) + 1) need('words', () => prepareWords(db, root, langId, u.number));
+  if (!times(db, langId, u.number, 'listening')) need('listening', () => writeListening(db, langId, about, words));
   if (times(db, langId, u.number, 'texts') < TEXT_REQUESTS) {
-    return need('texts', () => writeTexts(db, langId, reading && `Something about ${reading} that interests an adult. Give each text a different kind: a small story, a surprising fact, a scene from daily life.`, 90, BATCH, Date.now(), words));
+    need('texts', () => writeTexts(db, langId, reading && `Something about ${reading} that interests an adult. Give each text a different kind: a small story, a surprising fact, a scene from daily life.`, 90, BATCH, Date.now(), words));
   }
-  if (u.number >= WRITE_FROM && !times(db, langId, u.number, 'writing')) return need('writing', () => askQuestions(db, langId, about, words));
-  if (!times(db, langId, u.number, 'web')) return need('web', () => findTexts(db, langId, reading, Date.now(), READABLE));
-  return null;
+  if (u.number >= WRITE_FROM && !times(db, langId, u.number, 'writing')) need('writing', () => askQuestions(db, langId, about, words));
+  if (!times(db, langId, u.number, 'web')) need('web', () => findTexts(db, langId, reading, Date.now(), READABLE));
+  return needs.filter((n) => n !== null);
 }
 
-/** What to make next, or null when enough is ready. */
-function nextNeed(db: Db, root: string, langId: number, units: PathUnit[]): Need | null {
+/** What to make, in order. Empty when enough is ready. */
+function allNeeds(db: Db, root: string, langId: number, units: PathUnit[]): Need[] {
   const [now, next] = unitsToMake(units);
   if (now) adopt(db, langId, now.number);
-  const extra = (kind: Kind, run: () => Promise<unknown>): Need => ({ kind, unit: 0, run });
   const about = now?.place.about ?? '';
   const immersed = db.setting('immersion') !== '0';
-  const unit = (now && unitNeed(db, root, langId, now)) ?? (next && unitNeed(db, root, langId, next));
-  if (unit) return unit;
-  if (immersed && needsLabels(db, root, langId)) return extra('labels', () => writeLabels(db, root, langId));
-  if (unheard(db, langId) < SENTENCES) return extra('listening', () => writeListening(db, langId, about));
-  if (needsQuestions(db, langId)) return extra('writing', () => askQuestions(db, langId, about));
-  if (unread(db, langId) < FEW_TEXTS) return extra('texts', () => writeTexts(db, langId, '', 90, BATCH));
-  if (immersed && needsDefinitions(db, langId)) return extra('definitions', () => writeDefinitions(db, langId));
-  return null;
+  // The path shows units around this one, and after a level test some of their grammar can be opened too.
+  const around = units.filter((u) => u !== now && u.steps.some((s) => s.kind === 'grammar' && s.state === 'open')).map((u) => grammarNeed(db, langId, u));
+  const forUnits = [...(now ? unitNeeds(db, root, langId, now) : []), ...around, ...(next ? unitNeeds(db, root, langId, next) : [])].filter((n) => n !== null);
+  if (forUnits.length) return forUnits;
+  const needs: Need[] = [];
+  const extra = (kind: Kind, run: () => Promise<unknown>) => needs.push({ kind, unit: 0, run });
+  if (immersed && needsLabels(db, root, langId)) extra('labels', () => writeLabels(db, root, langId));
+  if (unheard(db, langId) < SENTENCES) extra('listening', () => writeListening(db, langId, about));
+  if (needsQuestions(db, langId)) extra('writing', () => askQuestions(db, langId, about));
+  if (unread(db, langId) < FEW_TEXTS) extra('texts', () => writeTexts(db, langId, '', 90, BATCH));
+  if (immersed && needsDefinitions(db, langId)) extra('definitions', () => writeDefinitions(db, langId));
+  return needs;
 }
 
 const unitsOf = (db: Db, langId: number): PathUnit[] => (wordList(getLanguage(db, langId).code) ? path(db, langId).units : []);
 
-/** Makes everything that is missing in the background, one request at a time. Safe to call often. */
+/** Makes everything that is missing in the background, a few requests at a time. Safe to call often. */
 export function topUp(db: Db, root: string, langId: number): void {
   const state = stateOf(db);
   const lang = getLanguage(db, langId);
+  state.langId = langId;
   if (db.setting('stockLimit') !== '0') for (const u of unitsToMake(unitsOf(db, langId))) if (lang.nativeCode === 'en') placeWords(db, lang, u.number);
-  if (state.running || Date.now() < state.restUntil) return;
+  if (Date.now() < state.restUntil) return;
   const provider = currentProvider(db);
   if (!locate(provider, db.setting(`${provider}Path`))) return;
-  state.running = true;
-  state.problem = '';
-  (async () => {
-    // The limit also ends the loop if the AI keeps returning less than asked for.
-    for (;;) {
-      const { used, limit } = budget(db);
-      if (db.closed || !limit || used >= MOST) return;
-      const need = nextNeed(db, root, langId, unitsOf(db, langId));
-      if (!need || (!need.unit && used >= limit)) return;
-      spend(db, Date.now());
-      try {
-        await need.run();
-      } catch (e) {
-        // A search can find nothing. The texts the AI writes do not depend on it.
-        if (need.kind !== 'web') throw e;
-      }
+  while (state.lanes < LANES) {
+    state.lanes++;
+    lane(db, root, state).finally(() => state.lanes--);
+  }
+}
+
+function failed(db: Db, root: string, state: State, key: string, e: unknown): void {
+  const minutes = REST[Math.min(state.failures++, REST.length - 1)];
+  const until = Date.now() + minutes * 60_000;
+  state.failed.set(key, until);
+  if (state.failures > 1) state.restUntil = until;
+  state.problem = e instanceof UserError ? e.message : `Something went wrong. The app tries again in ${minutes === 1 ? 'a minute' : `${minutes} minutes`}.`;
+  setTimeout(() => {
+    if (!db.closed && db.get('SELECT 1 AS x FROM languages WHERE id = ?', state.langId)) topUp(db, root, state.langId);
+  }, minutes * 60_000 + 50).unref();
+}
+
+async function lane(db: Db, root: string, state: State): Promise<void> {
+  // The limit also ends the loop if the AI keeps returning less than asked for.
+  for (;;) {
+    if (db.closed || Date.now() < state.restUntil) return;
+    const langId = state.langId;
+    if (!db.get('SELECT 1 AS x FROM languages WHERE id = ?', langId)) return;
+    const { used, limit } = budget(db);
+    if (!limit || used >= MOST) return;
+    const key = (n: Need) => `${langId} ${n.unit} ${n.kind}`;
+    const need = allNeeds(db, root, langId, unitsOf(db, langId)).find((n) => !state.busy.has(key(n)) && (state.failed.get(key(n)) ?? 0) <= Date.now());
+    if (!need || (!need.unit && used >= limit)) return;
+    spend(db, Date.now());
+    const own = key(need);
+    state.busy.add(own);
+    try {
+      await need.run();
       if (db.closed) return;
-      if (need.unit) made(db, langId, need.unit, need.kind);
+      state.failures = 0;
+      state.failed.delete(own);
+      if (!state.failed.size) state.problem = '';
+    } catch (e) {
+      // A search can find nothing. The texts the AI writes do not depend on it.
+      if (db.closed) return;
+      if (need.kind !== 'web') {
+        failed(db, root, state, own, e);
+        continue;
+      }
+    } finally {
+      state.busy.delete(own);
     }
-  })().catch((e) => {
-    state.restUntil = Date.now() + 20 * 60_000;
-    state.problem = e instanceof UserError ? e.message : 'Something went wrong. The app tries again in 20 minutes.';
-  }).finally(() => (state.running = false));
+    if (db.closed) return;
+    if (need.unit && db.get('SELECT 1 AS x FROM languages WHERE id = ?', langId)) made(db, langId, need.unit, need.kind);
+  }
 }
 
 export interface Sound {
@@ -214,9 +261,9 @@ export function unitsReady(db: Db, langId: number): { units: UnitReady[]; prepar
   return { units, preparing: preparing(db), problem: stateOf(db).problem };
 }
 
-export const preparing = (db: Db): boolean => stateOf(db).running;
+export const preparing = (db: Db): boolean => stateOf(db).lanes > 0;
 
 /** For tests. */
 export async function settled(db: Db): Promise<void> {
-  while (stateOf(db).running) await new Promise((r) => setTimeout(r, 20));
+  while (stateOf(db).lanes) await new Promise((r) => setTimeout(r, 20));
 }

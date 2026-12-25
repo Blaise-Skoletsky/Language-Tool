@@ -21,12 +21,13 @@ import { setDataRoot, listFor, wordList } from './lists.ts';
 import { checkMeaning, checkSentence, checkTyped, checkWord } from './match.ts';
 import { attachPicture, ensureAudio, fetchPicture, findRecording, mediaPath, queueMedia, retryMedia, saveMedia, searchPictures, setPicture } from './media.ts';
 import { setAlikeRoot } from './options.ts';
-import { placementResult, placementTest } from './placement.ts';
+import { expectMeaning, expectWord } from './expect.ts';
+import { gradeWriting, levelFrom, odds, placementNext } from './placement.ts';
 import { deleteLink, findTexts, finishText, getText, listLinks, listTexts, lookUp, openText, pasteText, writeQuestions, writeText } from './reading.ts';
 import { budget, preparing, soundsAhead, topUp, unitsReady } from './stock.ts';
 import { nextCard, review, start, stats, syncSkills, undo } from './scheduler.ts';
 import { chatReply, chatTurns, judge, listChats, startChat } from './tutor.ts';
-import type { Side } from './types.ts';
+import type { Side, TestAnswer } from './types.ts';
 import * as words from './words.ts';
 
 const TYPES: Record<string, string> = {
@@ -127,14 +128,17 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
     'POST /api/languages/:id/level': ({ id, body }) => {
       const lang = words.getLanguage(db, id);
       words.chooseLevel(db, lang, Math.round(Number(body.band)));
+      topUp(db, opts.root, id);
       return words.currentLevel(db, lang);
     },
-    'POST /api/languages/:id/placement': ({ id }) => placementTest(db, id),
+    'POST /api/languages/:id/placement': ({ id, body }) => placementNext(db, opts.root, id, body.answers ?? [], body.without ?? [], !!body.deaf),
+    'POST /api/languages/:id/placement/grade': ({ id, body }) => gradeWriting(db, id, String(body.text ?? ''), String(body.meaning ?? ''), String(body.answer ?? '')),
     'POST /api/languages/:id/placement/done': ({ id, body }) => {
       const lang = words.getLanguage(db, id);
-      const answers = body.answers as { term: string; band: number; correct: boolean }[];
-      const band = placementResult(answers);
-      words.chooseLevel(db, lang, band, answers.filter((a) => !a.correct).map((a) => a.term));
+      const answers = body.answers as TestAnswer[];
+      const band = levelFrom(odds(wordList(lang.code)?.bands.length ?? 0, answers));
+      words.chooseLevel(db, lang, band, answers.filter((a) => a.result === 'wrong' && (a.kind === 'word' || a.kind === 'say')));
+      topUp(db, opts.root, id);
       return { band, level: words.currentLevel(db, lang) };
     },
     'POST /api/languages/:id/rate': ({ id, body }) => {
@@ -159,7 +163,7 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
           // Words from other places in the app may be another form of one already there.
           const twin = body.byKey ? words.findWord(db, lang, term) : null;
           const r = twin ? { id: twin.id, added: false } : words.addWord(db, lang, w.meaning || !listed ? w : { ...listed, ...w, meaning: listed.meaning, reading: listed.reading }, { deckId, rough: !w.meaning });
-          if (body.known) words.assume(db, r.id, true);
+          if (body.known) words.claim(db, r.id);
           if (r.added) added++;
           ids.push(r.id);
         }
@@ -178,7 +182,8 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
           if (body.action === 'delete') db.run('DELETE FROM words WHERE id = ?', id);
           else if (body.action === 'suspend') db.run('UPDATE words SET suspended = 1 WHERE id = ?', id);
           else if (body.action === 'resume') db.run('UPDATE words SET suspended = 0 WHERE id = ?', id);
-          else if (body.action === 'known') words.assume(db, id, true);
+          else if (body.action === 'known') words.claim(db, id);
+          else if (body.action === 'unsure') words.unclaim(db, id);
           else if (body.action === 'reset') words.assume(db, id, false);
           else throw new UserError('Unknown action.');
         }
@@ -191,9 +196,22 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
       const w = words.getWord(db, id);
       const heard = String(body.heard ?? '');
       const lang = words.getLanguage(db, w.langId);
+      // The recording fits the word better than others. Recognition alone mishears about half of all single words.
+      if (body.fits && w.kind === 'word') return { verdict: 'correct', heard: body.side === 'meaning' ? w.meaning : w.term, note: '' };
       if (body.typed && body.side !== 'meaning') return checkTyped(heard, w.term, w.reading, lang.code, w.kind === 'sentence');
       if (body.side === 'meaning') return w.kind === 'sentence' ? checkSentence(heard, w.meaning, lang.nativeCode) : checkMeaning(heard, w.meaning);
       return w.kind === 'sentence' ? checkSentence(heard, w.term, lang.code) : checkWord(heard, w.term, w.reading, lang.code);
+    },
+    'GET /api/words/:id/expect': ({ id, query }) => {
+      const w = words.getWord(db, id);
+      const lang = words.getLanguage(db, w.langId);
+      if (w.kind !== 'word') return { want: [], others: [] };
+      return query.get('side') === 'meaning' ? expectMeaning(db, lang, id, w.meaning) : expectWord(lang, w.term);
+    },
+    'GET /api/languages/:id/expect': ({ id, query }) => expectWord(words.getLanguage(db, id), query.get('term') ?? ''),
+    'POST /api/languages/:id/said': ({ id, body }) => {
+      const { code } = words.getLanguage(db, id);
+      return body.fits ? { verdict: 'correct', heard: String(body.term), note: '' } : checkWord(String(body.heard ?? ''), String(body.term), String(body.reading ?? ''), code);
     },
     'POST /api/words/:id/judge': ({ id, body }) => judge(db, id, body.side === 'meaning' ? 'meaning' : 'word', String(body.heard ?? '')),
     'POST /api/words/:id/review': ({ id, body }) => {
@@ -268,7 +286,7 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
     'POST /api/languages/:id/grammar': ({ id, body }) => {
       const unit = path(db, id, true).units.find((u) => u.number === Number(body.unit));
       if (!unit) throw new UserError('That lesson does not exist.', 404);
-      return openGrammar(db, id, unit.number, unit.place);
+      return openGrammar(db, id, unit.number, unit.place, unit.lessons.flatMap((l) => l.words));
     },
     'POST /api/languages/:id/grammar/done': ({ id, body }) => (markStep(db, id, Number(body.unit), 'grammar', 'done'), finishGrammar(db, id, Number(body.unit))),
     'GET /api/languages/:id/draw': ({ id, query }) => drawSet(db, opts.root, id, query.get('text') ?? ''),

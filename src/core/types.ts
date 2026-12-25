@@ -80,6 +80,8 @@ export interface Word {
   stage: Stage;
   /** Counted as known because of the chosen level, not because it was tested. */
   assumed: boolean;
+  /** The learner said they know it. */
+  claimed: boolean;
   suspended: boolean;
   audio: Media | null;
   picture: Media | null;
@@ -246,10 +248,35 @@ export interface Job {
   deckId: number | null;
 }
 
-export interface QuizItem {
-  term: string;
+/** What a recording of one word is compared with. */
+export interface Expected {
+  /** Every form that counts as right. */
+  want: string[];
+  others: string[];
+}
+
+/** The parts of the level test, in order. `check` asks a few more words before a level is lowered. */
+export type TestStage = 'words' | 'speaking' | 'understanding' | 'writing' | 'check';
+/** Pick a word's meaning, say a word, pick what a sentence means by eye or by ear, or write a sentence. */
+export type TestKind = 'word' | 'say' | 'read' | 'hear' | 'write';
+
+export interface TestItem {
+  kind: TestKind;
+  /** The word or sentence itself, which is never asked twice. */
+  id: string;
+  band: number;
+  text: string;
   reading: string;
+  meaning: string;
   choices: string[];
   answer: number;
+}
+
+export interface TestAnswer {
+  kind: TestKind;
+  id: string;
   band: number;
+  /** `skip` when the answer says nothing about the learner, such as a word the app could not make out. */
+  result: 'right' | 'wrong' | 'skip';
+  meaning?: string;
 }

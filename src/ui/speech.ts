@@ -1,5 +1,5 @@
 import { get, post, raw } from './api.ts';
-import type { Verdict } from '../core/types.ts';
+import type { Expected, Verdict } from '../core/types.ts';
 
 // Everything the app hears and says. A person's recording is always used when
 // there is one. The computer voice fills the gaps and is always labelled.
@@ -84,6 +84,9 @@ export function onDownload(f: (p: { loaded: number; total: number }) => void): (
 export const prepareSpeech = (lang: string) => call<null>({ type: 'prepare', lang, size: speech.size });
 
 export const hear = (audio: Float32Array, lang: string, clip: string | null = null) => call<string>({ type: 'hear', audio, lang, size: speech.size }, clip);
+
+/** Hears one word. `fits` says whether it could be one of the wanted ones, which is surer than the text for a lone word. */
+export const hearWord = (audio: Float32Array, lang: string, { want, others }: Expected) => call<{ text: string; fits: boolean }>({ type: 'word', audio, lang, size: speech.size, want, others });
 
 // ---- Playing ---------------------------------------------------------------
 

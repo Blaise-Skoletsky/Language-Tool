@@ -134,7 +134,7 @@ function lessonWords(db: Db, lang: Language): ListWord[][] {
 export function path(db: Db, langId: number, all = false): { units: PathUnit[]; current: number; total: number } {
   const lang = getLanguage(db, langId);
   const lessons = lessonWords(db, lang);
-  const begun = new Map(db.all("SELECT key, assumed, stage FROM words WHERE lang_id = ? AND kind = 'word' AND stage <> 'unknown'", langId).map((r) => [r.key as string, !!r.assumed]));
+  const begun = new Map(db.all("SELECT key, assumed AND NOT claimed AS assumed FROM words WHERE lang_id = ? AND kind = 'word' AND stage <> 'unknown'", langId).map((r) => [r.key as string, !!r.assumed]));
   const passed = new Set(db.all('SELECT number FROM checkpoints WHERE lang_id = ?', langId).map((r) => r.number));
   const labels = wordList(lang.code)!.bands.map((b) => b.label);
   const units: PathUnit[] = [];
@@ -142,19 +142,23 @@ export function path(db: Db, langId: number, all = false): { units: PathUnit[]; 
   const topics = new Map(db.all('SELECT unit, title FROM grammar WHERE lang_id = ?', langId).map((r) => [r.unit as number, r.title as string]));
   const inBand = new Map<number, number>();
   const topicOf = course(lang.code).topics;
+  // The test or the chosen level covers a unit when it covers half of its words, and then everything before it too.
+  const covers = (words: ListWord[]) => words.length > 0 && words.filter((w) => begun.get(keyOf(w.term, lang.code))).length >= words.length / 2;
+  let covered = 0;
+  for (let u = 0; u * PER_UNIT < lessons.length; u++) if (covers(lessons.slice(u * PER_UNIT, (u + 1) * PER_UNIT).flat())) covered = u + 1;
   let open = true;
   for (let u = 0; u * PER_UNIT < lessons.length; u++) {
     const own = lessons.slice(u * PER_UNIT, (u + 1) * PER_UNIT);
-    const keys = own.flat().map((w) => keyOf(w.term, lang.code));
     const band = Math.max(0, own.flat()[0]?.band ?? 0);
     const index = inBand.get(band) ?? 0;
     inBand.set(band, index + 1);
     const topic = topicOf[u] ?? null;
     const unit: PathUnit = { number: u + 1, band: labels[band], lessons: [], steps: [], checkpoint: 'locked', place: { band, index, label: labels[band], about: topic ? TOPICS[topic].about : '' }, topic, title: topic ? TOPICS[topic].title : '' };
     own.forEach((words, i) => {
-      const done = words.every((w) => begun.has(keyOf(w.term, lang.code)));
+      // A word missed in the level test comes back as a card. It must not send the learner back to its lesson.
+      const done = covers(words) || words.every((w) => begun.has(keyOf(w.term, lang.code)));
       unit.lessons.push({ number: u * PER_UNIT + i + 1, words: words.map((w) => w.term), state: done ? 'done' : open ? 'open' : 'locked' });
-      if (!done) open = false;
+      if (!done && u >= covered) open = false;
     });
     for (const [kind, after] of ORDER) {
       if ((kind === 'draw' && !canDraw(lang.code)) || (kind === 'write' && u + 1 < WRITE_FROM)) continue;
@@ -164,8 +168,7 @@ export function path(db: Db, langId: number, all = false): { units: PathUnit[]; 
         state: steps.get(`${u + 1} ${kind}`) ?? (reached ? 'open' : 'locked'),
       });
     }
-    const placed = keys.filter((k) => begun.get(k)).length >= keys.length / 2; // The test or the chosen level covered this unit.
-    if (passed.has(u + 1) || (placed && unit.lessons.every((l) => l.state === 'done'))) unit.checkpoint = 'done';
+    if (passed.has(u + 1) || u < covered) unit.checkpoint = 'done';
     else {
       if (open) unit.checkpoint = 'open';
       open = false;

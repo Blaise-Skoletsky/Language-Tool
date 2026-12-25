@@ -16,13 +16,14 @@ import { Checkpoint, Lesson } from './pages/lesson.tsx';
 import { Listen } from './pages/listen.tsx';
 import { Read } from './pages/read.tsx';
 import { Settings, Shop } from './pages/settings.tsx';
-import { PickLanguage, Placement, Welcome } from './pages/setup.tsx';
+import { Placement } from './pages/placement.tsx';
+import { PickLanguage, Welcome } from './pages/setup.tsx';
 import { Study } from './pages/study.tsx';
 import { Talk } from './pages/talk.tsx';
 import { Write } from './pages/write.tsx';
 import { Today } from './pages/today.tsx';
 
-const NAV: [Page, string, IconName][] = [['today', 'Today', 'today'], ['cards', 'Cards', 'cards'], ['listen', 'Listen', 'listen'], ['draw', 'Draw', 'draw'], ['talk', 'Talk', 'talk'], ['write', 'Write', 'write'], ['read', 'Read', 'read'], ['dictionary', 'Dictionary', 'dictionary']];
+const EXTRA: [Page, string, IconName][] = [['cards', 'Cards', 'cards'], ['listen', 'Listen', 'listen'], ['draw', 'Draw', 'draw'], ['talk', 'Talk', 'talk'], ['write', 'Write', 'write'], ['read', 'Read', 'read']];
 
 /** Labels that changed over since the last look. The first look only takes note. */
 function newLabels(langId: number, home: Home): string[] {
@@ -48,6 +49,8 @@ export function App() {
   const [version, setVersion] = useState(0);
   const [page, setPage] = useState<Page>('today');
   const [drawing, setDrawing] = useState('');
+  /** The page was opened as a step of the roadmap, not for extra practice. */
+  const [onPath, setOnPath] = useState(false);
   const [focus, setFocus] = useState<Focus | null>(null);
   const [adding, setAdding] = useState(false);
   const [welcome, setWelcome] = useState(false);
@@ -121,13 +124,19 @@ export function App() {
     localStorage.setItem(key, today);
   }, [langId]);
 
-  // Whenever nothing else is open, the unit with all its sounds is made ready.
+  // While the level is being tested nobody knows yet which unit to write.
+  const testing = focus?.kind === 'placement';
+  // The unit is written as soon as the language is on screen, whatever is open.
+  useEffect(() => {
+    if (langId && !welcome && !adding && !testing) post(`/languages/${langId}/prepare`).catch(() => {});
+  }, [langId, welcome, adding, !focus, testing]);
+
+  // Whenever nothing else is open, all its sounds are made.
   const idle = !!langId && !welcome && !adding && !focus && page !== 'listen' && page !== 'draw';
   useEffect(() => {
     if (!idle) return;
     let live = true;
     const t = setTimeout(async () => {
-      await post(`/languages/${langId}/prepare`).catch(() => {});
       if (!live || !lang || !speechReady(lang.code)) return;
       const tried = new Set<string>();
       while (live) {
@@ -167,13 +176,16 @@ export function App() {
   if (!lang || adding) return <PickLanguage state={state} onAdded={added} onClose={lang ? () => setAdding(false) : undefined} />;
 
   const canDraw = lang.code === 'zh' || lang.code === 'yue';
-  const go = (p: Page) => (stopSound(), setDrawing(''), setPage(p));
+  const go = (p: Page) => (stopSound(), setDrawing(''), setOnPath(false), setPage(p));
   const draw = (text: string) => (go('draw'), setFocus(null), setLooked(null), setDrawing(text));
   const shown = page === 'draw' && !canDraw ? 'today' : page;
   const startStep = (unit: number, kind: StepKind) => {
     step.current = { unit, kind };
     if (kind === 'grammar') setFocus({ kind, unit });
-    else go(kind);
+    else {
+      go(kind);
+      setOnPath(true);
+    }
   };
   const finishStep = (kind: StepKind) => {
     const s = step.current;
@@ -199,7 +211,11 @@ export function App() {
               {state.languages.map((l) => <option key={l.id} value={l.id}>{l.name.replace(/ \(.*/, '')}</option>)}
               <option value="add">Add a language</option>
             </select>
-            {NAV.filter((n) => n[0] === 'draw' ? canDraw : n[0] === 'write' ? home?.writing : true).map((n) => <NavButton key={n[0]} item={n} page={shown} go={go} />)}
+            <NavButton item={['today', 'Roadmap', 'today']} page={onPath ? 'today' : shown} go={go} main />
+            <div className="extra">
+              <h2><T>Extra practice</T></h2>
+              {EXTRA.filter((n) => n[0] === 'draw' ? canDraw : n[0] === 'write' ? home?.writing : true).map((n) => <NavButton key={n[0]} item={n} page={onPath ? 'today' : shown} go={go} />)}
+            </div>
             <div className="foot">
               {home && (
                 <div className="purse" style={{ padding: '6px 8px', flexWrap: 'wrap', gap: '6px 14px' }}>
@@ -208,10 +224,12 @@ export function App() {
                 </div>
               )}
               <LanguageSwitch />
+              <NavButton item={['dictionary', 'Dictionary', 'dictionary']} page={shown} go={go} />
               <NavButton item={['settings', 'Settings', 'settings']} page={shown} go={go} />
             </div>
           </nav>
           <div className="stage" key={`${shown}-${drawing}-${lang.id}`}>
+            {onPath && <button className="btn bare back" onClick={() => go('today')}><T>Back to the roadmap</T></button>}
             {!home && shown !== 'settings' ? <div className="page"><Waiting>Opening</Waiting></div> : { today: <Today />, cards: <Cards />, listen: <Listen />, draw: <Draw text={drawing} />, talk: <Talk />, write: <Write />, read: <Read />, dictionary: <Dictionary />, settings: <Settings /> }[shown]}
           </div>
         </div>
@@ -229,6 +247,6 @@ export function App() {
   );
 }
 
-function NavButton({ item: [id, name, icon], page, go }: { item: [Page, string, IconName]; page: Page; go: (p: Page) => void }) {
-  return <button className="nav" aria-current={page === id ? 'page' : undefined} onClick={() => go(id)}><Icon name={icon} /><span><T>{name}</T></span></button>;
+function NavButton({ item: [id, name, icon], page, go, main }: { main?: boolean; item: [Page, string, IconName]; page: Page; go: (p: Page) => void }) {
+  return <button className={`nav ${main ? 'main' : ''}`} aria-current={page === id ? 'page' : undefined} onClick={() => go(id)}><Icon name={icon} /><span><T>{name}</T></span></button>;
 }

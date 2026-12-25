@@ -74,6 +74,11 @@ test('lessons, checkpoints and the level test come with their answers', async ()
       assert.equal(o.length, 4);
       assert.equal(o.filter((x: any) => x.term === w.term).length, 1);
     }
-    for (const q of await call('POST', `/api/languages/${lang.id}/placement`)) assert.ok(q.choices.length === 4 && new Set(q.choices).size === 4 && q.answer >= 0, JSON.stringify(q));
+    const answers = [];
+    for (let i = 0; i < 6; i++) {
+      const { item: q } = await call('POST', `/api/languages/${lang.id}/placement`, { answers });
+      answers.push({ kind: q.kind, id: q.id, band: q.band, result: i % 2 ? 'wrong' : 'right' });
+      assert.ok(q.choices.length === 4 && new Set(q.choices).size === 4 && q.answer >= 0, JSON.stringify(q));
+    }
   }
 });

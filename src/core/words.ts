@@ -34,7 +34,7 @@ export function toWord(db: Db, r: Row): Word {
   return {
     id: r.id, langId: r.lang_id, kind: r.kind, term: r.term, reading: r.reading, meaning: r.meaning, example: r.example,
     exampleReading: r.example_reading, exampleMeaning: r.example_meaning, notes: r.notes, definition: r.definition === '-' ? '' : r.definition, emoji: r.emoji, stage: r.stage,
-    assumed: !!r.assumed, suspended: !!r.suspended, audio: media(r, 'audio'), picture: media(r, 'picture'), sides,
+    assumed: !!r.assumed, claimed: !!r.claimed, suspended: !!r.suspended, audio: media(r, 'audio'), picture: media(r, 'picture'), sides,
   };
 }
 
@@ -196,9 +196,25 @@ export function editWord(db: Db, id: number, input: Partial<NewWord>): Word {
 export function assume(db: Db, id: number, known: boolean): void {
   if (known) db.run("UPDATE words SET assumed = 1, stage = 'known', suspended = CASE prepared WHEN 1 THEN 0 ELSE suspended END, prepared = 0 WHERE id = ?", id);
   else {
-    db.run("UPDATE words SET assumed = 0, stage = 'unknown', started = 0, last_review = 0 WHERE id = ?", id);
+    db.run("UPDATE words SET assumed = 0, claimed = 0, slips = 0, stage = 'unknown', started = 0, last_review = 0 WHERE id = ?", id);
     db.run('UPDATE skills SET due = 0, stability = 0, difficulty = 0, state = 0, steps = 0, scheduled_days = 0, reps = 0, lapses = 0, last_review = 0 WHERE word_id = ?', id);
   }
+}
+
+const DOUBTS = 2; // Misses before a word the learner said they know comes back.
+
+/** "I know this word": it is not asked about any more, and its progress is kept in case it comes back. */
+export function claim(db: Db, id: number, now = Date.now()): void {
+  assume(db, id, true);
+  db.run('UPDATE words SET claimed = ?, slips = 0 WHERE id = ?', now, id);
+}
+
+/** Takes "I know this word" back, by choice or after too many misses. */
+export function unclaim(db: Db, id: number, now = Date.now()): void {
+  const w = db.get('SELECT started FROM words WHERE id = ?', id);
+  if (!w?.started) return assume(db, id, false);
+  db.run('UPDATE words SET assumed = 0, claimed = 0, slips = 0 WHERE id = ?', id);
+  syncSkills(db, id, now);
 }
 
 /** What a learner types to confirm that a language's progress should go. */
@@ -226,8 +242,14 @@ export function restart(db: Db, langId: number): void {
 
 /** A word turned out harder than its stage says. Brings its weakest side back today, or starts teaching it. */
 export function missed(db: Db, id: number, now = Date.now()): void {
-  const w = db.get('SELECT assumed, started FROM words WHERE id = ?', id);
+  let w = db.get('SELECT assumed, claimed, slips, started FROM words WHERE id = ?', id);
   if (!w) return;
+  if (w.claimed) {
+    db.run('UPDATE words SET slips = slips + 1 WHERE id = ?', id);
+    if (w.slips + 1 < DOUBTS) return;
+    unclaim(db, id, now);
+    w = { ...w, assumed: 0 };
+  }
   if (w.assumed) assume(db, id, false);
   else if (w.started) {
     db.run('UPDATE skills SET due = MIN(due, ?) WHERE id = (SELECT id FROM skills WHERE word_id = ? AND active = 1 AND reps > 0 ORDER BY stability LIMIT 1)', now, id);
@@ -279,23 +301,35 @@ export function currentLevel(db: Db, lang: Language): Level | null {
  * counts as known until it is missed. Choosing a lower level takes back only
  * words that were assumed.
  */
-export function chooseLevel(db: Db, lang: Language, band: number, unsure: string[] = []): void {
+export function chooseLevel(db: Db, lang: Language, band: number, unsure: { id: string; meaning?: string }[] = []): void {
   const list = wordList(lang.code);
   if (!list) throw new UserError(`There is no level list for ${lang.name}. Add words you know on the Words page.`);
-  const skip = new Set(unsure.map((t) => keyOf(t, lang.code)));
+  const missed = new Map(unsure.map((u) => [keyOf(u.id, lang.code), u.meaning ?? '']));
+  // A new card, for a word that the level does not cover.
+  const fresh = (w: ListWord) => {
+    const { id } = addListWord(db, lang, w);
+    if (db.get('SELECT assumed FROM words WHERE id = ?', id)!.assumed) assume(db, id, false);
+  };
   db.tx(() => {
     const keep = new Set<string>();
     for (const w of list.words) {
-      // The app's own words come early on the path, so the ones that belong to no level count from the third.
-      if ((w.band < 0 ? 2 : w.band) > band) continue;
       const key = keyOf(w.term, lang.code);
-      if (skip.has(key)) continue;
+      // The app's own words come early on the path, so the ones that belong to no level count from the third.
+      if ((w.band < 0 ? 2 : w.band) > band) {
+        // Above the first level the path starts further on, so the app's own words come as cards instead.
+        if (w.starter !== undefined && band > 0) fresh(w);
+        continue;
+      }
+      if (missed.has(key)) {
+        fresh({ ...w, meaning: w.meaning || missed.get(key)! });
+        continue;
+      }
       keep.add(key);
       const known = db.get("SELECT id, started FROM words WHERE lang_id = ? AND key = ? AND kind = 'word'", lang.id, key);
       const id = known?.id ?? addListWord(db, lang, w).id;
       if (!known?.started) assume(db, id, true);
     }
-    for (const r of db.all('SELECT id, key FROM words WHERE lang_id = ? AND assumed = 1', lang.id)) {
+    for (const r of db.all('SELECT id, key FROM words WHERE lang_id = ? AND assumed = 1 AND claimed = 0', lang.id)) {
       if (keep.has(r.key)) continue;
       if (db.get('SELECT 1 AS x FROM deck_words WHERE word_id = ?', r.id)) assume(db, r.id, false);
       else db.run('DELETE FROM words WHERE id = ?', r.id);
