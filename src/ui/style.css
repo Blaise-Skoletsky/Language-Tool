@@ -194,6 +194,10 @@ rt { font: 500 0.42em var(--body); color: var(--soft); user-select: none; }
 .trail { display: grid; justify-items: center; position: relative; isolation: isolate; }
 .road { position: absolute; left: 50%; top: 0; z-index: -1; overflow: visible; }
 .road path { fill: none; stroke: var(--line); stroke-width: 2; }
+.ready { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: -8px 0 14px; }
+.ready span { display: inline-flex; align-items: center; gap: 4px; }
+.ready svg { width: 14px; height: 14px; }
+.ready .has { color: var(--right); }
 .unit-head { width: 100%; display: flex; align-items: baseline; gap: 12px; padding: 8px 0 14px; }
 .node-row { height: 104px; display: grid; place-items: center; position: relative; }
 .node { position: relative; width: 78px; height: 78px; border: 0; background: var(--ground); padding: 0; cursor: pointer; border-radius: 50%; display: grid; place-items: center; }

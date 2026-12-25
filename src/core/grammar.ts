@@ -36,11 +36,11 @@ export function topicFor(code: string, band: number, index: number): string {
 const running = new Map<string, Promise<GrammarLesson>>();
 
 /** Opens the grammar lesson of a unit. It is written once and kept. */
-export function openGrammar(db: Db, langId: number, unit: number, place: { band: number; index: number; label: string; about: string }): Promise<GrammarLesson> {
+export function openGrammar(db: Db, langId: number, unit: number, place: { band: number; index: number; label: string; about: string }, soon: string[] = []): Promise<GrammarLesson> {
   const kept = read(db, langId, unit);
   if (kept) return Promise.resolve(kept);
   const key = `${db.dir}|${langId}|${unit}`;
-  if (!running.has(key)) running.set(key, write(db, langId, unit, place).finally(() => running.delete(key)));
+  if (!running.has(key)) running.set(key, write(db, langId, unit, place, soon).finally(() => running.delete(key)));
   return running.get(key)!;
 }
 
@@ -49,7 +49,7 @@ function read(db: Db, langId: number, unit: number): GrammarLesson | null {
   return row ? { ...JSON.parse(row.body), unit, title: row.title, done: !!row.done } : null;
 }
 
-async function write(db: Db, langId: number, unit: number, place: { band: number; index: number; label: string; about: string }): Promise<GrammarLesson> {
+async function write(db: Db, langId: number, unit: number, place: { band: number; index: number; label: string; about: string }, soon: string[]): Promise<GrammarLesson> {
   const lang = getLanguage(db, langId);
   const [topic, stress] = topicFor(lang.code, place.band, place.index).split(' | ');
   const had = db.all('SELECT title FROM grammar WHERE lang_id = ? ORDER BY unit', langId).map((r) => r.title);
@@ -66,7 +66,7 @@ async function write(db: Db, langId: number, unit: number, place: { band: number
     }),
     prompt: `Write one short grammar lesson about ${lang.name} for a speaker of ${lang.native}.
 
-${learnerProfile(db, lang)}
+${learnerProfile(db, lang, soon)}
 
 TOPIC: ${topic ? `${topic}. ${stress ?? ''}` : `Choose the most useful point that a learner at ${place.label || 'this level'} still needs.`}
 ALREADY TAUGHT: ${had.join(' / ') || '(none)'}

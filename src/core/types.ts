@@ -205,6 +205,8 @@ export interface ProviderStatus {
   subscription: boolean;
   detail: string;
   path: string;
+  /** The model that answers. */
+  model: string;
 }
 
 export interface DictEntry {

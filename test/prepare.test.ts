@@ -53,17 +53,55 @@ test('lessons, sentences and texts are made ahead of time, saved, and not made t
   assert.deepEqual(asked(), first);
 });
 
-test('the daily limit stops the background work', async () => {
+test('a unit is always finished, and the daily limit holds back only extras', async () => {
   const { call, db, at, asked } = await ready();
-  await call('PUT', '/api/settings', { stockLimit: '2' });
-  await call('POST', `${at}/prepare`);
-  await settled(db);
-  assert.equal(asked().length, 2);
-  assert.deepEqual((await call('GET', '/api/state')).budget, { used: 2, limit: 2 });
   await call('PUT', '/api/settings', { stockLimit: '0' });
   await call('POST', `${at}/prepare`);
   await settled(db);
-  assert.equal(asked().length, 2);
+  assert.equal(asked().length, 0, 'never means never');
+  await call('PUT', '/api/settings', { stockLimit: '2' });
+  await call('POST', `${at}/prepare`);
+  await settled(db);
+  assert.deepEqual(asked().sort(), ['grammar', 'listening', 'texts', 'texts', 'web']);
+  const { units, preparing } = await call('GET', `${at}/ready`);
+  assert.equal(preparing, false);
+  assert.equal(units.length, 1);
+  assert.ok(units[0].parts.filter((p: any) => p.name !== 'Sound').every((p: any) => p.done === p.total), JSON.stringify(units));
+  // Everything was read and heard, but the limit is used up.
+  db.run('UPDATE texts SET opened = 1');
+  await call('POST', `${at}/prepare`);
+  await settled(db);
+  assert.equal(asked().length, 5);
+});
+
+test('the next unit is made when two lessons are left, with its words waiting outside the cards', async () => {
+  const { call, db, at, asked } = await ready();
+  const finish = async (number: number) => {
+    const { words } = await call('POST', `${at}/lesson`, { number });
+    await call('POST', `${at}/lesson/done`, { words: words.map((w: any) => w.id) });
+    await settled(db);
+  };
+  await finish(1);
+  await finish(2);
+  assert.equal((await call('GET', `${at}/ready`)).units.length, 1);
+  assert.equal(asked().filter((k) => k === 'grammar').length, 1);
+  await finish(3);
+  const { units } = await call('GET', `${at}/ready`);
+  assert.deepEqual(units.map((u: any) => u.unit), [1, 2]);
+  assert.equal(asked().filter((k) => k === 'grammar').length, 2);
+  const counts = (await call('GET', `${at}/home`)).counts;
+  assert.equal(counts.unknown, 0, 'words made ahead do not count yet');
+  assert.equal(db.get("SELECT COUNT(*) AS n FROM words WHERE kind = 'word'")!.n, 80);
+
+  // Sounds are listed until they are kept.
+  const [first] = await call('GET', `${at}/ahead`);
+  assert.ok(first.word && first.reading);
+  await call('PUT', `/api/clip?lang=zh&verified=1&text=${encodeURIComponent(`${first.text} [${first.reading}]`)}`, new Uint8Array(100));
+  assert.notEqual((await call('GET', `${at}/ahead`))[0].text, first.text);
+
+  // Choosing a level brings waiting words in as known.
+  await call('POST', `${at}/level`, { band: 0 });
+  assert.equal(db.get('SELECT COUNT(*) AS n FROM words WHERE assumed = 1 AND prepared = 1')!.n, 0);
 });
 
 test('steps on the path open after their lesson, and can be skipped or done later', async () => {

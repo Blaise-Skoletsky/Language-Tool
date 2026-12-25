@@ -23,7 +23,7 @@ import { attachPicture, ensureAudio, fetchPicture, findRecording, mediaPath, que
 import { setAlikeRoot } from './options.ts';
 import { placementResult, placementTest } from './placement.ts';
 import { deleteLink, findTexts, finishText, getText, listLinks, listTexts, lookUp, openText, pasteText, writeQuestions, writeText } from './reading.ts';
-import { budget, lessonFinished, preparing, topUp } from './stock.ts';
+import { budget, preparing, soundsAhead, topUp, unitsReady } from './stock.ts';
 import { nextCard, review, start, stats, syncSkills, undo } from './scheduler.ts';
 import { chatReply, chatTurns, judge, listChats, startChat } from './tutor.ts';
 import type { Side } from './types.ts';
@@ -260,7 +260,6 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
     'POST /api/languages/:id/lesson': ({ id, body }) => openLesson(db, opts.root, id, Number(body.number)),
     'POST /api/languages/:id/lesson/done': ({ id, body }) => {
       const out = finishLesson(db, id, body.words);
-      if (out.coins) lessonFinished(db, id);
       topUp(db, opts.root, id);
       return out;
     },
@@ -297,12 +296,8 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
       return listenSet(db, id);
     },
     'POST /api/languages/:id/heard': ({ id, body }) => (markHeard(db, (body.ids as unknown[]).map(Number)), topUp(db, opts.root, id), {}),
-    // The next sentences to be heard, so the page can make their voices in quiet moments.
-    'GET /api/languages/:id/ahead': ({ id }) => {
-      // The first lines of the next text too, so that reading aloud starts at once.
-      const text = db.get('SELECT id FROM texts WHERE lang_id = ? AND opened = 0 AND finished IS NULL ORDER BY id DESC LIMIT 1', id);
-      return [...listenSet(db, id, 16).filter((i) => !i.audio).map((i) => i.text), ...(text ? getText(db, text.id).sentences.slice(0, 4).map((s) => s.text) : [])];
-    },
+    'GET /api/languages/:id/ahead': ({ id }) => soundsAhead(db, id),
+    'GET /api/languages/:id/ready': ({ id }) => unitsReady(db, id),
     'POST /api/languages/:id/pay': ({ id, body }) => ({ coins: body.reason === 'listen' ? pay(db, id, 'listen') : 0 }),
     'GET /api/shop': () => ({ items: SHOP, ...wallet(db) }),
     'POST /api/shop': ({ body }) => buy(db, String(body.id)),

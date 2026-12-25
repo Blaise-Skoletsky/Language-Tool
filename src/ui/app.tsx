@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Sound } from '../core/stock.ts';
 import type { StepKind } from '../core/lessons.ts';
 import type { DictEntry, Language, StudyCard } from '../core/types.ts';
 import { get, post, put, type AppState, type Home } from './api.ts';
@@ -120,7 +121,7 @@ export function App() {
     localStorage.setItem(key, today);
   }, [langId]);
 
-  // Whenever nothing else is open, the next lesson, texts, sentences and voices are made ready.
+  // Whenever nothing else is open, the unit with all its sounds is made ready.
   const idle = !!langId && !welcome && !adding && !focus && page !== 'listen' && page !== 'draw';
   useEffect(() => {
     if (!idle) return;
@@ -128,8 +129,17 @@ export function App() {
     const t = setTimeout(async () => {
       await post(`/languages/${langId}/prepare`).catch(() => {});
       if (!live || !lang || !speechReady(lang.code)) return;
-      const texts = await get<string[]>(`/languages/${langId}/ahead`).catch(() => []);
-      if (live) texts.forEach((text) => clip(text, lang).catch(() => {}));
+      const tried = new Set<string>();
+      while (live) {
+        const sounds = (await get<Sound[]>(`/languages/${langId}/ahead`).catch(() => [])).filter((s) => !tried.has(s.text));
+        for (const s of sounds) {
+          if (!live) return;
+          tried.add(s.text);
+          await clip(s.text, lang, s).catch(() => {});
+        }
+        // More may arrive while the unit is being written.
+        if (!sounds.length) await new Promise((r) => setTimeout(r, 10_000));
+      }
     }, 1500);
     return () => {
       live = false;

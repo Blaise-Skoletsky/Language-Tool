@@ -30,6 +30,7 @@ export function AiChoice() {
               {!s ? <span className="small soft">Checking</span> : (
                 <span className="small" style={{ color: s.signedIn && s.subscription ? 'var(--right)' : 'var(--reading)' }}>{s.detail}</span>
               )}
+              {s?.installed && <span className="small soft">Model: {s.model}</span>}
               {s && !s.installed && <a className="small" href={names[p][2]} target="_blank" rel="noreferrer">How to install it</a>}
               {s?.installed && !(s.signedIn && s.subscription) && (
                 <button className="btn" onClick={() => run(async () => {
@@ -92,13 +93,13 @@ export function Settings() {
         <h2>AI</h2>
         <AiChoice />
         <label className="row wrap">Prepare lessons, texts and listening in the background
-          <select value={s.stockLimit || '10'} onChange={(e) => save({ stockLimit: e.target.value })} style={{ width: 270 }}><option value="0">Never</option><option value="5">Up to 5 AI requests a day</option><option value="10">Up to 10 AI requests a day</option><option value="25">Up to 25 AI requests a day</option></select>
+          <select value={s.stockLimit || '10'} onChange={(e) => save({ stockLimit: e.target.value })} style={{ width: 270 }}><option value="0">Never</option><option value="5">Whole units, few extras</option><option value="10">Whole units, some extras</option><option value="25">Whole units, many extras</option></select>
         </label>
-        <p className="small soft">{state.budget.used} used today. One request makes up to 3 texts, 16 sentences or a whole lesson. Everything is saved on this computer and never made twice.</p>
+        <p className="small soft">{state.budget.used} AI requests today. A unit takes about 5 to 8, once: its words, grammar, 16 sentences, 6 texts and a search for real ones. The next unit is made when you have two lessons left. Extras fill gaps between units, and stop at {state.settings.stockLimit || 10} requests a day. Everything is saved on this computer.</p>
         <details className="wide">
           <summary className="soft">Advanced</summary>
           <div className="grid2" style={{ paddingTop: 14 }}>
-            {([['claudeModel', 'Claude model', 'sonnet'], ['codexModel', 'Codex model', 'Codex default'], ['claudePath', 'Where Claude Code is installed', 'Found automatically'], ['codexPath', 'Where Codex is installed', 'Found automatically']] as const).map(([key, label, hint]) => (
+            {([['claudeModel', 'Claude model', 'Newest Sonnet'], ['codexModel', 'Codex model', 'Newest Sol'], ['claudePath', 'Where Claude Code is installed', 'Found automatically'], ['codexPath', 'Where Codex is installed', 'Found automatically']] as const).map(([key, label, hint]) => (
               <label key={key} className="field">{label}<input type="text" defaultValue={s[key]} placeholder={hint} onBlur={(e) => e.target.value !== s[key] && save({ [key]: e.target.value.trim() })} /></label>
             ))}
           </div>

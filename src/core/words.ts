@@ -194,7 +194,7 @@ export function editWord(db: Db, id: number, input: Partial<NewWord>): Word {
 
 /** Marks a word as known without testing it, or starts it over. */
 export function assume(db: Db, id: number, known: boolean): void {
-  if (known) db.run("UPDATE words SET assumed = 1, stage = 'known' WHERE id = ?", id);
+  if (known) db.run("UPDATE words SET assumed = 1, stage = 'known', suspended = CASE prepared WHEN 1 THEN 0 ELSE suspended END, prepared = 0 WHERE id = ?", id);
   else {
     db.run("UPDATE words SET assumed = 0, stage = 'unknown', started = 0, last_review = 0 WHERE id = ?", id);
     db.run('UPDATE skills SET due = 0, stability = 0, difficulty = 0, state = 0, steps = 0, scheduled_days = 0, reps = 0, lapses = 0, last_review = 0 WHERE word_id = ?', id);
@@ -214,7 +214,7 @@ export function restart(db: Db, langId: number): void {
     db.run('DELETE FROM words WHERE lang_id = ? AND assumed = 1 AND id NOT IN (SELECT word_id FROM deck_words)', langId);
     for (const w of db.all('SELECT id FROM words WHERE lang_id = ?', langId)) assume(db, w.id, false);
     db.run('DELETE FROM reviews WHERE word_id IN (SELECT id FROM words WHERE lang_id = ?)', langId);
-    for (const table of ['checkpoints', 'chats', 'texts', 'links', 'steps', 'drawings', 'writings']) db.run(`DELETE FROM ${table} WHERE lang_id = ?`, langId);
+    for (const table of ['checkpoints', 'chats', 'texts', 'links', 'steps', 'drawings', 'writings', 'unit_stock']) db.run(`DELETE FROM ${table} WHERE lang_id = ?`, langId);
     // Sentences the app wrote for listening fitted the old level.
     db.run("DELETE FROM words WHERE lang_id = ? AND kind = 'sentence' AND suspended = 1 AND id NOT IN (SELECT word_id FROM deck_words)", langId);
     db.run('UPDATE words SET heard = 0 WHERE lang_id = ?', langId);

@@ -65,10 +65,10 @@ export async function writeText(db: Db, langId: number, topic: string, length: n
 }
 
 /** Writes one or more texts with a single question to the AI, which uses less of the learner's plan than one question each. */
-export async function writeTexts(db: Db, langId: number, topic: string, length: number, count: number, now = Date.now()): Promise<number[]> {
+export async function writeTexts(db: Db, langId: number, topic: string, length: number, count: number, now = Date.now(), soon: string[] = []): Promise<number[]> {
   const lang = getLanguage(db, langId);
   const n = Math.max(40, Math.min(500, Math.round(length) || 120));
-  const targets = [...sampleWords(db, langId, 'learning', 12, 'w.last_review'), ...sampleWords(db, langId, 'unknown', 5, 'w.id')].map((r) => String(r.term));
+  const targets = soon.length ? soon.slice(0, 40) : [...sampleWords(db, langId, 'learning', 12, 'w.last_review'), ...sampleWords(db, langId, 'unknown', 5, 'w.id')].map((r) => String(r.term));
   const had = db.all('SELECT title FROM texts WHERE lang_id = ? ORDER BY id DESC LIMIT 25', langId).map((r) => r.title);
   const { texts } = await ask<{ texts: Draft[] }>(db, {
     schema: obj({
@@ -81,7 +81,7 @@ export async function writeTexts(db: Db, langId: number, topic: string, length: 
     }),
     prompt: `Write ${count === 1 ? 'one text' : `${count} separate texts`} for a learner of ${lang.name} to read.
 
-${learnerProfile(db, lang)}
+${learnerProfile(db, lang, soon)}
 
 TOPIC: ${topic.trim().slice(0, 500) || `Something interesting to an adult: a small story, a surprising fact, or a scene from daily life.${count > 1 ? ' Give each text a different subject and kind.' : ''}`}
 LENGTH: about ${n} words${count > 1 ? ' each' : ''}.

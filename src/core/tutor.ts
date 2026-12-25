@@ -25,7 +25,7 @@ function difficultyNote(offset: number): string {
 }
 
 /** Describes the learner to the AI. Every mode uses this, so they share one picture of what is known. */
-export function learnerProfile(db: Db, lang: Language): string {
+export function learnerProfile(db: Db, lang: Language, soon: string[] = []): string {
   const c = stageCounts(db, lang.id);
   const level = currentLevel(db, lang);
   const list = wordList(lang.code);
@@ -40,7 +40,7 @@ ${difficultyNote(lang.offset)}
 Words known well (${c.known} in all, sample): ${terms(sampleWords(db, lang.id, 'known', 350))}
 Words fairly confident (${c.confident} in all, sample): ${terms(sampleWords(db, lang.id, 'confident', 200))}
 Words just started (${c.learning} in all, sample): ${terms(sampleWords(db, lang.id, 'learning', 100, 'w.last_review'))}
-Words in their list but not started: ${terms(sampleWords(db, lang.id, 'unknown', 40, 'w.id'))}${first}`;
+Words in their list but not started: ${terms(sampleWords(db, lang.id, 'unknown', 40, 'w.id'))}${soon.length ? `\nWords of the unit this is for. The learner will have met them by then, so count them as started: ${soon.join(', ')}` : ''}${first}`;
 }
 
 const glossSchema = obj({

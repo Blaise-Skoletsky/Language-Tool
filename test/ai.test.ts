@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { failure, readEvents, subscriptionEnv } from '../src/core/ai/cli.ts';
+import { failure, readEvents, subscriptionEnv, newestSol } from '../src/core/ai/cli.ts';
 import { isRecordingOf, readCommons, readTatoeba } from '../src/core/media.ts';
 import { bestSentence, contains } from '../src/core/decks.ts';
 import { setDataRoot } from '../src/core/lists.ts';
@@ -146,4 +146,23 @@ test('an article keeps its paragraphs and loses the menus', () => {
   assert.match(title, /Le chat/);
   assert.ok(paragraphs.includes(p.trim()) && paragraphs.includes('Il dort') && paragraphs.includes('le soir.'));
   assert.ok(!paragraphs.some((x) => /Cookies|Accueil|x\(\)/.test(x)));
+});
+
+test('the newest models are used unless one was set by hand', async () => {
+  const catalog = JSON.stringify({ models: [{ slug: 'gpt-6.3-astra' }, { slug: 'gpt-6.2-sol', visibility: 'list' }, { slug: 'gpt-6.10-sol' }, { slug: 'gpt-7-sol', visibility: 'hide' }, { slug: 'gpt-6-luna' }] });
+  assert.equal(newestSol(catalog), 'gpt-6.10-sol');
+  assert.equal(newestSol('no list'), '');
+  const { call, lang, dir } = await setup('fr', 'codex', `
+if (args[0] === 'debug') { console.log(${JSON.stringify(catalog)}); process.exit(0); }
+require('fs').writeFileSync(__dirname + '/args.json', JSON.stringify(args));
+require('fs').writeFileSync(args[args.indexOf('--output-last-message') + 1], JSON.stringify({ surface: 'a', base: 'a', reading: '', meaning: 'b' }));`);
+  const used = async () => {
+    await call('POST', `/api/languages/${lang.id}/lookup`, { surface: 'a', sentence: 'a' });
+    const args = JSON.parse(readFileSync(join(dir, 'args.json'), 'utf8'));
+    assert.ok(args.includes('model_reasoning_effort=low'));
+    return args[args.indexOf('--model') + 1];
+  };
+  assert.equal(await used(), 'gpt-6.10-sol');
+  await call('PUT', '/api/settings', { codexModel: 'gpt-6-luna' });
+  assert.equal(await used(), 'gpt-6-luna');
 });

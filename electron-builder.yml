@@ -8,8 +8,8 @@ files:
   - data/lists/**
   - data/starters/**
   - data/dict/**
-  - data/topics.json
-  - data/labels.txt
+  - data/*.{json,txt}
+  - "!data/zh-fixes.txt" # Only the script that builds the lists reads it.
   - { from: node_modules/hanzi-writer-data, to: data/strokes, filter: ['*.json', '!all.json', '!package.json', 'ARPHICPL.TXT'] }
   - skills/**
   - package.json

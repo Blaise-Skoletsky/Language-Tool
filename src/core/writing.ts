@@ -44,7 +44,7 @@ export const needsQuestions = (db: Db, langId: number): boolean =>
   writingOpen(db, langId) && db.get("SELECT COUNT(*) AS n FROM writings WHERE lang_id = ? AND answer = ''", langId)!.n < READY;
 
 /** Writes six questions, for days of practice from one request. */
-export async function askQuestions(db: Db, langId: number, about = ''): Promise<void> {
+export async function askQuestions(db: Db, langId: number, about = '', soon: string[] = []): Promise<void> {
   const lang = getLanguage(db, langId);
   const goal = writingGoal(db, langId);
   const had = db.all('SELECT question FROM writings WHERE lang_id = ? ORDER BY id DESC LIMIT 40', langId).map((r) => r.question);
@@ -53,7 +53,7 @@ export async function askQuestions(db: Db, langId: number, about = ''): Promise<
     schema: obj({ questions: list(obj({ question: str(`In ${lang.name}`), reading: str('Reading (pinyin with tone marks, kana, or romanization), or empty for Latin script'), translation: str(`In ${lang.native}`) })) }),
     prompt: `Write 6 questions in ${lang.name} for a writing exercise. The learner answers each one in writing, in ${lang.name}, with about ${goal} ${goal === 1 ? 'sentence' : 'sentences'}.
 
-${learnerProfile(db, lang)}
+${learnerProfile(db, lang, soon)}
 
 - Each can be answered well with words the learner has started, in ${goal === 1 ? 'one short sentence' : `${goal} sentences`}.
 - ${goal <= 2 ? 'Ask about simple facts, likes and daily life.' : goal <= 6 ? 'Ask for a small description, a plan, a story from their life, or a reason.' : 'Ask for a story, a comparison, an opinion with reasons, a letter, or an explanation.'}

@@ -60,16 +60,16 @@ export function listenSet(db: Db, langId: number, count = 8): ListenItem[] {
 }
 
 /** Asks the AI for fresh sentences at the learner's level when their own cards have too few. */
-export async function writeListening(db: Db, langId: number, about = ''): Promise<number> {
+export async function writeListening(db: Db, langId: number, about = '', soon: string[] = []): Promise<number> {
   const lang = getLanguage(db, langId);
-  const targets = [...sampleWords(db, langId, 'learning', 10, 'w.last_review'), ...sampleWords(db, langId, 'confident', 6)].map((r) => r.term);
+  const targets = soon.length ? soon : [...sampleWords(db, langId, 'learning', 10, 'w.last_review'), ...sampleWords(db, langId, 'confident', 6)].map((r) => r.term);
   const had = db.all("SELECT term FROM words WHERE lang_id = ? AND kind = 'sentence' ORDER BY id DESC LIMIT 40", langId).map((r) => r.term);
   const { sentences } = await ask<{ sentences: { text: string; reading: string; translation: string }[] }>(db, {
     quick: true,
     schema: obj({ sentences: list(obj({ text: str(`In ${lang.name}`), reading: str('Reading (pinyin with tone marks, kana, or romanization), or empty for Latin script'), translation: str(`In ${lang.native}`) })) }),
     prompt: `Write 16 short sentences in ${lang.name} for a listening exercise. They will be read aloud.
 
-${learnerProfile(db, lang)}
+${learnerProfile(db, lang, soon)}
 
 - ALREADY USED, so write different ones: ${had.join(' / ') || '(none)'}
 - Each is something people really say, 3 to 10 words long, and different from the others.

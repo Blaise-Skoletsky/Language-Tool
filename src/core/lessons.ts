@@ -178,7 +178,7 @@ export function path(db: Db, langId: number, all = false): { units: PathUnit[]; 
 }
 
 const ORDER: [StepKind, number][] = [['draw', 1], ['listen', 2], ['grammar', 3], ['read', 4], ['talk', 5], ['write', 5]];
-const WRITE_FROM = 3; // Writing joins in once two units of words are there to write with.
+export const WRITE_FROM = 3; // Writing joins in once two units of words are there to write with.
 
 export function markStep(db: Db, langId: number, unit: number, kind: string, state: string): void {
   if (!ORDER.some(([k]) => k === kind) || !['done', 'skipped'].includes(state)) throw new UserError('Unknown step.');
@@ -186,26 +186,37 @@ export function markStep(db: Db, langId: number, unit: number, kind: string, sta
   db.run("INSERT INTO steps VALUES (?, ?, ?, ?) ON CONFLICT (lang_id, unit, kind) DO UPDATE SET state = excluded.state WHERE steps.state <> 'done'", langId, unit, kind, state);
 }
 
-/** Describes the words of the next lesson ahead of time. They stay out of the cards until the lesson is opened. */
-export async function prepareLesson(db: Db, root: string, langId: number, number: number): Promise<void> {
+const BATCH = 25; // Words described with one request.
+
+export const unitWords = (db: Db, lang: Language, unit: number): ListWord[] => lessonWords(db, lang).slice((unit - 1) * PER_UNIT, unit * PER_UNIT).flat();
+
+/** Words of a unit that still need a meaning or an example, in the order of its lessons. */
+export const bareWords = (db: Db, lang: Language, unit: number): ListWord[] => unitWords(db, lang, unit).filter((w) => (!w.meaning || !w.example) && !findWord(db, lang, w.term));
+
+/** Marks words that wait for their lesson. They stay out of the cards until it is opened. */
+const wait = (db: Db, id: number) => db.run('UPDATE words SET prepared = 1, suspended = 1 WHERE id = ? AND started = 0 AND assumed = 0 AND id NOT IN (SELECT word_id FROM deck_words)', id);
+
+/** Puts the words of a unit that the list describes in full into the word base, so that their sounds can be fetched. */
+export function placeWords(db: Db, lang: Language, unit: number): void {
+  const fresh = unitWords(db, lang, unit).filter((w) => w.meaning && w.example && !findWord(db, lang, w.term));
+  const ids = db.tx(() => fresh.map((w) => addListWord(db, lang, w).id));
+  db.tx(() => ids.forEach((id) => wait(db, id)));
+  if (ids.length) queueMedia(db, ids);
+}
+
+/** Describes the next words of a unit ahead of time. */
+export async function prepareWords(db: Db, root: string, langId: number, unit: number): Promise<void> {
   const lang = getLanguage(db, langId);
-  const words = lessonWords(db, lang)[number - 1] ?? [];
-  const missing = words.filter((w) => !findWord(db, lang, w.term));
-  const bare = missing.filter((w) => !w.meaning || !w.example);
+  const bare = bareWords(db, lang, unit).slice(0, BATCH);
   if (!bare.length) return;
   await describeWords(db, root, lang, bare, null);
   db.tx(() => {
     for (const w of bare) {
       const made = findWord(db, lang, w.term);
-      if (made) db.run("UPDATE words SET prepared = 1, suspended = 1 WHERE id = ? AND started = 0 AND assumed = 0 AND id NOT IN (SELECT word_id FROM deck_words)", made.id);
+      if (made) wait(db, made.id);
       else if (!w.meaning) db.run('INSERT INTO skipped VALUES (?, ?) ON CONFLICT DO NOTHING', langId, keyOf(w.term, lang.code));
     }
   });
-}
-
-export function needsDescribing(db: Db, langId: number, number: number): boolean {
-  const lang = getLanguage(db, langId);
-  return (lessonWords(db, lang)[number - 1] ?? []).some((w) => (!w.meaning || !w.example) && !findWord(db, lang, w.term));
 }
 
 /** Gets a lesson's words ready. Lists without meanings need the AI for this. */

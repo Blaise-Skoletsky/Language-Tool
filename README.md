@@ -30,7 +30,9 @@ The first lessons, flashcards, Anki decks, drawing and the Chinese dictionary wo
 
 ## How it uses your subscription
 
-The app makes the next lesson, about five texts and at least ten sentences ready in the background, and saves them, so nothing is made twice. One AI request makes several at once. Background work stops at 10 requests a day, which you can change or turn off in Settings.
+The app makes the whole unit you are on ready in the background: its words with examples, the grammar lesson, listening sentences, texts with questions, writing questions and all their sounds. When you have two lessons left, it makes the next unit too. Everything is saved, so nothing is made twice, and the lesson path shows how far it has got. A unit takes about 5 to 8 AI requests, once. Extras between units stop at 10 requests a day. You can change this or turn it off in Settings.
+
+It uses the newest Sonnet with Claude Code and the newest Sol with Codex, unless you name another model in Settings.
 
 ## Pronunciation
 

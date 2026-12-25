@@ -1,10 +1,12 @@
-import { Fragment } from 'react';
+import { Fragment, useEffect } from 'react';
 import type { PathStep, PathUnit, StepKind } from '../../core/lessons.ts';
 import { get, post } from '../api.ts';
 import { glyphs, STAGE_HUE, STAGES, useApp, useLoad, tag } from '../context.ts';
 import { T, useLabels } from '../label.tsx';
 import { Icon, type IconName } from '../icons.tsx';
 import { hueOf, Ring } from '../parts.tsx';
+import { speechReady } from '../speech.ts';
+import type { UnitReady } from '../../core/stock.ts';
 import type { StudyCard } from '../../core/types.ts';
 
 const SIDES = ['written', 'reading', 'meaning', 'sound', 'picture'] as const;
@@ -34,6 +36,12 @@ export function Today() {
   const { lang, home, focus, go, version, run, refresh, startStep } = useApp();
   const { data: next } = useLoad(() => get<StudyCard | { done: true }>(`/languages/${lang.id}/next`), [lang.id, version]);
   const { data: trail } = useLoad(() => (home?.hasLists ? get<{ units: PathUnit[]; current: number; total: number }>(`/languages/${lang.id}/path`) : Promise.resolve(null)), [lang.id, version, home?.hasLists]);
+  const { data: stock, again } = useLoad(() => (home?.hasLists ? get<Stock>(`/languages/${lang.id}/ready`) : Promise.resolve(null)), [lang.id, version, home?.hasLists]);
+  useEffect(() => {
+    if (!stock || (!stock.preparing && stock.units.every((u) => parts(u, lang.code).every((p) => p.done >= p.total)))) return;
+    const t = setTimeout(again, 4000);
+    return () => clearTimeout(t);
+  }, [stock]);
   if (!home) return null;
   const counts = next && !('done' in next) ? next.counts : null;
   const due = counts ? counts.fresh + counts.learning + counts.review : 0;
@@ -68,7 +76,7 @@ export function Today() {
       </section>
       <div className="today">
         <section>
-          {trail ? trail.units.map((u) => <Unit key={u.number} unit={u} />) : !home.hasLists && (
+          {trail ? trail.units.map((u) => <Unit key={u.number} unit={u} stock={stock} />) : !home.hasLists && (
             <div className="panel stack"><h2>No lesson path for {lang.name} yet</h2><p className="soft">Everything else works. Make a deck and your words will drive listening, talking and reading.</p><button className="btn" onClick={() => go('cards')}><T>Make a deck</T></button></div>
           )}
         </section>
@@ -147,7 +155,36 @@ function Road({ stops }: { stops: { x: number; height: number }[] }) {
   );
 }
 
-function Unit({ unit }: { unit: PathUnit }) {
+interface Stock {
+  units: UnitReady[];
+  preparing: boolean;
+  problem: string;
+}
+
+/** Without the speech download the app makes no sounds of its own, so none are missing. */
+const parts = (u: UnitReady, code: string) => u.parts.filter((p) => p.name !== 'Sound' || speechReady(code));
+
+/** How much of a unit is saved on this computer. */
+function Ready({ unit, stock }: { unit: number; stock: Stock | null }) {
+  const { lang } = useApp();
+  const own = stock?.units.find((u) => u.unit === unit);
+  if (!stock || !own) return null;
+  const all = parts(own, lang.code);
+  if (all.every((p) => p.done >= p.total)) return <p className="ready small soft"><Icon name="check" /> <T>All of it is ready</T></p>;
+  return (
+    <div className="ready small soft">
+      <span><T>Getting this unit ready</T></span>
+      {all.map((p) => (
+        <span key={p.name} className={p.done >= p.total ? 'has' : ''}>
+          {p.done >= p.total && <Icon name="check" />}<T>{p.name}</T>{p.done < p.total && p.total > 2 && ` ${p.done}/${p.total}`}
+        </span>
+      ))}
+      {stock.problem && !stock.preparing && <span className="error">{stock.problem}</span>}
+    </div>
+  );
+}
+
+function Unit({ unit, stock }: { unit: PathUnit; stock: Stock | null }) {
   const { lang, focus } = useApp();
   const side = unit.number % 2 ? 1 : -1;
   const lean = (i: number) => side * -SWAY[i];
@@ -160,6 +197,7 @@ function Unit({ unit }: { unit: PathUnit }) {
   return (
     <div className="unit">
       <div className="unit-head"><h2>{unit.title ? <T>{unit.title}</T> : <T n={unit.number}>{'Unit {n}'}</T>}</h2><span className="soft">{unit.title && <><T n={unit.number}>{'Unit {n}'}</T>, </>}{unit.band}</span></div>
+      <Ready unit={unit.number} stock={stock} />
       <div className="trail">
         <Road stops={stops} />
         {unit.lessons.map((l, i) => (

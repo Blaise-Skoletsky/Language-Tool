@@ -224,3 +224,6 @@ Free time | 休息 时间 | Temps libre | temps, libre
 News and society | 新闻 和 社会 | Actualité et société | actualité, société
 Science and technology | 科学 和 技术 | Science et technologie | science, technologie
 Words of this app | 这 个 软件 的 词 | Les mots de l’appli | mot
+Words | 词 | Mots | mot
+Getting this unit ready | 正在 准备 | En préparation | préparation
+All of it is ready | 都 准备 好 了 | Tout est prêt | tout, être, prêt

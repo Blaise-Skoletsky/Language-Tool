@@ -99,6 +99,11 @@ CREATE TABLE IF NOT EXISTS drawings (
   last INTEGER NOT NULL, best INTEGER NOT NULL, times INTEGER NOT NULL, days INTEGER NOT NULL, due INTEGER NOT NULL,
   PRIMARY KEY (lang_id, char)
 );
+-- What was made for each unit of the path, so that nothing is asked for twice.
+CREATE TABLE IF NOT EXISTS unit_stock (
+  lang_id INTEGER NOT NULL REFERENCES languages(id) ON DELETE CASCADE, unit INTEGER NOT NULL, kind TEXT NOT NULL,
+  times INTEGER NOT NULL, PRIMARY KEY (lang_id, unit, kind)
+);
 -- The app's own text for languages without a file of labels.
 CREATE TABLE IF NOT EXISTS ui_labels (
   lang_id INTEGER NOT NULL REFERENCES languages(id) ON DELETE CASCADE, english TEXT NOT NULL, text TEXT NOT NULL,
