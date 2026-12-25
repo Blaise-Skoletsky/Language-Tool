@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { groupByTopic } from '../src/core/lessons.ts';
 import { wordList, type ListWord } from '../src/core/lists.ts';
@@ -34,5 +34,8 @@ test('the topics file fits the word lists', () => {
     assert.ok(topics[code], `${code} has no topics`);
     assert.ok(wordList(code)!.words.some((w) => w.topic));
   }
-  assert.ok(existsSync('electron-builder.yml') && readFileSync('electron-builder.yml', 'utf8').includes('data/topics.json'));
+  // The installer takes data files by pattern, so a new one can't be left out.
+  const packed = readFileSync('electron-builder.yml', 'utf8');
+  assert.ok(packed.includes('data/*.{json,txt}'));
+  for (const f of readdirSync('data', { withFileTypes: true })) assert.ok(f.isDirectory() ? packed.includes(`data/${f.name}/**`) : /\.(json|txt)$/.test(f.name), f.name);
 });
