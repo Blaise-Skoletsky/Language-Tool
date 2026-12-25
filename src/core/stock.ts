@@ -21,6 +21,7 @@ const TEXT_REQUESTS = 2; // For each unit, with BATCH texts each.
 const BATCH = 3;
 const SENTENCES = 10; // Unheard sentences to keep ready between units.
 const FEW_TEXTS = 2;
+const READABLE = 0.6; // The share of known words a text from the web needs to be put on the shelf unasked.
 export const DAILY = 10; // Extras stop after this many requests a day. Units do not, or one could stay half made.
 const MOST = 40; // Nothing goes past this in a day, whatever goes wrong.
 
@@ -78,15 +79,17 @@ function unitNeed(db: Db, root: string, langId: number, u: PathUnit): Need | nul
   const { about } = u.place;
   const need = (kind: Kind, run: () => Promise<unknown>): Need => ({ kind, unit: u.number, run });
   const words = u.lessons.flatMap((l) => l.words);
+  // Texts about using an app would be help pages.
+  const reading = u.topic === 'app' ? '' : about;
   // One more try than needed, for words the AI left out.
   if (bareWords(db, lang, u.number).length && times(db, langId, u.number, 'words') < Math.ceil(words.length / 25) + 1) return need('words', () => prepareWords(db, root, langId, u.number));
   if (!db.get('SELECT 1 AS x FROM grammar WHERE lang_id = ? AND unit = ?', langId, u.number)) return need('grammar', () => openGrammar(db, langId, u.number, u.place, words));
   if (!times(db, langId, u.number, 'listening')) return need('listening', () => writeListening(db, langId, about, words));
   if (times(db, langId, u.number, 'texts') < TEXT_REQUESTS) {
-    return need('texts', () => writeTexts(db, langId, about && `Something about ${about} that interests an adult. Give each text a different kind: a small story, a surprising fact, a scene from daily life.`, 90, BATCH, Date.now(), words));
+    return need('texts', () => writeTexts(db, langId, reading && `Something about ${reading} that interests an adult. Give each text a different kind: a small story, a surprising fact, a scene from daily life.`, 90, BATCH, Date.now(), words));
   }
   if (u.number >= WRITE_FROM && !times(db, langId, u.number, 'writing')) return need('writing', () => askQuestions(db, langId, about, words));
-  if (!times(db, langId, u.number, 'web')) return need('web', () => findTexts(db, langId, about));
+  if (!times(db, langId, u.number, 'web')) return need('web', () => findTexts(db, langId, reading, Date.now(), READABLE));
   return null;
 }
 

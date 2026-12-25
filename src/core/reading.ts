@@ -178,7 +178,7 @@ async function readPage(raw: string): Promise<Article | null> {
   return null;
 }
 
-export async function findTexts(db: Db, langId: number, topic: string, now = Date.now()): Promise<FoundText[]> {
+export async function findTexts(db: Db, langId: number, topic: string, now = Date.now(), least = 0): Promise<FoundText[]> {
   const lang = getLanguage(db, langId);
   const had = db.all('SELECT url FROM links WHERE lang_id = ? ORDER BY id DESC LIMIT 40', langId).map((r) => r.url);
   const { texts } = await ask<{ texts: { title: string; url: string; source: string; why: string }[] }>(db, {
@@ -192,7 +192,7 @@ TOPIC: ${topic.trim().slice(0, 500) || 'Anything interesting to an adult.'}
 
 ALREADY FOUND, so look for others: ${had.join(' ') || '(none)'}
 
-Find up to 8 pages. Prefer pages that show the whole text without scripts, sign-up or a PDF. Each must be free to read without an account, be written in ${lang.name}, and be one specific article, story or graded reader, not a home page or a list. For a beginner prefer graded readers, children's stories and easy-news sites. Give only addresses that you saw in search results. Never guess an address.`,
+Find up to 8 pages. Prefer pages that show the whole text without scripts, sign-up or a PDF. Each must be free to read without an account, be written in ${lang.name}, and be one specific article, story or graded reader, not a home page, a list, a help page, a manual or an advertisement. For a beginner prefer graded readers, children's stories and easy-news sites. Give only addresses that you saw in search results. Never guess an address.`,
   });
   const index = new WordIndex(db, lang);
   const checked = await Promise.all(
@@ -217,7 +217,7 @@ Find up to 8 pages. Prefer pages that show the whole text without scripts, sign-
   db.tx(() => {
     for (const { url, link, paragraphs } of checked) {
       db.run('INSERT INTO links (lang_id, url, body, created) VALUES (?, ?, ?, ?) ON CONFLICT (lang_id, url) DO UPDATE SET body = excluded.body, created = excluded.created', langId, url, JSON.stringify(link), now);
-      if (!paragraphs.length || db.get('SELECT 1 AS x FROM texts WHERE lang_id = ? AND url = ?', langId, url)) continue;
+      if (!paragraphs.length || (link.coverage ?? 0) < least || db.get('SELECT 1 AS x FROM texts WHERE lang_id = ? AND url = ?', langId, url)) continue;
       const sentences = paragraphs.flatMap((p) => sentencesOf(p, lang.code).map((s, i, all) => ({ text: s, translation: '', ...(i === all.length - 1 ? { end: true } : {}) })));
       save(db, langId, link.title, sentences, { url, now });
     }
