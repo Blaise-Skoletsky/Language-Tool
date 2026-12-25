@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { creditSpoken, dayStart, nextCard, review, start, undo } from '../src/core/scheduler.ts';
+import { creditUsed, dayStart, nextCard, review, start, undo } from '../src/core/scheduler.ts';
 import { chooseLevel, currentLevel, getLanguage, getWord, missed } from '../src/core/words.ts';
 import type { StudyCard } from '../src/core/types.ts';
 import { app } from './helpers.ts';
@@ -84,12 +84,12 @@ test('new words stop at the daily limit', async () => {
 
 test('talking credits a word at most once a day', async () => {
   const { db, id } = await withWord();
-  assert.equal(creditSpoken(db, id, T0), false);
+  assert.equal(creditUsed(db, id, 'meaning', 'talk', T0), false);
   start(db, id, 'meaning', T0);
   review(db, id, 'meaning', 4, 'cards', T0 + MIN);
-  assert.equal(creditSpoken(db, id, T0 + 2 * MIN), false);
-  assert.equal(creditSpoken(db, id, T0 + 3 * DAY), true);
-  assert.equal(creditSpoken(db, id, T0 + 3 * DAY + MIN), false);
+  assert.equal(creditUsed(db, id, 'meaning', 'talk', T0 + 2 * MIN), false);
+  assert.equal(creditUsed(db, id, 'meaning', 'talk', T0 + 3 * DAY), true);
+  assert.equal(creditUsed(db, id, 'meaning', 'talk', T0 + 3 * DAY + MIN), false);
 });
 
 test('a chosen level sets what is known, and can be lowered again', async () => {

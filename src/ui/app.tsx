@@ -1,22 +1,41 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Language, StudyCard } from '../core/types.ts';
-import { get, put, type AppState, type Home } from './api.ts';
+import type { Sound } from '../core/stock.ts';
+import type { StepKind } from '../core/lessons.ts';
+import type { DictEntry, Language, StudyCard } from '../core/types.ts';
+import { get, post, put, type AppState, type Home } from './api.ts';
 import { Context, type AppContext, type Focus, type Page } from './context.ts';
+import { LanguageSwitch, T } from './label.tsx';
 import { Icon, type IconName } from './icons.tsx';
 import { Burst, Waiting } from './parts.tsx';
-import { chime, effects, speech, stopSound } from './speech.ts';
+import { chime, clip, effects, speech, speechReady, stopSound } from './speech.ts';
 import { Cards } from './pages/cards.tsx';
+import { Dictionary, Entry } from './pages/dictionary.tsx';
+import { Draw } from './pages/draw.tsx';
+import { Grammar } from './pages/grammar.tsx';
 import { Checkpoint, Lesson } from './pages/lesson.tsx';
 import { Listen } from './pages/listen.tsx';
 import { Read } from './pages/read.tsx';
 import { Settings, Shop } from './pages/settings.tsx';
-import { PickLanguage, Placement, Welcome } from './pages/setup.tsx';
+import { Placement } from './pages/placement.tsx';
+import { PickLanguage, Welcome } from './pages/setup.tsx';
 import { Study } from './pages/study.tsx';
 import { Talk } from './pages/talk.tsx';
+import { Write } from './pages/write.tsx';
 import { Today } from './pages/today.tsx';
-import { Words } from './pages/words.tsx';
 
-const NAV: [Page, string, IconName][] = [['today', 'Today', 'today'], ['cards', 'Cards', 'cards'], ['talk', 'Talk', 'talk'], ['read', 'Read', 'read'], ['words', 'Words', 'words']];
+const EXTRA: [Page, string, IconName][] = [['cards', 'Cards', 'cards'], ['listen', 'Listen', 'listen'], ['draw', 'Draw', 'draw'], ['talk', 'Talk', 'talk'], ['write', 'Write', 'write'], ['read', 'Read', 'read']];
+
+/** Labels that changed over since the last look. The first look only takes note. */
+function newLabels(langId: number, home: Home): string[] {
+  const key = `labels-${langId}`;
+  const before = localStorage.getItem(key);
+  const ready = Object.entries(home.labels).filter(([, l]) => l[2]).map(([english]) => english);
+  localStorage.setItem(key, JSON.stringify(ready));
+  if (before === null) return [];
+  const had = new Set<string>(JSON.parse(before));
+  // Long texts would not fit in the message.
+  return ready.filter((e) => !had.has(e) && e.length < 30 && !e.includes('{'));
+}
 
 interface Reward {
   id: number;
@@ -29,10 +48,15 @@ export function App() {
   const [home, setHome] = useState<Home | null>(null);
   const [version, setVersion] = useState(0);
   const [page, setPage] = useState<Page>('today');
+  const [drawing, setDrawing] = useState('');
+  /** The page was opened as a step of the roadmap, not for extra practice. */
+  const [onPath, setOnPath] = useState(false);
   const [focus, setFocus] = useState<Focus | null>(null);
   const [adding, setAdding] = useState(false);
   const [welcome, setWelcome] = useState(false);
   const [shop, setShop] = useState(false);
+  const [looked, setLooked] = useState<DictEntry | null>(null);
+  const step = useRef<{ unit: number; kind: StepKind } | null>(null);
   const [fatal, setFatal] = useState('');
   const [toasts, setToasts] = useState<{ id: number; text: string; bad?: boolean }[]>([]);
   const [rewards, setRewards] = useState<Reward[]>([]);
@@ -41,6 +65,8 @@ export function App() {
 
   const lang = state?.languages.find((l) => String(l.id) === state.settings.language) ?? state?.languages[0];
   const langId = lang?.id;
+  const languageName = useRef('');
+  languageName.current = lang?.name.replace(/ \(.*/, '') ?? '';
 
   const reload = useCallback(async () => {
     const s = await get<AppState>('/state');
@@ -74,6 +100,8 @@ export function App() {
       const h = await get<Home>(`/languages/${langId}/home`);
       setHome(h);
       setVersion((v) => v + 1);
+      const fresh = newLabels(langId, h);
+      if (fresh.length) toast(`Now in ${languageName.current}: ${fresh.slice(0, 5).join(', ')}${fresh.length > 5 ? ` and ${fresh.length - 5} more` : ''}.`);
       if (h.levelUp) {
         reward(200, true);
         toast(`You reached ${h.levelUp}!`);
@@ -96,6 +124,38 @@ export function App() {
     localStorage.setItem(key, today);
   }, [langId]);
 
+  // While the level is being tested nobody knows yet which unit to write.
+  const testing = focus?.kind === 'placement';
+  // The unit is written as soon as the language is on screen, whatever is open.
+  useEffect(() => {
+    if (langId && !welcome && !adding && !testing) post(`/languages/${langId}/prepare`).catch(() => {});
+  }, [langId, welcome, adding, !focus, testing]);
+
+  // Whenever nothing else is open, all its sounds are made.
+  const idle = !!langId && !welcome && !adding && !focus && page !== 'listen' && page !== 'draw';
+  useEffect(() => {
+    if (!idle) return;
+    let live = true;
+    const t = setTimeout(async () => {
+      if (!live || !lang || !speechReady(lang.code)) return;
+      const tried = new Set<string>();
+      while (live) {
+        const sounds = (await get<Sound[]>(`/languages/${langId}/ahead`).catch(() => [])).filter((s) => !tried.has(s.text));
+        for (const s of sounds) {
+          if (!live) return;
+          tried.add(s.text);
+          await clip(s.text, lang, s).catch(() => {});
+        }
+        // More may arrive while the unit is being written.
+        if (!sounds.length) await new Promise((r) => setTimeout(r, 10_000));
+      }
+    }, 1500);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [idle, langId]);
+
   // While a deck is being made, its progress is fetched every two seconds.
   const working = home?.jobs.some((j) => j.state === 'running');
   useEffect(() => {
@@ -115,8 +175,29 @@ export function App() {
   };
   if (!lang || adding) return <PickLanguage state={state} onAdded={added} onClose={lang ? () => setAdding(false) : undefined} />;
 
-  const go = (p: Page) => (stopSound(), setPage(p));
-  const ctx: AppContext = { state, lang, home, version, refresh, reload, go, focus: setFocus, toast, run, reward };
+  const canDraw = lang.code === 'zh' || lang.code === 'yue';
+  const go = (p: Page) => (stopSound(), setDrawing(''), setOnPath(false), setPage(p));
+  const draw = (text: string) => (go('draw'), setFocus(null), setLooked(null), setDrawing(text));
+  const shown = page === 'draw' && !canDraw ? 'today' : page;
+  const startStep = (unit: number, kind: StepKind) => {
+    step.current = { unit, kind };
+    if (kind === 'grammar') setFocus({ kind, unit });
+    else {
+      go(kind);
+      setOnPath(true);
+    }
+  };
+  const finishStep = (kind: StepKind) => {
+    const s = step.current;
+    if (s?.kind !== kind) return;
+    step.current = null;
+    run(async () => {
+      await post(`/languages/${lang.id}/step`, { unit: s.unit, kind, state: 'done' });
+      await refresh();
+    });
+  };
+  const openWord = (term: string) => setLooked({ term, traditional: '', reading: '', meaning: '', level: '', wordId: null, source: '' });
+  const ctx: AppContext = { state, lang, home, version, refresh, reload, go, draw, focus: setFocus, toast, run, reward, startStep, finishStep, openWord, addLanguage: () => setAdding(true) };
   return (
     <Context.Provider value={ctx}>
       {welcome ? (home ? <Welcome onDone={() => setWelcome(false)} /> : <div className="setup"><Waiting>Opening</Waiting></div>) : (
@@ -127,12 +208,14 @@ export function App() {
               const language = e.target.value;
               run(async () => (await put('/settings', { language }), await reload()));
             }}>
-              {state.languages.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+              {state.languages.map((l) => <option key={l.id} value={l.id}>{l.name.replace(/ \(.*/, '')}</option>)}
               <option value="add">Add a language</option>
             </select>
-            {NAV.slice(0, 2).map((n) => <NavButton key={n[0]} item={n} page={page} go={go} />)}
-            <button className="nav" onClick={() => setFocus({ kind: 'listen' })}><Icon name="listen" /><span>Listen</span></button>
-            {NAV.slice(2).map((n) => <NavButton key={n[0]} item={n} page={page} go={go} />)}
+            <NavButton item={['today', 'Roadmap', 'today']} page={onPath ? 'today' : shown} go={go} main />
+            <div className="extra">
+              <h2><T>Extra practice</T></h2>
+              {EXTRA.filter((n) => n[0] === 'draw' ? canDraw : n[0] === 'write' ? home?.writing : true).map((n) => <NavButton key={n[0]} item={n} page={onPath ? 'today' : shown} go={go} />)}
+            </div>
             <div className="foot">
               {home && (
                 <div className="purse" style={{ padding: '6px 8px', flexWrap: 'wrap', gap: '6px 14px' }}>
@@ -140,19 +223,23 @@ export function App() {
                   <button onClick={() => setShop(true)} title="Spend coins"><span className="coin" />{home.wallet.coins}</button>
                 </div>
               )}
-              <NavButton item={['settings', 'Settings', 'settings']} page={page} go={go} />
+              <LanguageSwitch />
+              <NavButton item={['dictionary', 'Dictionary', 'dictionary']} page={shown} go={go} />
+              <NavButton item={['settings', 'Settings', 'settings']} page={shown} go={go} />
             </div>
           </nav>
-          <div className="stage" key={`${page}-${lang.id}`}>
-            {!home && page !== 'settings' ? <div className="page"><Waiting>Opening</Waiting></div> : { today: <Today />, cards: <Cards />, talk: <Talk />, read: <Read />, words: <Words />, settings: <Settings /> }[page]}
+          <div className="stage" key={`${shown}-${drawing}-${lang.id}`}>
+            {onPath && <button className="btn bare back" onClick={() => go('today')}><T>Back to the roadmap</T></button>}
+            {!home && shown !== 'settings' ? <div className="page"><Waiting>Opening</Waiting></div> : { today: <Today />, cards: <Cards />, listen: <Listen />, draw: <Draw text={drawing} />, talk: <Talk />, write: <Write />, read: <Read />, dictionary: <Dictionary />, settings: <Settings /> }[shown]}
           </div>
         </div>
       )}
       {focus?.kind === 'cards' && <Study key={`cards-${focus.deck}`} deck={focus.deck} daily={focus.daily} />}
       {focus?.kind === 'lesson' && <Lesson key={focus.number} number={focus.number} />}
       {focus?.kind === 'checkpoint' && <Checkpoint key={focus.number} number={focus.number} />}
-      {focus?.kind === 'listen' && <Listen />}
+      {focus?.kind === 'grammar' && <Grammar key={focus.unit} unit={focus.unit} />}
       {focus?.kind === 'placement' && <Placement />}
+      {looked && <Entry entry={looked} onClose={() => setLooked(null)} />}
       {shop && <Shop onClose={() => setShop(false)} />}
       {rewards.map((r) => <div key={r.id}>{r.big && <Burst count={60} y="35%" />}{r.coins > 0 && <div className="fly"><span className="coin" style={{ width: 30, height: 30 }} />+{r.coins}</div>}</div>)}
       <div className="toasts" role="status">{toasts.map((t) => <div key={t.id} className={`toast ${t.bad ? 'bad' : ''}`}>{t.text}</div>)}</div>
@@ -160,6 +247,6 @@ export function App() {
   );
 }
 
-function NavButton({ item: [id, name, icon], page, go }: { item: [Page, string, IconName]; page: Page; go: (p: Page) => void }) {
-  return <button className="nav" aria-current={page === id ? 'page' : undefined} onClick={() => go(id)}><Icon name={icon} /><span>{name}</span></button>;
+function NavButton({ item: [id, name, icon], page, go, main }: { main?: boolean; item: [Page, string, IconName]; page: Page; go: (p: Page) => void }) {
+  return <button className={`nav ${main ? 'main' : ''}`} aria-current={page === id ? 'page' : undefined} onClick={() => go(id)}><Icon name={icon} /><span><T>{name}</T></span></button>;
 }

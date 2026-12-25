@@ -1,15 +1,17 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import type { StepKind } from '../core/lessons.ts';
 import type { Language, Side } from '../core/types.ts';
+import { inScript } from '../shared/hanzi.ts';
 import type { AppState, Home } from './api.ts';
 
-export type Page = 'today' | 'cards' | 'talk' | 'read' | 'words' | 'settings';
+export type Page = 'today' | 'cards' | 'listen' | 'draw' | 'talk' | 'write' | 'read' | 'dictionary' | 'settings';
 
 /** Screens that take over the window until they are finished or closed. */
 export type Focus =
   | { kind: 'cards'; deck?: number; daily?: boolean }
   | { kind: 'lesson'; number: number }
   | { kind: 'checkpoint'; number: number }
-  | { kind: 'listen' }
+  | { kind: 'grammar'; unit: number }
   | { kind: 'placement' };
 
 export interface AppContext {
@@ -21,15 +23,29 @@ export interface AppContext {
   refresh: () => Promise<void>;
   reload: () => Promise<void>;
   go: (page: Page) => void;
+  /** Opens the drawing page with the characters of one word. */
+  draw: (text: string) => void;
   focus: (f: Focus | null) => void;
   toast: (text: string, bad?: boolean) => void;
   /** Runs an action and shows its error, if any. */
   run: <T>(action: () => Promise<T>) => Promise<T | undefined>;
+  addLanguage: () => void;
+  /** Shows a word in the dictionary, over whatever is open. */
+  openWord: (term: string) => void;
+  /** Opens a part of a unit. It is ticked off when that activity is finished. */
+  startStep: (unit: number, kind: StepKind) => void;
+  finishStep: (kind: StepKind) => void;
   reward: (coins: number, big?: boolean) => void;
 }
 
 export const Context = createContext<AppContext>(null!);
 export const useApp = () => useContext(Context);
+
+/** Marks text for the right font. */
+export const tag = (lang: Language): string => (lang.code === 'zh' ? (lang.script === 'traditional' ? 'zh-Hant' : 'zh') : lang.code);
+
+/** Chinese in the characters the learner chose. Other languages stay as they are. */
+export const glyphs = (lang: Language, text: string): string => (lang.code === 'zh' ? inScript(text, lang.script) : text);
 
 const NATIVE = new Intl.DisplayNames(['en'], { type: 'language' });
 

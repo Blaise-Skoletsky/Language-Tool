@@ -1,4 +1,5 @@
-import { pinyin } from 'pinyin-pro';
+import { pinyin } from '../shared/pinyin.ts';
+import { toSimplified } from '../shared/hanzi.ts';
 import type { Verdict } from './types.ts';
 
 export interface Check {
@@ -51,13 +52,52 @@ function fuzzy(heard: string, wanted: string[]): Verdict {
   return best >= 0.6 ? 'close' : 'wrong';
 }
 
+const LATIN = /^[\p{Script=Latin}\p{M}\p{N}\p{P}\s]+$/u;
+const letters = (s: string) => s.normalize('NFD').replace(/[^\p{L}]/gu, '').toLowerCase();
+
+/**
+ * Compares typed pinyin with the right one. Spelling is enough, because many
+ * keyboards have no tone marks. Tones that were typed, as marks or numbers, must be right.
+ */
+function checkPinyin(typed: string, right: string[]): Check | null {
+  // "v" and "u:" are the usual ways to type ü.
+  const plain = (s: string) => letters(s.normalize('NFC').toLowerCase().replace(/[üǖǘǚǜ]|u:/g, 'v'));
+  const loose = (s: string) => plain(s).replace(/v/g, 'u');
+  const tones = (s: string) => {
+    const marks = [...s.normalize('NFD')].flatMap((c) => ({ '\u0304': 1, '\u0301': 2, '\u030c': 3, '\u0300': 4 })[c] ?? (/[1-4]/.test(c) ? Number(c) : []));
+    return marks.join('');
+  };
+  const hit = right.find((r) => plain(r) === plain(typed)) ?? right.find((r) => loose(r) === loose(typed));
+  if (!hit) return null;
+  const ok = !tones(typed) || tones(typed) === tones(hit);
+  return { verdict: ok ? 'correct' : 'close', heard: typed.trim(), note: ok ? (typed.trim() === hit ? '' : `With tones: ${hit.replace(/ (?=\p{P})/gu, '')}`) : `The letters are right. The tones are ${hit}.` };
+}
+
+/** Checks an answer from the keyboard. Missing accents are fine, and the note shows the full spelling. */
+export function checkTyped(typed: string, term: string, reading: string, code: string, sentence: boolean): Check {
+  const spoken = () => (sentence ? checkSentence(typed, term, code) : checkWord(typed, term, reading, code));
+  if (!typed.trim()) return { verdict: 'wrong', heard: '', note: 'Type an answer first.' };
+  if (code === 'zh' && LATIN.test(typed)) {
+    const right = [reading, ...(sentence ? [term] : options(term)).map((t) => pinyin(t))].filter(Boolean);
+    const exact = checkPinyin(typed, right);
+    if (exact) return exact;
+    const best = Math.max(...right.map((r) => similarity(letters(typed).replace(/\p{M}/gu, ''), letters(r))));
+    return { verdict: best >= (sentence ? 0.88 : 1) ? 'correct' : best >= 0.7 ? 'close' : 'wrong', heard: typed.trim(), note: '' };
+  }
+  const first = spoken();
+  if (first.verdict === 'correct' || !LATIN.test(typed)) return first;
+  const bare = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/œ/gi, 'oe').replace(/æ/gi, 'ae').replace(/ß/g, 'ss').replace(/ø/gi, 'o').replace(/ł/gi, 'l');
+  const again = sentence ? checkSentence(bare(typed), bare(term), code) : checkWord(bare(typed), bare(term), bare(reading), code);
+  return again.verdict === 'correct' ? { verdict: 'correct', heard: typed.trim(), note: `With accents: ${term}` } : first;
+}
+
 /**
  * Compares a whole spoken sentence. Recognition slips on a word or two, so this is more forgiving.
  * `tones` also compares Mandarin tones, to check the computer voice before a learner copies it.
  */
 export function checkSentence(heardRaw: string, text: string, code: string, tones = false): Check {
   const sound = (s: string) => {
-    if (code === 'zh') return pinyin(digits(norm(s), ZH_NUMBERS).replace(/ /g, ''), { toneType: tones ? 'num' : 'none' });
+    if (code === 'zh') return pinyin(digits(norm(toSimplified(s)), ZH_NUMBERS).replace(/ /g, ''), { toneType: tones ? 'num' : 'none' });
     const n = norm(s).replace(/['-]/g, ' ');
     return code === 'ja' || code === 'yue' || code === 'th' ? hiragana(n.replace(/ /g, '')) : n;
   };
@@ -67,14 +107,25 @@ export function checkSentence(heardRaw: string, text: string, code: string, tone
   return { verdict: s >= 0.88 ? 'correct' : s >= 0.65 ? 'close' : 'wrong', heard: heardRaw.trim(), note: '' };
 }
 
+const ARTICLE = /^(el|la|los|las|le|les|l'|un|una|une|der|die|das|ein|eine|il|lo|i|gli|o|a|os|as|de|het|een|the|an|to) ?(?=\S)/;
+
+/** Everything a learner may say for a word, with and without its article. */
+export function spokenForms(term: string, code: string): string[] {
+  const forms = options(code === 'zh' ? toSimplified(term) : term).filter((f) => f.length < 40);
+  // The last option is the whole text, which nobody says when it lists several.
+  const single = forms.length > 1 ? forms.slice(0, -1) : forms;
+  if (code === 'zh') return single.map((f) => f.replace(/ /g, ''));
+  return [...new Set(single.flatMap((f) => [f, f.replace(ARTICLE, '')]))];
+}
+
 /** Compares what was said with the word itself. */
 export function checkWord(heardRaw: string, term: string, reading: string, code: string): Check {
   let heard = norm(heardRaw);
   if (!heard) return { verdict: 'wrong', heard: heardRaw.trim(), note: 'Nothing was heard. Try again closer to the mic.' };
   const wanted = [...options(term), ...options(reading)];
   if (code === 'zh') {
-    heard = digits(heard, ZH_NUMBERS).replace(/ /g, '');
-    const targets = options(term).map((t) => t.replace(/ /g, ''));
+    heard = digits(toSimplified(heard), ZH_NUMBERS).replace(/ /g, '');
+    const targets = options(toSimplified(term)).map((t) => t.replace(/ /g, ''));
     if (targets.includes(heard)) return { verdict: 'correct', heard: heardRaw.trim(), note: '' };
     // Speech recognition writes a lone syllable as any character with that sound, so compare the sounds.
     const said = pinyin(heard);
@@ -96,8 +147,7 @@ export function checkWord(heardRaw: string, term: string, reading: string, code:
     return { verdict, heard: heardRaw.trim(), note };
   }
   // A learner may say "perro" for "el perro", or the other way round.
-  const article = /^(el|la|los|las|le|les|l'|un|una|une|der|die|das|ein|eine|il|lo|i|gli|o|a|os|as|de|het|een|the|an|to) ?(?=\S)/;
-  const strip = (s: string) => s.replace(article, '');
+  const strip = (s: string) => s.replace(ARTICLE, '');
   return { verdict: fuzzy(strip(heard), wanted.map(strip)), heard: heardRaw.trim(), note: '' };
 }
 

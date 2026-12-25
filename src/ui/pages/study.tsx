@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Rating, Side, StudyCard, Word } from '../../core/types.ts';
 import { get, post } from '../api.ts';
-import { plural, sideName, useApp, useKeys } from '../context.ts';
+import { plural, sideName, useApp, useKeys, tag, glyphs } from '../context.ts';
+import { Meaning, T } from '../label.tsx';
 import { Icon } from '../icons.tsx';
-import { Burst, FocusScreen, hueOf, Picture, SoundButton, Text, VoiceNote, Waiting, warm, WordRing, sayWord } from '../parts.tsx';
+import { Burst, FocusScreen, hueOf, Picture, KnowWord, SoundButton, Text, VoiceNote, Waiting, warm, WordRing, sayWord } from '../parts.tsx';
 import { SayIt, useSaid } from '../say-it.tsx';
 import { chime, stopSound, type VoiceKind } from '../speech.ts';
 
@@ -117,7 +118,7 @@ export function Study({ deck, daily }: { deck?: number; daily?: boolean }) {
           <span><i style={{ background: 'var(--written)' }} />{study.counts.learning}</span>
           <span><i style={{ background: 'var(--meaning)' }} />{study.counts.review}</span>
         </div>
-        <button className="chip" aria-pressed={quiet} onClick={() => setQuiet(!quiet)} title="For when you can’t speak or listen">Quiet</button>
+        <button className="chip" aria-pressed={quiet} onClick={() => setQuiet(!quiet)} title="For when you can’t speak or listen"><T>Quiet</T></button>
         <button className="btn icon-btn" onClick={back} disabled={!count} aria-label="Undo the last answer" title="Undo (Ctrl+Z)"><Icon name="undo" /></button>
       </>
     )}>
@@ -127,34 +128,35 @@ export function Study({ deck, daily }: { deck?: number; daily?: boolean }) {
         <>
           <div key={`${serial}-${turned}`} className={`card ${turned ? 'turned' : ''} ${glow ? 'right' : ''}`}>
             <div className="face">
-              {study.intro ? <span className="cue" style={{ ['--hue' as string]: 'var(--sound)' }}>New word</span>
-                : <span className="cue" style={{ ['--hue' as string]: hueOf(study.prompt) }}>{sideName(lang, study.prompt)}</span>}
+              {study.intro ? <span className="cue" style={{ ['--hue' as string]: 'var(--sound)' }}><T>New word</T></span>
+                : <span className="cue" style={{ ['--hue' as string]: hueOf(study.prompt) }}><T>{sideName(lang, study.prompt)}</T></span>}
               {study.intro || turned ? <Back word={word} prompt={study.intro ? undefined : study.prompt} onPlay={play} voice={voice} /> : <Front word={word} side={study.prompt} onPlay={play} voice={voice} />}
             </div>
           </div>
           {glow && <Burst count={18} y="38%" />}
           {study.intro ? (
             <>
-              <p className="soft">Listen, say it aloud, then carry on. It comes back in a minute.</p>
-              <button className="btn main big" onClick={begin}>Got it</button>
+              <p className="soft"><T>Listen, say it aloud, then carry on. It comes back in a minute.</T></p>
+              <button className="btn main big" onClick={begin}><T>Got it</T></button>
             </>
           ) : (
             <>
               {needMic && <SayIt word={word} parts={parts} said={said} onSaid={setSaid} control={mic} />}
-              {!turned && !needMic && <p className="soft">{quiet ? 'Answer in your head, then check.' : 'Say it aloud, then check.'}</p>}
-              {!turned && <button className={`btn big ${needMic ? '' : 'main'}`} onClick={() => turn()}>Show answer</button>}
+              {!turned && !needMic && <p className="soft"><T>{quiet ? 'Answer in your head, then check.' : 'Say it aloud, then check.'}</T></p>}
+              {!turned && <button className={`btn big ${needMic ? '' : 'main'}`} onClick={() => turn()}><T>Show answer</T></button>}
               {turned && (
                 <div className="rates">
                   {RATES.map(([n, name, hue]) => (
                     <button key={n} className="btn" style={{ ['--hue' as string]: hue }} disabled={n > 2 && !passed} onClick={() => rate(n)} title={n > 2 && !passed ? 'Say every part correctly first' : `Key ${n}`}>
-                      {name}<small>{study.intervals[n]}</small>
+                      <T>{name}</T><small>{study.intervals[n]}</small>
                     </button>
                   ))}
                 </div>
               )}
-              {turned && !passed && <p className="small soft">Say each part correctly to use Good and Easy.</p>}
+              {turned && !passed && <p className="small soft"><T>Say each part correctly to use Good and Easy.</T></p>}
             </>
           )}
+          <KnowWord word={word} onKnown={() => (setCount((n) => n + 1), load())} />
         </>
       )}
     </FocusScreen>
@@ -172,9 +174,9 @@ export function Front({ word, side, onPlay, voice }: { word: Word; side: Side; o
     );
   }
   if (side === 'picture') return <Picture word={word} />;
-  if (side === 'meaning') return <div className={`bigterm ${word.meaning.length > 24 ? 'long' : ''}`} style={{ fontSize: 'clamp(28px, 4vw, 44px)' }}>{word.meaning}</div>;
+  if (side === 'meaning') return <div className={`bigterm ${word.meaning.length > 24 ? 'long' : ''}`} style={{ fontSize: 'clamp(28px, 4vw, 44px)' }}><Meaning word={word} /></div>;
   if (side === 'reading') return <div className="bigterm" style={{ color: 'var(--reading)' }}>{word.reading}</div>;
-  return <div className={`bigterm ${word.kind === 'sentence' ? 'long' : ''}`} lang={lang.code}>{word.term}</div>;
+  return <div className={`bigterm ${word.kind === 'sentence' ? 'long' : ''}`} lang={tag(lang)}>{glyphs(lang, word.term)}</div>;
 }
 
 /** Everything about a word at once. */
@@ -186,7 +188,7 @@ export function Back({ word, prompt, onPlay, voice }: { word: Word; prompt?: Sid
       <Picture word={word} />
       <div>
         <div className="row" style={{ justifyContent: 'center' }}>
-          <div className={`bigterm ${word.kind === 'sentence' ? 'long' : ''}`} style={word.picture || word.emoji ? { fontSize: word.kind === 'sentence' ? 28 : 46 } : undefined} lang={lang.code}>
+          <div className={`bigterm ${word.kind === 'sentence' ? 'long' : ''}`} style={word.picture || word.emoji ? { fontSize: word.kind === 'sentence' ? 28 : 46 } : undefined} lang={tag(lang)}>
             {word.kind === 'sentence' ? <Text text={word.term} marks /> : word.term}
           </div>
           <SoundButton onPlay={(r) => onPlay(r)} />
@@ -194,13 +196,13 @@ export function Back({ word, prompt, onPlay, voice }: { word: Word; prompt?: Sid
         </div>
         {word.reading && <div className="reading">{word.reading}</div>}
       </div>
-      <div className="mean">{word.meaning}</div>
+      <div className="mean"><Meaning word={word} /></div>
       <VoiceNote kind={voice} />
       {(word.example || word.notes) && (
         <div className="facts">
           {word.example && <div style={{ fontSize: 21 }}><Text text={word.example} marks /></div>}
           {word.example && (showExample ? <div className="soft">{word.exampleReading && <div>{word.exampleReading}</div>}{word.exampleMeaning}</div>
-            : (word.exampleMeaning && <button className="btn bare" style={{ justifySelf: 'center' }} onClick={() => setShowExample(true)}>Show what this means</button>))}
+            : (word.exampleMeaning && <button className="btn bare" style={{ justifySelf: 'center' }} onClick={() => setShowExample(true)}><T>Show what this means</T></button>))}
           {word.notes && <p className="small soft" style={{ justifySelf: 'center' }}>{word.notes}</p>}
         </div>
       )}
@@ -210,7 +212,7 @@ export function Back({ word, prompt, onPlay, voice }: { word: Word; prompt?: Sid
 }
 
 function Finished({ done, count, daily, onClose, onReward }: { done: Done; count: number; daily?: boolean; onClose: () => void; onReward: (n: number, big?: boolean) => void }) {
-  const { home, focus } = useApp();
+  const { home, focus, go } = useApp();
   useEffect(() => {
     if (count) onReward(count, true);
   }, []);
@@ -229,8 +231,8 @@ function Finished({ done, count, daily, onClose, onReward }: { done: Done; count
         {done.newLeft && !done.waiting ? `${plural(done.newLeft, 'new word')} left for the coming days.` : ''}
       </p>
       <div className="row wrap" style={{ justifyContent: 'center' }}>
-        <button className={`btn big ${home?.hasLists && daily ? '' : 'main'}`} onClick={onClose}>{daily ? 'See today' : 'Done'}</button>
-        <button className="btn big" onClick={() => focus({ kind: 'listen' })}>Practise listening</button>
+        <button className={`btn big ${home?.hasLists && daily ? '' : 'main'}`} onClick={onClose}><T>{daily ? 'See the roadmap' : 'Done'}</T></button>
+        <button className="btn big" onClick={() => (focus(null), go('listen'))}><T>Practise listening</T></button>
       </div>
     </div>
   );

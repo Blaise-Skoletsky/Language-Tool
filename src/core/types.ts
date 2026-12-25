@@ -13,6 +13,8 @@ export interface Language {
   nativeCode: string;
   offset: number;
   newPerDay: number;
+  /** Which Chinese characters to show. Other languages ignore it. */
+  script: 'simplified' | 'traditional';
   sides: Side[];
 }
 
@@ -33,6 +35,34 @@ export interface SideState {
   due: number;
 }
 
+/** The app's own text: English label to its text and reading in the language being learned, and whether the learner knows its words. */
+export type Labels = Record<string, [text: string, reading: string, ready: boolean]>;
+
+export interface WritingFeedback {
+  /** The answer in the normal script, for one that was typed in pinyin. */
+  written: string;
+  fits: boolean;
+  praise: string;
+  corrected: string;
+  fixes: { wrong: string; right: string; why: string }[];
+  better: string;
+  betterMeaning: string;
+  used: string[];
+}
+
+/** A question to answer in writing, with the answer once there is one. */
+export interface Writing {
+  id: number;
+  question: string;
+  reading: string;
+  translation: string;
+  /** About how many sentences the answer should have. */
+  sentences: number;
+  answer: string;
+  answered: number;
+  feedback: WritingFeedback | null;
+}
+
 export interface Word {
   id: number;
   langId: number;
@@ -44,10 +74,14 @@ export interface Word {
   exampleReading: string;
   exampleMeaning: string;
   notes: string;
+  /** What it means, in the language being learned. Empty until the learner is far enough. */
+  definition: string;
   emoji: string;
   stage: Stage;
   /** Counted as known because of the chosen level, not because it was tested. */
   assumed: boolean;
+  /** The learner said they know it. */
+  claimed: boolean;
   suspended: boolean;
   audio: Media | null;
   picture: Media | null;
@@ -74,7 +108,19 @@ export interface NewWord {
   emoji?: string;
   pictureQuery?: string;
   kind?: 'word' | 'sentence';
+  /** Meanings a learner could take for this one, used as wrong answers. */
+  near?: string[];
 }
+
+/** One answer of a multiple-choice question. Without a term it is only a meaning. */
+export interface Option {
+  term: string;
+  reading: string;
+  meaning: string;
+}
+
+/** Four answers for each way of asking: by ear, by eye, and for the word itself. */
+export type Quiz = Record<'hear' | 'read' | 'find', Option[]>;
 
 export type StageCounts = Record<Stage, number>;
 
@@ -107,12 +153,15 @@ export interface GlossEntry {
 export interface ReadingText {
   id: number;
   title: string;
+  /** Where a text from the web comes from, or empty. */
+  url: string;
   created: number;
   finished: number | null;
   rating: Difficulty | null;
-  sentences: { text: string; translation: string }[];
+  /** `end` marks the last sentence of a paragraph. */
+  sentences: { text: string; translation: string; end?: boolean }[];
   glossary: GlossEntry[];
-  questions: { question: string; answer: string }[];
+  questions: Question[];
 }
 
 export interface Token {
@@ -132,6 +181,10 @@ export interface FoundText {
   /** Share of running words that are in the word base, or null when the page could not be read. */
   coverage: number | null;
   checked: string;
+  /** The copy to read inside the app, or null when the page could not be opened. */
+  textId: number | null;
+  opened: boolean;
+  finished: boolean;
 }
 
 export interface ChatTurn {
@@ -154,6 +207,33 @@ export interface ProviderStatus {
   subscription: boolean;
   detail: string;
   path: string;
+  /** The model that answers. */
+  model: string;
+}
+
+export interface DictEntry {
+  term: string;
+  /** Traditional characters where they differ. */
+  traditional: string;
+  reading: string;
+  meaning: string;
+  level: string;
+  /** The learner's own card for this word. */
+  wordId: number | null;
+  source: string;
+}
+
+export interface Example {
+  text: string;
+  reading: string;
+  translation: string;
+  source: string;
+}
+
+export interface Question {
+  question: string;
+  choices: string[];
+  answer: number;
 }
 
 export interface Job {
@@ -168,10 +248,35 @@ export interface Job {
   deckId: number | null;
 }
 
-export interface QuizItem {
-  term: string;
+/** What a recording of one word is compared with. */
+export interface Expected {
+  /** Every form that counts as right. */
+  want: string[];
+  others: string[];
+}
+
+/** The parts of the level test, in order. `check` asks a few more words before a level is lowered. */
+export type TestStage = 'words' | 'speaking' | 'understanding' | 'writing' | 'check';
+/** Pick a word's meaning, say a word, pick what a sentence means by eye or by ear, or write a sentence. */
+export type TestKind = 'word' | 'say' | 'read' | 'hear' | 'write';
+
+export interface TestItem {
+  kind: TestKind;
+  /** The word or sentence itself, which is never asked twice. */
+  id: string;
+  band: number;
+  text: string;
   reading: string;
+  meaning: string;
   choices: string[];
   answer: number;
+}
+
+export interface TestAnswer {
+  kind: TestKind;
+  id: string;
   band: number;
+  /** `skip` when the answer says nothing about the learner, such as a word the app could not make out. */
+  result: 'right' | 'wrong' | 'skip';
+  meaning?: string;
 }

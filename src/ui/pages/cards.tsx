@@ -4,6 +4,7 @@ import type { Plan } from '../../core/decks.ts';
 import type { Deck, Job } from '../../core/types.ts';
 import { del, post, raw } from '../api.ts';
 import { plural, sideName, useApp } from '../context.ts';
+import { T } from '../label.tsx';
 import { Icon } from '../icons.tsx';
 import { Dialog } from '../parts.tsx';
 
@@ -37,11 +38,11 @@ export function Cards() {
       <MakeDeck />
       <section className="stack">
         <div className="row between wide wrap">
-          <h2>Decks</h2>
+          <h2><T>Decks</T></h2>
           <div className="row">
             <input ref={file} type="file" accept=".apkg,.colpkg" hidden onChange={(e) => (open(e.target.files?.[0]), (e.target.value = ''))} />
-            <button className="btn" onClick={() => file.current?.click()} disabled={reading}>{reading ? <span className="spin" /> : <Icon name="plus" />} Import from Anki</button>
-            <button className="btn main" onClick={() => focus({ kind: 'cards' })}>Study everything</button>
+            <button className="btn" onClick={() => file.current?.click()} disabled={reading}>{reading ? <span className="spin" /> : <Icon name="plus" />} <T>Import from Anki</T></button>
+            <button className="btn main" onClick={() => focus({ kind: 'cards' })}><T>Study everything</T></button>
           </div>
         </div>
         {home.decks.length === 0 && <p className="empty">No decks yet. Ask for one above, or drop an Anki file (.apkg) here.</p>}
@@ -50,8 +51,8 @@ export function Cards() {
             <li key={d.id}>
               <div className="grow"><h3>{d.name.replaceAll('::', ' / ')}</h3><span className="soft small">{plural(d.words, 'card')}{d.fresh ? `, ${d.fresh.toLocaleString('en')} not started` : ''}</span></div>
               {d.due > 0 && <span className="small" style={{ color: 'var(--meaning)' }}>{d.due} due</span>}
-              <button className="btn" onClick={() => focus({ kind: 'cards', deck: d.id })}>Study</button>
-              <button className="btn bare" onClick={() => save(d)}>Export</button>
+              <button className="btn" onClick={() => focus({ kind: 'cards', deck: d.id })}><T>Study</T></button>
+              <button className="btn bare" onClick={() => save(d)}><T>Export</T></button>
               <button className="btn icon-btn" aria-label={`Delete ${d.name}`} title="Delete deck" onClick={() => setRemoving(d)}><Icon name="trash" /></button>
             </li>
           ))}
@@ -92,13 +93,13 @@ function MakeDeck() {
   ] : [];
   return (
     <section className="stack">
-      <h1>What do you want to learn?</h1>
+      <h1><T>What do you want to learn?</T></h1>
       <form className="stack wide" onSubmit={(e) => (e.preventDefault(), request.trim() && make({ request }))}>
         <textarea value={request} onChange={(e) => setRequest(e.target.value)} aria-label="Describe a deck" placeholder={lang.code === 'zh' ? 'Example: 40 sentences for ordering food in Beijing, using HSK 2 words' : 'Example: 40 sentences for ordering in a café, using common words'}
           onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), request.trim() && make({ request }))} />
         <div className="row wrap wide between">
           <div className="row wrap" style={{ gap: 8 }}>{quick.map(([name, preset]) => <button type="button" key={name} className="chip" onClick={() => make({ preset })}>{name}</button>)}</div>
-          <button className="btn main" disabled={!request.trim()}>Make deck</button>
+          <button className="btn main" disabled={!request.trim()}><T>Make deck</T></button>
         </div>
       </form>
       <Jobs />
@@ -120,8 +121,8 @@ function Jobs() {
               <><div className="bar"><i style={{ width: `${j.total ? Math.max(3, (100 * j.done) / j.total) : 3}%` }} /></div><span className="small soft">{j.step}{j.total ? `, ${j.done} of ${j.total}` : ''}</span></>
             ) : <span className={`small ${j.state === 'failed' ? 'error' : 'soft'}`}>{j.message}</span>}
           </div>
-          {j.state === 'done' && j.deckId && <button className="btn main" onClick={() => focus({ kind: 'cards', deck: j.deckId! })}>Study</button>}
-          <button className="btn bare" onClick={() => run(async () => (await del(`/jobs/${j.id}`), await refresh()))}>{j.state === 'running' ? 'Stop' : 'Dismiss'}</button>
+          {j.state === 'done' && j.deckId && <button className="btn main" onClick={() => focus({ kind: 'cards', deck: j.deckId! })}><T>Study</T></button>}
+          <button className="btn bare" onClick={() => run(async () => (await del(`/jobs/${j.id}`), await refresh()))}><T>{j.state === 'running' ? 'Stop' : 'Dismiss'}</T></button>
         </li>
       ))}
     </ul>

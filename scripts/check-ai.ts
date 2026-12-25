@@ -1,12 +1,13 @@
 // Sends one real request of each kind through the signed-in Claude Code or Codex and prints the replies.
 // Uses an empty data folder that it deletes afterwards. Usage: npm run check:ai claude zh
+// A third word picks the checks with that word in their name: npm run check:ai claude zh writing
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { createApp } from '../src/core/api.ts';
 
-const [provider = 'claude', code = 'zh'] = process.argv.slice(2);
+const [provider = 'claude', code = 'zh', only = ''] = process.argv.slice(2);
 const root = resolve(import.meta.dirname, '..');
 const dataDir = mkdtempSync(join(tmpdir(), 'language-tool-ai-'));
 const { handle, db } = createApp({ dataDir, root, uiDir: dataDir });
@@ -19,6 +20,7 @@ async function call(method: string, path: string, body?: unknown): Promise<any> 
 }
 let failed = 0;
 async function check(name: string, run: () => Promise<unknown>): Promise<void> {
+  if (!name.includes(only)) return;
   const from = Date.now();
   try {
     const out = await run();
@@ -31,7 +33,7 @@ async function check(name: string, run: () => Promise<unknown>): Promise<void> {
 
 const status = (await call('GET', '/ai/status'))[provider];
 console.log(provider, status.detail);
-await call('PUT', '/settings', { provider });
+await call('PUT', '/settings', { provider, stockLimit: '0' }); // Only the requests below are made.
 const lang = await call('POST', '/languages', { code, nativeCode: 'en' });
 const { words } = await call('POST', `/languages/${lang.id}/lesson`, { number: 1 });
 await call('POST', `/languages/${lang.id}/lesson/done`, { words: words.map((w: any) => w.id) });
@@ -43,6 +45,16 @@ await check('conversation', async () => {
   return (await call('POST', `/chats/${chat.id}`, { message: code === 'zh' ? '我喝想茶' : 'Je veux un eau', spoken: false })).turns;
 });
 await check('write a text', async () => (await call('POST', `/languages/${lang.id}/texts`, { topic: 'a cat', length: 60 })).text);
+await check('grammar lesson', () => call('POST', `/languages/${lang.id}/grammar`, { unit: 1 }));
+await check('listening sentences', async () => (await call('POST', `/languages/${lang.id}/listen`)).map((i: any) => [i.text, i.reading, i.translation]));
+await check('writing exercise', async () => {
+  await call('POST', `/languages/${lang.id}/level`, { band: 0 });
+  const { next } = await call('POST', `/languages/${lang.id}/writing`);
+  const { writing } = await call('POST', `/writing/${next[0].id}`, { answer: code === 'zh' ? 'wo hen xihuan he cha yi bei' : 'Je aime boire une café' });
+  return { questions: next.map((q: any) => [q.question, q.translation]), writing };
+});
+await check('dictionary question', () => call('POST', `/languages/${lang.id}/dictionary/ask`, { q: 'umbrella' }));
+await check('example sentences', () => call('POST', `/languages/${lang.id}/dictionary/examples`, { term: words[2].term, meaning: words[2].meaning }));
 await check('make a deck', async () => {
   await call('POST', `/languages/${lang.id}/decks/generate`, { request: '5 words for ordering coffee' });
   for (let i = 0; i < 180; i++) {

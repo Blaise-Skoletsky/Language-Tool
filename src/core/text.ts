@@ -1,3 +1,4 @@
+import { toSimplified } from '../shared/hanzi.ts';
 import { Db } from './db.ts';
 import { keyOf, wordList } from './lists.ts';
 import { norm } from './match.ts';
@@ -68,7 +69,16 @@ function split(text: string, own: (w: string) => boolean, list: Set<string>): st
 
 /** Splits text into words, preferring the glossary's and the learner's own words over the built-in splitter. */
 export function tokenize(text: string, lang: Language, index: WordIndex, glossary: GlossEntry[] = []): Token[] {
-  const gloss = new Map(glossary.map((g) => [norm(g.surface), g]));
+  if (lang.code === 'zh') {
+    // Words are found in simplified characters. Each token then gets back the characters of the text.
+    const plain = toSimplified(text);
+    if (plain !== text && [...plain].length === [...text].length) {
+      const own = [...text];
+      let at = 0;
+      return tokenize(plain, lang, index, glossary).map((t) => ({ ...t, text: own.slice(at, (at += [...t.text].length)).join('') }));
+    }
+  }
+  const gloss = new Map(glossary.map((g) => [norm(lang.code === 'zh' ? toSimplified(g.surface) : g.surface), g]));
   const token = (t: string, word: boolean): Token => {
     const g = word ? gloss.get(norm(t)) ?? null : null;
     const known = word ? index.find(t) ?? (g ? index.find(g.base) : null) : null;

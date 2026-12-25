@@ -79,3 +79,44 @@ livre | book | 📖 | Ce livre est long. | This book is long. | un livre (mascul
 chien | dog | 🐕 | Le chien dort. | The dog is sleeping. | un chien (masculine)
 chat | cat | 🐈 | Le chat est sur le lit. | The cat is on the bed. | un chat (masculine)
 lit | bed | 🛏️ | Je vais au lit. | I am going to bed. | un lit (masculine)
+# The app's own words, so that its buttons and labels can switch to French early
+commencer | to start; to begin |  | Le film commence à neuf heures. | The film starts at nine o'clock. | 
+continuer | to continue; to go on |  | On continue demain. | We'll continue tomorrow. | 
+suivant | next; following |  | Au suivant ! | Next, please! | Feminine: suivante
+passer | to pass; to skip; to spend (time) |  | Je passe cette question. | I'm skipping this question. | passer un test means to take a test.
+leçon | lesson |  | La leçon est courte. | The lesson is short. | une leçon (feminine)
+carte | card; map |  | Regarde cette carte. | Look at this card. | une carte (feminine)
+mot | word |  | Je ne comprends pas ce mot. | I don't understand this word. | un mot (masculine)
+nouveau | new |  | J'ai un nouveau travail. | I have a new job. | Feminine: nouvelle
+écouter | to listen |  | J'écoute de la musique. | I am listening to music. | 
+lire | to read |  | J'aime lire le soir. | I like reading in the evening. | 
+écrire | to write |  | J'écris à ma mère. | I am writing to my mother. | 
+étudier | to study |  | Elle étudie le français. | She studies French. | 
+répéter | to repeat |  | Tu peux répéter ? | Can you repeat that? | 
+question | question |  | J'ai une question. | I have a question. | une question (feminine)
+réponse | answer |  | C'est la bonne réponse. | That is the right answer. | une réponse (feminine)
+phrase | sentence |  | Cette phrase est longue. | This sentence is long. | une phrase (feminine)
+dictionnaire | dictionary |  | Je cherche dans le dictionnaire. | I am looking in the dictionary. | un dictionnaire (masculine)
+paramètre | setting |  | Ouvre les paramètres. | Open the settings. | un paramètre (masculine), usually plural for an app
+langue | language; tongue |  | Le français est une belle langue. | French is a beautiful language. | une langue (feminine)
+niveau | level |  | Quel est ton niveau ? | What is your level? | un niveau (masculine)
+texte | text |  | Lis ce texte. | Read this text. | un texte (masculine)
+son | sound; his, her |  | J'entends un son. | I hear a sound. | un son (masculine). Before a noun, son also means his or her.
+image | picture |  | C'est une belle image. | It is a beautiful picture. | une image (feminine)
+grammaire | grammar |  | La grammaire est importante. | Grammar is important. | la grammaire (feminine)
+facile | easy |  | C'est facile ! | It's easy! | 
+difficile | difficult; hard |  | Ce mot est difficile. | This word is difficult. | 
+trop | too; too much |  | C'est trop cher. | It's too expensive. | 
+bien | well; good |  | Tu parles bien. | You speak well. | 
+encore | again; still; more |  | Encore une fois ! | One more time! | 
+correct | correct; right |  | Ta réponse est correcte. | Your answer is correct. | 
+montrer | to show |  | Montre-moi la photo. | Show me the photo. | 
+fermer | to close |  | Ferme la porte. | Close the door. | 
+ouvrir | to open |  | J'ouvre la fenêtre. | I am opening the window. | 
+arrêter | to stop |  | Arrête la musique. | Stop the music. | 
+finir | to finish |  | Je finis à cinq heures. | I finish at five o'clock. | 
+chercher | to look for |  | Je cherche mes clés. | I am looking for my keys. | 
+garder | to keep |  | Je garde ce livre. | I am keeping this book. | 
+supprimer | to delete |  | Je supprime la photo. | I am deleting the photo. | 
+essayer | to try |  | Je veux essayer. | I want to try. | 
+aide | help |  | Merci pour ton aide. | Thank you for your help. | l'aide (feminine)

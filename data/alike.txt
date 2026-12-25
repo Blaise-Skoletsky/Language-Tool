@@ -1,0 +1,381 @@
+# Meanings that are easy to mix up. They make the wrong answers of a multiple-choice question
+# close to the right one, in every language, because they go by the meaning.
+#
+#   a | b | c     One set. Any of these may stand beside another as a wrong answer.
+#   a ; b         Says the same, so the two are never offered together.
+#   ~ a | b       In a sentence, one can also take the place of another and still make sense.
+#   = a | b       Too close, or the same word in some languages. Never offered together.
+
+# Time
+yesterday | today | tomorrow | last week | next week | this evening ; tonight | the day after tomorrow | the day before yesterday
+~ in the morning | in the afternoon | in the evening | at night | at noon
+morning ; early morning ; in the morning | afternoon ; in the afternoon | evening ; in the evening | night ; at night | noon ; midday | midnight | daytime ; during the day
+last year | this year | next year | last month | next month
+~ today | tomorrow | this evening ; tonight | next week | next month | next year
+~ yesterday | last week | last month | last year
+~ Monday | Tuesday | Wednesday | Thursday | Friday | Saturday | Sunday
+~ January | February | March | April | June | July | August | September | October | November | December
+~ spring | summer | autumn | winter
+second | minute | hour | day | week | month | year | century | moment
+~ minutes | hours | days | weeks | months | years
+now ; at present ; at the moment | later ; afterwards | soon | before ; earlier | then | just now | already | not yet
+~ always | often ; frequently | sometimes ; now and then | never | usually
+early | late | on time | too late
+past ; the past | present | future ; the future
+time | date | birthday | holiday | weekend
+clock | watch ; wristwatch | calendar | alarm clock
+
+# Numbers and amounts
+~ two | three | four | five | six | seven | eight | nine | ten
+zero | one | two | three | four | five | six | seven | eight | nine | ten
+twenty | thirty | forty | fifty | sixty | seventy | eighty | ninety
+hundred | thousand | ten thousand | million | billion
+first | second | third | last
+half | quarter | whole | double
+all ; every ; everything | some ; a few ; several | many ; much | few | none ; nothing | enough
+more | less | most | least | equal
+number | amount | size | price | age
+plus | minus | times
+
+# People and family
+I ; me | you | he ; him | she ; her | it | we ; us | they ; them
+my | your | his | our | their
+~ father ; dad ; daddy ; papa | mother ; mum ; mom ; mama ; mommy | brother ; older brother ; elder brother ; younger brother ; little brother | sister ; older sister ; elder sister ; younger sister ; little sister | grandfather ; grandpa | grandmother ; grandma | uncle | cousin
+son | daughter | parents | grandson | granddaughter | nephew
+husband | wife | boyfriend | girlfriend | fiancé
+child ; kid | baby | adult | teenager | old person
+man | child | baby | old man
+woman | child | baby | old woman
+friend | neighbor ; neighbour | guest | stranger | colleague ; coworker | classmate | enemy
+~ teacher | student ; pupil | doctor ; physician | nurse | driver | cook ; chef | waiter | lawyer | farmer | policeman ; police officer | singer | actor | writer ; author | engineer | scientist
+boss | employee ; worker | customer | manager | owner
+king | queen | prince | princess
+person ; people | animal | plant | thing
+name | surname ; last name ; family name | address | age | phone number
+family | friends | neighbors | guests
+
+# Talking
+hello ; hi ; good morning ; good day | goodbye ; bye | thank you ; thanks | please | sorry ; I'm sorry ; excuse me | you're welcome | good night
+yes | no | maybe ; perhaps | of course | not
+who | what | where | when | why ; for what reason | how | which | how much ; how many
+this | that | these | those
+here | there ; that place | everywhere | nowhere | somewhere
+and | or | but ; yet ; however | because | if | so ; therefore ; as a result | although ; though
+with | without | for | against | instead of
+very ; really | a little ; a bit ; slightly | too | almost ; nearly | not at all
+also ; too ; as well | only ; just | still | even | again
+to speak ; to talk ; to say ; to tell | to listen ; to hear | to read | to write | to ask | to answer
+to say ; to tell | to ask | to answer | to call | to shout | to whisper | to promise
+to explain | to describe | to discuss | to translate | to repeat | to mention
+question | answer | problem | example | mistake ; error | solution
+letter | word | sentence | text | page | paragraph
+word | character ; written word | sound ; voice | sentence | grammar | meaning
+true | false | possible | impossible
+right ; correct | wrong ; incorrect | sure ; certain | unclear
+
+# Doing
+to go | to come | to stay | to leave | to arrive ; to reach | to return ; to come back ; to go back
+to walk | to run | to jump | to swim | to fly | to climb | to dance | to crawl
+to go in ; to enter ; to come in | to go out ; to come out | to go up ; to come up | to go down ; to come down | to go back ; to return | to come over
+to sit | to stand | to lie down | to sleep | to wake up ; to get up ; to stand up
+to eat | to drink | to cook ; to prepare a meal | to taste | to bite
+to buy ; to purchase | to sell | to pay | to borrow | to lend | to rent
+to give | to take | to receive ; to get | to send | to bring | to keep
+to open ; to turn on | to close ; to shut ; to turn off | to push | to pull | to lock
+to start ; to begin | to stop | to finish ; to end ; to complete | to continue ; to go on | to repeat | to wait | to skip
+to look for | to find | to lose | to hide | to choose
+to see ; to look at ; to watch ; to look | to hear ; to listen | to feel | to smell | to touch
+to know | to forget | to remember | to understand ; to comprehend | to believe | to think
+to learn ; to study | to teach | to practise ; to practice | to review | to test
+to like | to hate | to want | to need | to hope | to fear ; to be afraid
+to love | to hate | to miss | to marry | to trust
+to laugh ; to smile | to cry | to be angry | to worry | to be surprised
+can ; to be able to | must ; to have to | should | may | want to
+to help | to hinder ; to prevent | to thank | to ask for | to forbid | to allow
+to work | to rest | to play | to travel | to study
+to win | to lose | to compete | to play
+to wash | to clean | to dry | to cut | to break | to repair ; to fix
+to wear ; to put on | to take off | to wash | to choose
+to live | to die | to be born | to grow
+to make ; to do | to use | to break | to change | to build
+to add | to delete ; to erase | to change | to copy | to keep ; to save
+to increase ; to rise | to decrease ; to fall ; to reduce | to double | to stop
+to succeed | to fail | to try | to give up
+to accept | to refuse ; to reject | to offer | to agree
+to agree | to disagree | to doubt | to decide
+to draw ; to paint | to write | to sing | to dance | to take a photo
+to drive | to ride | to park | to walk | to fly
+to throw | to catch | to kick | to hit | to drop
+to ask | to order | to thank | to invite | to visit
+
+# Describing
+big ; large ; great | small ; little | medium-sized | huge ; enormous
+long | short | wide | narrow | deep
+tall ; high | short | low | wide
+~ hot | cold | warm | cool
+good | bad | not bad | perfect | terrible ; awful
+new | old | modern | second-hand
+young | old | grown-up
+fast ; quick | slow | sudden | late
+easy ; simple | difficult ; hard | complicated | possible
+expensive | cheap ; inexpensive | free | on sale
+beautiful ; pretty ; good-looking | ugly | clean | dirty | plain
+heavy | light | thick | thin
+strong | weak | healthy | ill ; sick
+full | empty | open | closed
+~ happy ; glad ; joyful ; pleased | sad ; unhappy | angry | tired | worried | bored | excited | afraid ; scared | surprised
+hungry | thirsty | tired | full
+interesting | boring | funny | strange ; odd | important
+near ; close ; close to | far ; distant ; far away
+rich | poor | generous | greedy
+busy | free | lazy | hard-working
+quiet | loud ; noisy | calm | dark
+wet | dry | soft | hard
+tasty ; delicious | sweet | salty | sour | bitter | spicy
+safe | dangerous | careful | careless
+polite | rude | friendly | shy | brave | clever ; smart ; intelligent | stupid
+same ; the same | different | similar | opposite
+~ red | blue | green | yellow | black | white | orange | purple | brown | grey ; gray | pink
+light | dark | bright | colorful
+round | square | flat | straight
+
+# Where
+left ; left side ; the left side | right (side) ; right side | straight ahead | in the middle
+in front ; front ; ahead ; forward | behind ; the back ; back ; after | beside ; next to | above ; on top ; over | below ; under ; down | between | opposite
+in ; inside ; interior | on | under | behind | outside | next to
+up | down | left | forward | back
+~ north | south | east | west
+from | to ; towards | through ; via | until | since
+before | after | during | since | until
+
+# Things
+~ water | tea | coffee | milk | juice | beer | wine
+~ bread | rice ; cooked rice | meat | fish | cheese | soup | vegetables | noodles | chicken
+bread | egg | cheese | cake | soup | salad | noodles | dumpling
+~ an apple | a banana | an orange | a pear | a peach
+apple | banana | orange | pear | grape | lemon | strawberry | watermelon | peach
+potato | tomato | carrot | onion | cabbage | cucumber
+fruit | vegetable | meat | fish | grain
+salt | sugar | pepper | oil | butter | vinegar
+~ breakfast | lunch | dinner ; supper ; evening meal
+cup ; glass | plate | bowl | bottle | spoon | fork | knife | chopsticks | pan
+~ a dog | a cat | a bird | a horse | a rabbit
+~ dog | cat | bird | horse | cow | pig | sheep | chicken | rabbit | mouse | fish
+lion | tiger | bear | elephant | monkey | wolf | snake
+tree | flower | grass | leaf | forest ; woods
+sun | moon | star | sky | cloud | earth
+rain | snow | wind | storm | fog | cloud
+weather | temperature | season | climate
+sea ; ocean | river | lake | mountain | island | beach | desert
+house | apartment ; flat | hotel | castle | tent
+room | kitchen | bathroom | bedroom | living room | garden | hallway
+door ; gate | window | wall | roof | floor | stairs
+table ; desk | chair | bed | sofa ; couch | lamp | cupboard | shelf
+~ school | hospital | bank | station | airport | hotel | restaurant | library | supermarket | museum | park | cinema ; movie theater
+school | university ; college | hospital | library | office | factory
+shop ; store | market | restaurant | bank | post office | pharmacy | bakery | supermarket
+train station ; station | airport | bus stop | port | car park
+street ; road | square | bridge | corner | path
+city ; town | village | country | capital
+~ car | bus | train | taxi | bicycle ; bike | plane ; airplane | boat ; ship | subway ; underground
+ticket | passport | suitcase | map | luggage
+~ China | Japan | France | Germany | England | America ; United States | Italy | Spain | Korea
+~ Chinese | English | French | German | Japanese | Spanish | Italian
+country | city | language | border | world
+head | face | hair | eye | nose | mouth | ear | tooth | neck
+hand | shoulder | back | stomach ; belly | knee | elbow
+heart | blood | bone | skin | brain
+doctor | nurse | patient | dentist | pharmacist
+illness ; disease | pain | fever | cough | cold | medicine
+shirt | trousers ; pants | shoe | hat | coat | dress | skirt | sock | glove
+~ a book | a pen | a newspaper | a dictionary | a notebook
+book | newspaper | magazine | dictionary | notebook | letter | novel
+pen | pencil | paper | ruler | eraser
+~ phone ; telephone ; cell phone ; mobile phone | computer | camera | television ; TV | radio
+screen | keyboard | button | battery | printer
+money | coin | wallet | bill | card | change
+bag | box | bottle | basket | suitcase
+key | lock | door | wallet
+song | dance | film ; movie | book | game | picture ; image
+music | art | sport ; exercise | dance | theater ; theatre
+~ football ; soccer | basketball | tennis | swimming | baseball
+job ; work | salary ; pay | meeting | break | office
+lesson ; class | exam ; test | homework | break | course
+grammar | vocabulary | pronunciation | spelling
+settings ; setting | help | menu | search
+dictionary | grammar | text | list
+level | lesson | unit | score
+joy ; happiness | sadness | anger | fear | surprise | hope
+love | hate ; hatred | friendship | trust
+war | peace | victory | defeat
+law | government | election | vote | party
+truth | lie | secret | rumor
+beginning ; start | middle | end
+success | failure | attempt | luck
+strength ; power | weakness | speed | weight
+advantage | disadvantage | risk | difference
+cause ; reason | result ; consequence | purpose ; goal ; aim
+gold | silver | iron | wood | glass | stone | plastic
+fire | water | air | earth
+wood | metal | paper | plastic | cloth
+
+# Never together
+= husband | man | male | Mr.
+= wife | woman | female | lady | Mrs. | girl | daughter
+= boy | son | child | young man
+= grandson | nephew
+= granddaughter | niece
+= finger | toe
+= hand | arm
+= foot | leg | feet
+= hour | clock | time | o'clock | watch
+= time | weather | period | season
+= month | moon
+= day | sun | daytime | sky
+= earth | ground | floor | world | soil
+= language | tongue | speech
+= story | history
+= picture | image | photo | painting | drawing
+= evening | night | late | tonight | this evening
+= morning | tomorrow
+= noon | afternoon | midday
+= house | home | family | building
+= job | work | to work | position | profession
+= to go | to walk | to leave
+= to look | to see | to look at | to watch | to read
+= to hear | to listen | to feel | to smell
+= to stay | to live | to remain | to wait
+= to take | to bring | to get | to receive
+= to give | to offer | to hand over
+= to begin | to open | to start
+= to do | to make | to build
+= to study | to learn | to practise | to review
+= to know | can | to be able to | to be familiar with
+= to want | to like | to love | to wish | to hope
+= to say | to speak | to call | to be called
+= to lend | to borrow | to rent
+= to try | to taste | to test
+= to play | to act
+= to wait | to hope
+= to rest | to sleep | to lie down
+= to miss | to want | to think | to lose
+= to keep | to save | to hold | to take
+= ill | bad | sick | sore
+= old | elderly | ancient | second-hand
+= short | small | low | little
+= big | tall | high | great | huge | old
+= light | bright | easy
+= heavy | difficult | hard
+= strong | hard | loud | healthy
+= weak | soft | thin
+= poor | bad
+= clever | good | capable
+= calm | quiet | still
+= sweet | cute | dessert
+= dirty | messy | bad
+= beautiful | good | clean
+= fast | soon | early | on time
+= right | right (side) | straight | straight ahead | law
+= left | gone
+= still | again | more | always | yet | already
+= also | and | too | even
+= only | just | but
+= very | too | much | a lot
+= a little | few | little | some
+= more | plus | most
+= enough | full
+= all | whole | everyone
+= first | one | before | beginning
+= second | two
+= last | end | past
+= next | future | after | later
+= then | after | later | so
+= now | just now | already
+= before | in front | ago | front | past
+= after | behind | back | since
+= on | above | up | over
+= under | below | down
+= in | inside | at
+= to | until | for | towards
+= from | since | of
+= with | and
+= for | because | instead of
+= which | what | who
+= when | if
+= how | what | why
+= he | it | his
+= she | it | they | her | you
+= thing | problem | matter
+= question | problem
+= meaning | sense | mind
+= cold | cool
+= hot | warm | spicy
+= rice | meal
+= meal | lunch | dinner | food
+= dish | vegetable | plate | bowl
+= glass | cup | bottle
+= chicken | egg | hen | rooster
+= mouse | rat
+= sheep | goat
+= meat | flesh | fish
+= tree | wood | forest
+= blue | green
+= sea | lake
+= village | city | place | country
+= country | world | land
+= road | path | way
+= square | place | round
+= room | bedroom | apartment
+= hotel | restaurant | inn
+= restaurant | dining room | cafeteria
+= office | study
+= school | university | college | course
+= test | exam | attempt
+= lesson | course | class | unit | hour
+= book | notebook
+= paper | newspaper | document
+= letter | character | card
+= text | book | letter
+= card | ticket | map | menu | bill
+= money | silver | change | coin
+= trousers | pants | jeans
+= coat | jacket
+= shop | store | business | market
+= doctor | dentist | scientist
+= teacher | professor | master
+= boss | manager | owner | director
+= customer | guest | host
+= stranger | foreigner | guest
+= friend | boyfriend | girlfriend | friendship
+= neighbor | next to
+= name | surname | noun
+= number | figure | size
+= film | picture
+= game | match | play | sport
+= song | music | poem
+= luck | happiness | joy
+= joy | fun
+= strange | funny | foreign
+= funny | interesting
+= afraid | worried
+= power | government
+= cause | purpose
+= goodbye | see you | hello
+= please | you're welcome | sorry
+= yes | right | of course
+= no | not | none | without
+= maybe | possible | can
+= to fly | to steal
+= to climb | to go up
+= to run | to walk | to flow
+= to play | to have fun
+= to arrive | to come | to happen
+= to order | to ask for | to call
+= to ask | to ask for | to invite
+= to lose | to fail
+= to stop | to finish | to park | to stand
+= to change | to exchange
+= to break | to cut | to destroy
+= to repair | to make
+= may | can | must | should
+= to need | must | should | to use

@@ -1,11 +1,13 @@
 import { Db, UserError } from './db.ts';
 import { ask } from './ai/cli.ts';
 import { list, obj, str } from './ai/schema.ts';
+import { sentenceOptions } from './options.ts';
 import { coverage, WordIndex } from './text.ts';
 import { learnerProfile, sampleWords } from './tutor.ts';
 import { addWord, getLanguage, safeReading } from './words.ts';
 
 export interface ListenItem {
+  id: number;
   /** The word whose card this sentence comes from, for its recording. */
   wordId: number | null;
   text: string;
@@ -18,45 +20,61 @@ export interface ListenItem {
   dictation: boolean;
 }
 
-/** Builds a listening session from sentences the learner's own cards hold, so it needs no AI. */
+/** How many sentences are waiting that the learner has not heard in this mode yet. */
+export function unheard(db: Db, langId: number): number {
+  return db.get(`SELECT COUNT(*) AS n FROM words WHERE lang_id = ? AND heard = 0 AND prepared = 0 AND ${USABLE}`, langId)!.n;
+}
+
+const USABLE = "((kind = 'sentence' AND meaning <> '') OR (example <> '' AND example_meaning <> ''))";
+
+export function markHeard(db: Db, ids: number[], now = Date.now()): void {
+  db.tx(() => ids.forEach((id) => db.run('UPDATE words SET heard = ? WHERE id = ?', now, id)));
+}
+
+/** Builds a listening session from sentences on this computer, so it needs no AI. New ones come first. */
 export function listenSet(db: Db, langId: number, count = 8): ListenItem[] {
   const lang = getLanguage(db, langId);
   const index = new WordIndex(db, lang);
   const pool = db
     .all(
-      `SELECT w.id, w.kind, w.term, w.reading, w.meaning, w.example, w.example_reading, w.example_meaning, w.audio_id FROM words w
-       WHERE w.lang_id = ? AND ((w.kind = 'sentence' AND w.meaning <> '') OR (w.example <> '' AND w.example_meaning <> '')) ORDER BY RANDOM() LIMIT 400`,
+      `SELECT w.id, w.kind, w.term, w.reading, w.meaning, w.example, w.example_reading, w.example_meaning, w.audio_id, w.heard FROM words w
+       WHERE w.lang_id = ? AND w.prepared = 0 AND ${USABLE} ORDER BY w.heard, w.id DESC LIMIT 400`,
       langId,
     )
     .map((r) => r.kind === 'sentence'
-      ? { wordId: r.id as number, text: r.term, reading: r.reading, translation: r.meaning, audio: r.audio_id ? `/api/media/${r.audio_id}` : null }
-      : { wordId: null, text: r.example, reading: r.example_reading, translation: r.example_meaning, audio: null })
-    .map((s) => ({ ...s, fit: coverage(s.text, lang, index) + (s.audio ? 0.15 : 0) }));
+      ? { id: r.id as number, heard: r.heard as number, wordId: r.id as number | null, text: r.term, reading: r.reading, translation: r.meaning, audio: r.audio_id ? `/api/media/${r.audio_id}` : null }
+      : { id: r.id as number, heard: r.heard as number, wordId: null, text: r.example, reading: r.example_reading, translation: r.example_meaning, audio: null })
+    .map((s) => ({ ...s, fit: coverage(s.text, lang, index) + (s.audio ? 0.15 : 0) }))
+    .filter((s, i, all) => all.findIndex((o) => o.text === s.text) === i);
   if (pool.length < 4) return [];
   // The easier the learner finds things, the further from fully known the sentences may be.
   const aim = 0.95 - lang.offset * 0.1;
-  const chosen = [...pool].sort((a, b) => Math.abs(a.fit - aim) - Math.abs(b.fit - aim)).slice(0, count).sort(() => Math.random() - 0.5);
-  return chosen.map(({ fit, ...s }, i) => {
-    const others = pool.filter((p) => p.translation !== s.translation).sort((a, b) => Math.abs(a.translation.length - s.translation.length) - Math.abs(b.translation.length - s.translation.length)).slice(0, 8).sort(() => Math.random() - 0.5).slice(0, 3);
-    const choices = [s.translation, ...others.map((o) => o.translation)].sort(() => Math.random() - 0.5);
+  // Always the same ones until they are heard, so that their voices can be made ahead of time.
+  const off = (s: (typeof pool)[number]) => Math.abs(s.fit - aim) + (s.heard ? 1 : 0);
+  const chosen = [...pool].sort((a, b) => off(a) - off(b) || a.heard - b.heard || a.id - b.id).slice(0, count);
+  return chosen.map(({ fit, heard, ...s }, i) => {
+    // The more of its words are known, the closer the answers.
+    const choices = sentenceOptions(s.translation, pool.map((p) => p.translation), fit >= 0.95 ? 2 : fit >= 0.6 ? 1 : 0);
     return { ...s, choices, answer: choices.indexOf(s.translation), dictation: i % 3 === 2 };
   });
 }
 
 /** Asks the AI for fresh sentences at the learner's level when their own cards have too few. */
-export async function writeListening(db: Db, langId: number): Promise<number> {
+export async function writeListening(db: Db, langId: number, about = '', soon: string[] = []): Promise<number> {
   const lang = getLanguage(db, langId);
-  const targets = [...sampleWords(db, langId, 'learning', 10, 'w.last_review'), ...sampleWords(db, langId, 'confident', 6)].map((r) => r.term);
+  const targets = soon.length ? soon : [...sampleWords(db, langId, 'learning', 10, 'w.last_review'), ...sampleWords(db, langId, 'confident', 6)].map((r) => r.term);
+  const had = db.all("SELECT term FROM words WHERE lang_id = ? AND kind = 'sentence' ORDER BY id DESC LIMIT 40", langId).map((r) => r.term);
   const { sentences } = await ask<{ sentences: { text: string; reading: string; translation: string }[] }>(db, {
     quick: true,
     schema: obj({ sentences: list(obj({ text: str(`In ${lang.name}`), reading: str('Reading (pinyin with tone marks, kana, or romanization), or empty for Latin script'), translation: str(`In ${lang.native}`) })) }),
-    prompt: `Write 12 short sentences in ${lang.name} for a listening exercise. They will be read aloud.
+    prompt: `Write 16 short sentences in ${lang.name} for a listening exercise. They will be read aloud.
 
-${learnerProfile(db, lang)}
+${learnerProfile(db, lang, soon)}
 
+- ALREADY USED, so write different ones: ${had.join(' / ') || '(none)'}
 - Each is something people really say, 3 to 10 words long, and different from the others.
 - Use words the learner has started, with at most one new word in a sentence. Work in these where they fit: ${targets.join(', ') || '(none)'}
-- Write numbers in words. Use no names, abbreviations or foreign words.`,
+${about ? `- Let at least half be about ${about}.\n` : ''}- Write numbers in words. Use no names, abbreviations or foreign words.`,
   });
   const good = sentences.filter((s) => s.text.trim() && s.translation.trim());
   if (!good.length) throw new UserError('The AI did not return any sentences. Try again.', 502);

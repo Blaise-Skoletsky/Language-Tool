@@ -1,4 +1,4 @@
-import type { Deck, Job, Language, Level, StageCounts } from '../core/types.ts';
+import type { Deck, Job, Labels, Language, Level, StageCounts } from '../core/types.ts';
 
 export class ApiError extends Error {}
 
@@ -21,7 +21,7 @@ const json = async <T>(method: string, path: string, body?: unknown): Promise<T>
 export const get = <T>(path: string) => json<T>('GET', path);
 export const post = <T>(path: string, body: unknown = {}) => json<T>('POST', path, body);
 export const put = <T>(path: string, body: unknown = {}) => json<T>('PUT', path, body);
-export const del = <T>(path: string) => json<T>('DELETE', path);
+export const del = <T>(path: string, body?: unknown) => json<T>('DELETE', path, body);
 export const raw = send;
 
 export interface AppState {
@@ -29,6 +29,7 @@ export interface AppState {
   catalog: { code: string; iso3: string; name: string }[];
   settings: Record<string, string>;
   provider: 'claude' | 'codex';
+  budget: { used: number; limit: number };
 }
 
 export interface Home {
@@ -41,4 +42,7 @@ export interface Home {
   levelUp: string | null;
   jobs: Job[];
   hasLists: boolean;
+  labels: Labels;
+  /** Enough words are started to write with. */
+  writing: boolean;
 }

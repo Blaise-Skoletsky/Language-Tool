@@ -5,8 +5,9 @@ import { createApp } from '../core/api.ts';
 // The page is served from app://tool. Nothing listens on the network.
 const ORIGIN = 'app://tool';
 
-app.setName('Language Tool');
-if (process.env.LANGUAGE_TOOL_DATA) app.setPath('userData', process.env.LANGUAGE_TOOL_DATA);
+app.setName('Pentaglot');
+// The folder keeps the app's first name, so words and progress stay where they are.
+app.setPath('userData', process.env.LANGUAGE_TOOL_DATA ?? join(app.getPath('appData'), 'Language Tool'));
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, codeCache: true } }]);
 
@@ -31,7 +32,7 @@ else {
 
     Menu.setApplicationMenu(null);
     window = new BrowserWindow({
-      width: 1280, height: 860, minWidth: 760, minHeight: 600, backgroundColor: '#0f2e3a', title: 'Language Tool', show: false,
+      width: 1280, height: 860, minWidth: 760, minHeight: 600, backgroundColor: '#1b1a19', title: 'Pentaglot', show: false,
       icon: join(root, 'dist', 'ui', 'icon.png'),
       webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
     });

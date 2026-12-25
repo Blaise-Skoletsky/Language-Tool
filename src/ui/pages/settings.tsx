@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ProviderStatus, Side } from '../../core/types.ts';
 import { del, get, post, put, type Home } from '../api.ts';
 import { sideName, useApp, useLoad, useStored } from '../context.ts';
+import { T, useLabels } from '../label.tsx';
 import { Icon } from '../icons.tsx';
 import { Dialog, Waiting } from '../parts.tsx';
 import { effects, onDownload, prepareSpeech, speech } from '../speech.ts';
@@ -29,6 +30,7 @@ export function AiChoice() {
               {!s ? <span className="small soft">Checking</span> : (
                 <span className="small" style={{ color: s.signedIn && s.subscription ? 'var(--right)' : 'var(--reading)' }}>{s.detail}</span>
               )}
+              {s?.installed && <span className="small soft">Model: {s.model}</span>}
               {s && !s.installed && <a className="small" href={names[p][2]} target="_blank" rel="noreferrer">How to install it</a>}
               {s?.installed && !(s.signedIn && s.subscription) && (
                 <button className="btn" onClick={() => run(async () => {
@@ -73,69 +75,122 @@ export function SpeechDownload() {
 }
 
 export function Settings() {
-  const { state, lang, home, run, reload, refresh } = useApp();
+  const { state, lang, home, run, reload, refresh, addLanguage } = useApp();
+  useEffect(() => void reload(), []); // The number of AI requests used today changes in the background.
   const save = useSetting();
   const [fx, setFx] = useStored('effects', true);
-  const [removing, setRemoving] = useState(false);
+  const [ending, setEnding] = useState<'delete' | 'restart' | null>(null);
   const s = state.settings;
   const sides: Side[] = ['written', 'reading', 'meaning', 'sound', 'picture'];
   const change = (body: object) => run(async () => (await put(`/languages/${lang.id}`, body), await reload(), await refresh()));
   const level = (band: number) => run(async () => (await post(`/languages/${lang.id}/level`, { band }), await refresh()));
   const { focus } = useApp();
+  const { mode } = useLabels();
   return (
     <div className="page">
-      <h1>Settings</h1>
+      <h1><T>Settings</T></h1>
       <section className="stack">
         <h2>AI</h2>
         <AiChoice />
+        <label className="row wrap">Prepare lessons, texts and listening in the background
+          <select value={s.stockLimit || '10'} onChange={(e) => save({ stockLimit: e.target.value })} style={{ width: 270 }}><option value="0">Never</option><option value="5">Whole units, few extras</option><option value="10">Whole units, some extras</option><option value="25">Whole units, many extras</option></select>
+        </label>
+        <p className="small soft">{state.budget.used} AI requests today. A unit takes about 5 to 8, once: its words, grammar, 16 sentences, 6 texts and a search for real ones. The next unit is made when you have two lessons left. Extras fill gaps between units, and stop at {state.settings.stockLimit || 10} requests a day. Everything is saved on this computer.</p>
         <details className="wide">
           <summary className="soft">Advanced</summary>
           <div className="grid2" style={{ paddingTop: 14 }}>
-            {([['claudeModel', 'Claude model', 'sonnet'], ['codexModel', 'Codex model', 'Codex default'], ['claudePath', 'Where Claude Code is installed', 'Found automatically'], ['codexPath', 'Where Codex is installed', 'Found automatically']] as const).map(([key, label, hint]) => (
+            {([['claudeModel', 'Claude model', 'Newest Sonnet'], ['codexModel', 'Codex model', 'Newest Sol'], ['claudePath', 'Where Claude Code is installed', 'Found automatically'], ['codexPath', 'Where Codex is installed', 'Found automatically']] as const).map(([key, label, hint]) => (
               <label key={key} className="field">{label}<input type="text" defaultValue={s[key]} placeholder={hint} onBlur={(e) => e.target.value !== s[key] && save({ [key]: e.target.value.trim() })} /></label>
             ))}
           </div>
         </details>
       </section>
       <section className="stack">
-        <h2>{lang.name} cards</h2>
-        <label className="row">New words a day<input type="number" min={0} max={500} defaultValue={lang.newPerDay} key={lang.id} onBlur={(e) => change({ newPerDay: Number(e.target.value) })} /></label>
+        <h2>{lang.name}</h2>
+        {lang.code === 'zh' && <div className="row wrap"><span><T>Characters</T></span>{(['simplified', 'traditional'] as const).map((x) => <button key={x} className="chip" aria-pressed={lang.script === x} onClick={() => change({ script: x })}>{x === 'simplified' ? 'Simplified 汉字' : 'Traditional 漢字'}</button>)}</div>}
+        <div className="stack" style={{ gap: 6 }}>
+          <label className="row wrap"><T>Language of the app</T>
+            <select value={mode} onChange={(e) => save({ immersion: { off: '0', words: '', all: '2' }[e.target.value]! })} style={{ width: 330 }}>
+              <option value="words">{lang.name.replace(/ \(.*/, '')}, as I learn the words</option><option value="off">Always {lang.native}</option><option value="all">All in {lang.name.replace(/ \(.*/, '')} now</option>
+            </select>
+          </label>
+          <span className="small soft">Buttons, labels and later the meanings of words change over once you have answered every word in them well several times. Point at one to see it in {lang.native}. Right-click it to turn it back, or click it if it is plain text.</span>
+        </div>
+        <label className="row"><T>New words a day</T><input type="number" min={0} max={500} defaultValue={lang.newPerDay} key={lang.id} onBlur={(e) => change({ newPerDay: Number(e.target.value) })} /></label>
         <div className="stack" style={{ gap: 8 }}>
           <span>Sides you want to master. A card starts from one at random and asks for the rest.</span>
           <div className="row wrap" style={{ gap: 8 }}>
-            {sides.map((side) => <button key={side} className="chip" aria-pressed={lang.sides.includes(side)} onClick={() => change({ sides: lang.sides.includes(side) ? lang.sides.filter((x) => x !== side) : [...lang.sides, side] })}>{sideName(lang, side)}</button>)}
+            {sides.map((side) => <button key={side} className="chip" aria-pressed={lang.sides.includes(side)} onClick={() => change({ sides: lang.sides.includes(side) ? lang.sides.filter((x) => x !== side) : [...lang.sides, side] })}><T>{sideName(lang, side)}</T></button>)}
           </div>
         </div>
         {home?.level && (
           <div className="row wrap">
-            <label className="row">Level<select value={home.level.reached} onChange={(e) => level(Number(e.target.value))} style={{ width: 200 }}><option value={-1}>Level 0</option>{home.level.bands.map((b, i) => <option key={b.label} value={i}>{b.label}</option>)}</select></label>
-            <button className="btn" onClick={() => focus({ kind: 'placement' })}>Take the level test</button>
+            <label className="row"><T>Level</T><select value={home.level.reached} onChange={(e) => level(Number(e.target.value))} style={{ width: 200 }}><option value={-1}>Level 0</option>{home.level.bands.map((b, i) => <option key={b.label} value={i}>{b.label}</option>)}</select></label>
+            <button className="btn" onClick={() => focus({ kind: 'placement' })}><T>Take the level test</T></button>
           </div>
         )}
       </section>
       <section className="stack">
-        <h2>Sound</h2>
+        <h2><T>Sound</T></h2>
         <SpeechDownload />
         <label className="row">Speech recognition<select value={s.speechModel || 'small'} onChange={(e) => save({ speechModel: e.target.value })} style={{ width: 260 }}><option value="small">More accurate</option><option value="base">Faster, for older computers</option></select></label>
-        <label className="tick"><input type="checkbox" checked={s.autoplay !== '0'} onChange={(e) => save({ autoplay: e.target.checked ? '1' : '0' })} />Play sounds by themselves</label>
+        <label className="tick"><input type="checkbox" checked={s.autoplay !== '0'} onChange={(e) => save({ autoplay: e.target.checked ? '1' : '0' })} /><T>Play sounds by themselves</T></label>
         <label className="tick"><input type="checkbox" checked={s.quiet === '1'} onChange={(e) => save({ quiet: e.target.checked ? '1' : '0' })} /><span>Start in quiet mode<br /><span className="small soft">For when you can’t speak or listen. Those sides wait until you can.</span></span></label>
-        <label className="tick"><input type="checkbox" checked={fx} onChange={(e) => (setFx(e.target.checked), (effects.on = e.target.checked))} />Sound effects</label>
+        <label className="tick"><input type="checkbox" checked={fx} onChange={(e) => (setFx(e.target.checked), (effects.on = e.target.checked))} /><T>Sound effects</T></label>
       </section>
       <section className="stack">
-        <h2>Languages</h2>
-        <button className="btn danger" onClick={() => setRemoving(true)}>Remove {lang.name}</button>
+        <h2><T>Languages</T></h2>
+        <p className="soft"><T>Each language keeps its own words, level, lessons and texts.</T></p>
+        <ul className="list">
+          {state.languages.map((l) => (
+            <li key={l.id}><b className="grow">{l.name}</b>{l.id === lang.id ? <span className="soft"><T>Learning now</T></span> : <button className="btn" onClick={() => save({ language: String(l.id) })}><T>Switch to it</T></button>}</li>
+          ))}
+        </ul>
+        <button className="btn" onClick={addLanguage}><Icon name="plus" /> <T>Add a language</T></button>
+        <details>
+          <summary className="soft">Restart or delete {lang.name}</summary>
+          <div className="row wrap" style={{ paddingTop: 14 }}><button className="btn danger" onClick={() => setEnding('restart')}>Restart from level 0</button><button className="btn danger" onClick={() => setEnding('delete')}>Delete {lang.name}</button></div>
+        </details>
       </section>
       <section className="stack small soft">
         <h3>Where things come from</h3>
-        <p>Your data stays on this computer. Chinese syllable and word recordings: audio-cmn by Yue Tan and Chen Wang (CC BY-SA). Other recordings and photos: Wikimedia Commons and Tatoeba, with each author named on the picture or in the file. HSK lists follow the 2026 standard, with meanings from CC-CEDICT (CC BY-SA). Word frequencies: wordfreq (CC BY-SA). Speech: Whisper and Kokoro.</p>
+        <p>Your data stays on this computer. Chinese syllable and word recordings: audio-cmn by Yue Tan and Chen Wang (CC BY-SA). Other recordings and photos: Wikimedia Commons and Tatoeba, with each author named on the picture or in the file. HSK lists follow the 2026 standard. Chinese dictionary: CC-CEDICT (CC BY-SA). Other definitions: Wiktionary (CC BY-SA). Stroke order: Hanzi Writer data from the Arphic fonts, in the order taught in mainland China. Word frequencies: wordfreq (CC BY-SA). Speech: Whisper and Kokoro.</p>
       </section>
-      {removing && (
-        <Dialog title={`Remove ${lang.name}?`} onClose={() => setRemoving(false)}>
-          <p>This deletes your {lang.name} words, decks, progress, texts and conversations from this computer. It can’t be undone.</p>
-          <div className="row"><button className="btn danger" onClick={() => run(async () => (await del(`/languages/${lang.id}`), setRemoving(false), await reload()))}>Remove {lang.name}</button><button className="btn main" onClick={() => setRemoving(false)}>Keep it</button></div>
-        </Dialog>
-      )}
+      {ending && <Ending action={ending} onClose={() => setEnding(null)} />}
     </div>
+  );
+}
+
+/** Three steps before progress is gone: what would be lost, a second question, and a phrase to type. */
+function Ending({ action, onClose }: { action: 'delete' | 'restart'; onClose: () => void }) {
+  const { lang, home, run, reload, refresh, toast, go } = useApp();
+  const [step, setStep] = useState(0);
+  const [typed, setTyped] = useState('');
+  const name = lang.name.replace(/ \(.*/, '');
+  const phrase = `${action} my ${name}`;
+  const words = home ? home.counts.learning + home.counts.confident + home.counts.known : 0;
+  const finish = () => run(async () => {
+    if (action === 'delete') await del(`/languages/${lang.id}`, { confirm: typed });
+    else await post(`/languages/${lang.id}/restart`, { confirm: typed });
+    onClose();
+    toast(action === 'delete' ? `${name} was deleted.` : `${name} starts again from level 0.`);
+    await reload();
+    await refresh();
+    go('today');
+  });
+  return (
+    <Dialog title={['Are you sure?', 'Really sure?', 'Last step'][step]} onClose={onClose}>
+      {step === 0 && <p>{action === 'delete'
+        ? `This deletes everything in ${name}: your ${words.toLocaleString('en')} started words, all decks, your level, lessons, texts and conversations.`
+        : `This takes ${name} back to level 0. Your ${words.toLocaleString('en')} started words become new again, and your lessons, checkpoints, texts and conversations are cleared. Your decks and coins stay.`}</p>}
+      {step === 1 && <p>There is no way to undo this and no copy to go back to. If you only want a break, you can switch to another language and come back to {name} at any time.</p>}
+      {step === 2 && <label className="field">Type “{phrase}” to {action === 'delete' ? 'delete it' : 'start over'}<input type="text" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" /></label>}
+      <div className="row wrap">
+        <button className="btn main" onClick={onClose}>Keep my progress</button>
+        {step < 2 ? <button className="btn danger" onClick={() => setStep(step + 1)}>{step ? 'Yes, I am sure' : 'Continue'}</button>
+          : <button className="btn danger" disabled={typed.trim().toLowerCase() !== phrase.toLowerCase()} onClick={finish}>{action === 'delete' ? `Delete ${name} for good` : `Restart ${name}`}</button>}
+      </div>
+    </Dialog>
   );
 }
 
@@ -150,7 +205,9 @@ export function Shop({ onClose }: { onClose: () => void }) {
         <>
           <p className="row"><span className="coin" /> You have {data.coins}</p>
           <ul className="list">
-            <li><div className="grow"><h3>Lake</h3><span className="small soft">The first look</span></div><button className="btn" disabled={!theme} onClick={() => save({ theme: '' })}>{theme ? 'Use' : 'In use'}</button></li>
+            {[['', 'Charcoal', 'Plain dark grey'], ['theme:lake', 'Lake', 'Dark blue']].map(([id, name, about]) => (
+              <li key={id}><div className="grow"><h3>{name}</h3><span className="small soft">{about}</span></div><button className="btn" disabled={theme === id} onClick={() => save({ theme: id })}>{theme === id ? 'In use' : 'Use'}</button></li>
+            ))}
             {data.items.map((i) => {
               const own = data.owned.includes(i.id);
               return (

@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { expectWord } from '../src/core/expect.ts';
+import { setDataRoot } from '../src/core/lists.ts';
+import type { Language } from '../src/core/types.ts';
+import { pinyin } from '../src/shared/pinyin.ts';
 import { checkMeaning, checkSentence, checkWord } from '../src/core/match.ts';
 import { chineseNumber, mandarinPhonemes, pinyinFits } from '../src/shared/mandarin.ts';
 
@@ -35,6 +40,19 @@ test('any one sense of a meaning is enough, but a denial is not', () => {
   assert.equal(meaning('3', 'three'), 'correct');
   assert.equal(meaning('you', 'you (polite)'), 'correct');
   assert.equal(meaning('and', '(shows a completed action)'), 'wrong');
+});
+
+test('a lone word is compared with its own sound and with others', () => {
+  setDataRoot(join(import.meta.dirname, '..'));
+  const lang = (code: string) => ({ code, nativeCode: 'en' }) as Language;
+  const fr = expectWord(lang('fr'), "l'eau");
+  assert.ok(fr.want.includes('eau') && fr.want.includes("l'eau"));
+  assert.equal(fr.others.length, 14);
+  assert.ok(!fr.others.includes('eau'));
+  const zh = expectWord(lang('zh'), '她');
+  assert.ok(zh.want.includes('她') && zh.want.includes('他'), 'one sound, several characters');
+  assert.ok(!zh.others.some((o) => pinyin(o, { toneType: 'none' }) === 'ta'));
+  assert.equal(expectWord(lang('xx'), 'word').others.length, 0);
 });
 
 test('sentences are judged as a whole', () => {

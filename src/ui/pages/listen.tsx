@@ -1,19 +1,20 @@
 import { useEffect, useState } from 'react';
 import type { ListenItem } from '../../core/listening.ts';
 import { get, post } from '../api.ts';
-import { useApp, useKeys, useLoad } from '../context.ts';
+import { useApp, useKeys, useLoad, tag } from '../context.ts';
 import { Icon } from '../icons.tsx';
-import { Burst, FocusScreen, MicButton, SoundButton, Text, VoiceNote, Waiting, type Answer } from '../parts.tsx';
+import { T } from '../label.tsx';
+import { Burst, MicButton, Pace, Practice, SoundButton, Text, VoiceNote, Waiting, type Answer } from '../parts.tsx';
 import { chime, clip, say, stopSound, type VoiceKind } from '../speech.ts';
 
 export function Listen() {
-  const { lang, focus, run, refresh, reward } = useApp();
+  const { lang, go, run, refresh, reward, finishStep } = useApp();
   const { data, error, set } = useLoad(() => get<ListenItem[]>(`/languages/${lang.id}/listen`), [lang.id]);
   const [writing, setWriting] = useState(false);
   const [at, setAt] = useState(0);
   const [right, setRight] = useState(0);
   const [coins, setCoins] = useState(0);
-  const close = () => (stopSound(), focus(null), refresh());
+  const close = () => (stopSound(), go('today'), refresh());
   useEffect(() => {
     // The next two are made ready while this one plays.
     data?.slice(at, at + 3).forEach((i) => i.audio || clip(i.text, lang).catch(() => {}));
@@ -25,6 +26,8 @@ export function Listen() {
     setWriting(false);
   }
   async function next(ok: boolean) {
+    post(`/languages/${lang.id}/heard`, { ids: [data![at].id] }).catch(() => {});
+    if (at + 1 === data!.length) finishStep('listen');
     if (ok) {
       setRight(right + 1);
       const paid = await run(() => post<{ coins: number }>(`/languages/${lang.id}/pay`, { reason: 'listen' }));
@@ -35,18 +38,18 @@ export function Listen() {
   }
   const item = data?.[at];
   return (
-    <FocusScreen onClose={close} progress={data?.length ? at / data.length : 0}>
+    <Practice progress={data?.length ? at / data.length : 0} tools={<Pace />}>
       {error && <p className="error">{error}</p>}
       {!data && !error && <Waiting>Choosing sentences</Waiting>}
-      {writing ? <Waiting>Writing sentences at your level</Waiting> : data && (item ? <Item key={`${at}-${item.text}`} item={item} onDone={next} /> : (
+      {writing ? <Waiting>Getting new sentences</Waiting> : data && (item ? <Item key={`${at}-${item.text}`} item={item} onDone={next} /> : (
         <div className="win">
           <div className="emoji">🎧</div>
           <h1>{data.length ? `${right} of ${data.length} understood` : 'No sentences to listen to yet'}</h1>
-          <p className="soft">{data.length ? 'Go again with new sentences, written around the words you are learning.' : 'The app can write some around the words you know.'}</p>
-          <div className="row"><button className="btn main big" onClick={write}>Write new sentences</button><button className="btn big" onClick={close}>Done</button></div>
+          <p className="soft">{data.length ? 'New sentences are ready whenever you want more.' : 'The app can write some around the words you know.'}</p>
+          <div className="row"><button className="btn main big" onClick={write}><T>{data.length ? 'Keep going' : 'Write some sentences'}</T></button><button className="btn big" onClick={close}><T>Done</T></button></div>
         </div>
       ))}
-    </FocusScreen>
+    </Practice>
   );
 }
 
@@ -68,9 +71,9 @@ function Item({ item, onDone }: { item: ListenItem; onDone: (ok: boolean) => voi
     chime(ok ? 'right' : 'wrong');
     setResult(ok);
   }
-  async function check(text: string) {
+  async function check(text: string, keys = false) {
     if (!text.trim() || result !== null) return;
-    const a = await run(() => post<Answer>('/compare', { heard: text, text: item.text, lang: lang.code }));
+    const a = await run(() => post<Answer>('/compare', { heard: text, text: item.text, lang: lang.code, typed: keys }));
     if (!a) return;
     setAnswer({ ...a, heard: text });
     finish(a.verdict === 'correct');
@@ -88,7 +91,7 @@ function Item({ item, onDone }: { item: ListenItem; onDone: (ok: boolean) => voi
   });
   return (
     <>
-      <h2>{item.dictation ? 'Repeat or type what you hear' : 'What did they say?'}</h2>
+      <h2><T>{item.dictation ? 'Repeat or type what you hear' : 'What did they say?'}</T></h2>
       <div className={`card ${result === null ? '' : result ? 'right' : 'shake'}`}>
         <div className="face">
           <div className="row">
@@ -108,12 +111,12 @@ function Item({ item, onDone }: { item: ListenItem; onDone: (ok: boolean) => voi
       {result && <Burst count={18} y="38%" />}
       {item.dictation ? (
         result === null ? (
-          <form className="row" style={{ width: 'min(560px, 100%)' }} onSubmit={(e) => (e.preventDefault(), check(typed))}>
+          <form className="row" style={{ width: 'min(560px, 100%)' }} onSubmit={(e) => (e.preventDefault(), check(typed, true))}>
             <MicButton lang={lang.code} onHeard={check} />
-            <input type="text" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Or type it here" aria-label="What you heard" lang={lang.code} />
-            <button className="btn" disabled={!typed.trim()}>Check</button>
+            <input type="text" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={lang.code === 'zh' ? 'Or type it, in characters or pinyin' : 'Or type it here'} aria-label="What you heard" lang={tag(lang)} />
+            <button className="btn" disabled={!typed.trim()}><T>Check</T></button>
           </form>
-        ) : <p>{result ? 'Correct.' : answer ? <>You said: <span lang={lang.code}>{answer.heard}</span></> : 'Listen again with the text above.'} {answer?.note}</p>
+        ) : <p>{result ? <T>Correct</T> : answer ? <>You said: <span lang={tag(lang)}>{answer.heard}</span></> : 'Listen again with the text above.'} {answer?.note}</p>
       ) : (
         <div className="choices">
           {item.choices.map((c, i) => (
@@ -121,8 +124,8 @@ function Item({ item, onDone }: { item: ListenItem; onDone: (ok: boolean) => voi
           ))}
         </div>
       )}
-      {result === null ? <button className="btn bare" onClick={() => (setAnswer(null), finish(false))}>I don’t know</button> : (
-        <div className="row"><button className="btn main big" onClick={() => onDone(result)}>Next</button><button className="btn" onClick={save}>Save sentence as card</button></div>
+      {result === null ? <button className="btn bare" onClick={() => (setAnswer(null), finish(false))}><T>I don’t know</T></button> : (
+        <div className="row"><button className="btn main big" onClick={() => onDone(result)}><T>Next</T></button><button className="btn" onClick={save}>Save sentence as card</button></div>
       )}
     </>
   );

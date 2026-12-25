@@ -2,16 +2,17 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { failure, readEvents, subscriptionEnv } from '../src/core/ai/cli.ts';
+import { failure, readEvents, subscriptionEnv, newestSol } from '../src/core/ai/cli.ts';
 import { isRecordingOf, readCommons, readTatoeba } from '../src/core/media.ts';
 import { bestSentence, contains } from '../src/core/decks.ts';
 import { setDataRoot } from '../src/core/lists.ts';
 import { WordIndex } from '../src/core/text.ts';
-import { ownLines, publicUrl } from '../src/core/reading.ts';
+import { ownText, readArticle } from '../src/core/page.ts';
+import { publicUrl } from '../src/core/reading.ts';
 import { getLanguage } from '../src/core/words.ts';
 import { app, fakeTool, waitFor } from './helpers.ts';
 
-const word = (term: string, more = {}) => ({ term, reading: '', meaning: `m-${term}`, example: '', exampleReading: '', exampleMeaning: '', notes: '', emoji: '', pictureQuery: '', ...more });
+const word = (term: string, more = {}) => ({ term, reading: '', meaning: `m-${term}`, example: '', exampleReading: '', exampleMeaning: '', notes: '', emoji: '', pictureQuery: '', near: [], ...more });
 
 async function setup(code: string, provider: string, script: string) {
   const a = app();
@@ -30,7 +31,7 @@ test('a topic deck goes through Claude Code with no tools and no API key', async
   process.env.ANTHROPIC_API_KEY = 'must-not-leak';
   const { call, lang, dir } = await setup('zh', 'claude', CLAUDE(`(input) => input.includes('Turn a request')
     ? { deckName: 'Kitchen', kind: 'words', source: 'topic', levels: [], from: 0, to: 0, count: 2, topic: '' }
-    : { words: ${JSON.stringify([word('锅', { reading: 'guó' }), word('碗', { reading: 'wǎn', example: '我洗碗。', exampleReading: 'Wǒ xǐ wán.' })])} }`));
+    : { words: ${JSON.stringify([word('锅', { reading: 'guó', near: ['bowl', 'knife', 'stove'] }), word('碗', { reading: 'wǎn', example: '我洗碗。', exampleReading: 'Wǒ xǐ wán.' })])} }`));
   await call('POST', `/api/languages/${lang.id}/decks/generate`, { request: 'kitchen words' });
   const [job] = await waitFor(() => call('GET', `/api/languages/${lang.id}/jobs`), (j) => j[0]?.state !== 'running');
   assert.equal(job.state, 'done', job.message);
@@ -41,7 +42,7 @@ test('a topic deck goes through Claude Code with no tools and no API key', async
   const { words } = await call('GET', `/api/languages/${lang.id}/words`);
   // The AI's wrong tones are replaced with the dictionary's.
   assert.equal(words.find((w: any) => w.term === '锅').reading, 'guō');
-  assert.match(words.find((w: any) => w.term === '碗').exampleReading, /xǐ wǎn/);
+  assert.match(words.find((w: any) => w.term === '碗').exampleReading, /xǐ ?wǎn/);
   assert.equal(readdirSync(join(dir, 'ai')).length, 0);
 });
 
@@ -124,8 +125,8 @@ test('Codex events give the answer, or the reason there is none', () => {
 
 test('only the parts of a page in the language itself are counted', () => {
   setDataRoot(join(import.meta.dirname, '..'));
-  assert.equal(ownLines('Welcome to the story. 我爱喝茶。 I love tea.', 'zh').replace(/[^\p{Script=Han}]/gu, ''), '我爱喝茶');
-  assert.equal(ownLines('This is the story of a cat. Le chat est dans la maison avec sa mère. You can read it with your friends.', 'fr'), 'Le chat est dans la maison avec sa mère.');
+  assert.deepEqual(ownText(['Welcome to the story.', '我爱喝茶。', '我爱喝茶。 (Wǒ ài hē chá) I love tea.', '他买了iPhone手机。'], 'zh'), ['我爱喝茶。', '我爱喝茶。', '他买了iPhone手机。']);
+  assert.deepEqual(ownText(['This is the story of a cat. Le chat est dans la maison avec sa mère. You can read it with your friends.', 'Bonjour !'], 'fr'), ['Le chat est dans la maison avec sa mère.', 'Bonjour !']);
 });
 
 test('a busy reply from Wikimedia Commons is not taken for an empty one', () => {
@@ -137,4 +138,31 @@ test('recordings of other Chinese languages are never used for Mandarin', () => 
   const fits = (title: string) => isRecordingOf(title, ['你好', 'nǐhǎo'], 'zh', 'cmn');
   assert.ok(fits('File:Zh-nǐhǎo.ogg') && fits('File:LL-Q9192 (cmn)-雲角-你好.wav'));
   assert.ok(!fits('File:Zh-yue-你好.opus') && !fits('File:LL-Q9186 (yue)-Luilui6666-你好.wav') && !fits('File:Zh-nan-你好.ogg'));
+});
+
+test('an article keeps its paragraphs and loses the menus', () => {
+  const p = 'Le petit chat habite à la gare depuis longtemps, et tous les voyageurs le connaissent bien. '.repeat(4);
+  const { title, paragraphs } = readArticle(`<html><head><title>Le chat - Mon site</title></head><body><nav><a href="/">Accueil</a></nav><article><h1>Le chat</h1><p>${p}</p><p>Il dort<br>le soir.</p><script>x()</script></article><footer>Cookies</footer></body></html>`);
+  assert.match(title, /Le chat/);
+  assert.ok(paragraphs.includes(p.trim()) && paragraphs.includes('Il dort') && paragraphs.includes('le soir.'));
+  assert.ok(!paragraphs.some((x) => /Cookies|Accueil|x\(\)/.test(x)));
+});
+
+test('the newest models are used unless one was set by hand', async () => {
+  const catalog = JSON.stringify({ models: [{ slug: 'gpt-6.3-astra' }, { slug: 'gpt-6.2-sol', visibility: 'list' }, { slug: 'gpt-6.10-sol' }, { slug: 'gpt-7-sol', visibility: 'hide' }, { slug: 'gpt-6-luna' }] });
+  assert.equal(newestSol(catalog), 'gpt-6.10-sol');
+  assert.equal(newestSol('no list'), '');
+  const { call, lang, dir } = await setup('fr', 'codex', `
+if (args[0] === 'debug') { console.log(${JSON.stringify(catalog)}); process.exit(0); }
+require('fs').writeFileSync(__dirname + '/args.json', JSON.stringify(args));
+require('fs').writeFileSync(args[args.indexOf('--output-last-message') + 1], JSON.stringify({ surface: 'a', base: 'a', reading: '', meaning: 'b' }));`);
+  const used = async () => {
+    await call('POST', `/api/languages/${lang.id}/lookup`, { surface: 'a', sentence: 'a' });
+    const args = JSON.parse(readFileSync(join(dir, 'args.json'), 'utf8'));
+    assert.ok(args.includes('model_reasoning_effort=low'));
+    return args[args.indexOf('--model') + 1];
+  };
+  assert.equal(await used(), 'gpt-6.10-sol');
+  await call('PUT', '/api/settings', { codexModel: 'gpt-6-luna' });
+  assert.equal(await used(), 'gpt-6-luna');
 });

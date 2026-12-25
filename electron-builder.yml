@@ -1,11 +1,16 @@
+# The app was called Language Tool first. This id stays, so an update replaces it.
 appId: io.github.blaise-skoletsky.language-tool
-productName: Language Tool
+productName: Pentaglot
 directories: { output: release, buildResources: build }
 files:
   - dist/main.cjs
   - dist/ui/**
   - data/lists/**
   - data/starters/**
+  - data/dict/**
+  - data/*.{json,txt}
+  - "!data/zh-fixes.txt" # Only the script that builds the lists reads it.
+  - { from: node_modules/hanzi-writer-data, to: data/strokes, filter: ['*.json', '!all.json', '!package.json', 'ARPHICPL.TXT'] }
   - skills/**
   - package.json
   - "!node_modules/**"
@@ -19,4 +24,4 @@ win:
 nsis:
   oneClick: true
   perMachine: false
-  artifactName: Language-Tool-Setup-${version}.${ext}
+  artifactName: Pentaglot-Setup-${version}.${ext}

@@ -1,0 +1,247 @@
+# The app's own words: English | Chinese, a space between words | French | the French words to know
+# A label changes to the language being learned once its words are known. {n} is a number.
+Today | 今天 | Aujourd’hui | aujourd'hui
+Cards | 卡片 | Cartes | carte
+Listen | 听 | Écouter | écouter
+Draw | 写 字 | Dessiner | dessiner
+Talk | 说话 | Parler | parler
+Read | 读 | Lire | lire
+Dictionary | 词典 | Dictionnaire | dictionnaire
+Write | 写作 | Rédiger | rédiger
+Settings | 设置 | Paramètres | paramètre
+Grammar | 语法 | Grammaire | grammaire
+Start | 开始 | Commencer | commencer
+Skip | 跳过 | Passer | passer
+Next | 下 一 个 | Suivant | suivant
+Done | 完成 | Terminé | terminer
+Continue | 继续 | Continuer | continuer
+Stop | 停 | Arrêter | arrêter
+Study | 学习 | Étudier | étudier
+Study cards | 学习 卡片 | Étudier les cartes | étudier, carte
+Study everything | 学习 所有 的 卡片 | Tout étudier | tout, étudier
+Start lesson | 开始 上课 | Commencer la leçon | commencer, leçon
+Next lesson | 下 一 课 | Leçon suivante | leçon, suivant
+Next: Draw | 下 一 个 ： 写 字 | Ensuite : dessiner | ensuite, dessiner
+Next: Listen | 下 一 个 ： 听 | Ensuite : écouter | ensuite, écouter
+Next: Grammar | 下 一 个 ： 语法 | Ensuite : grammaire | ensuite, grammaire
+Next: Read | 下 一 个 ： 读 | Ensuite : lire | ensuite, lire
+Next: Talk | 下 一 个 ： 说话 | Ensuite : parler | ensuite, parler
+Next: Write | 下 一 个 ： 写作 | Ensuite : rédiger | ensuite, rédiger
+Next: new words | 下 一 个 ： 新 词 | Ensuite : mots nouveaux | ensuite, mot, nouveau
+Take it | 开始 考试 | Passer le test | passer, test
+Lesson {n} | 第 {n} 课 | Leçon {n} | leçon
+Lesson {n} done | 第 {n} 课 学 完 了 | Leçon {n} terminée | leçon, terminer
+Unit {n} | 第 {n} 单元 | Unité {n} | unité
+Checkpoint | 考试 | Test | test
+Checkpoint {n} is open | 可以 考 第 {n} 单元 了 | Le test {n} est ouvert | test, ouvrir
+Passed | 通过 了 | Réussi | réussir
+{n} cards to go | 还 有 {n} 张 卡片 | Encore {n} cartes | encore, carte
+{n} to review | {n} 张 要 复习 | {n} à revoir | revoir
+{n} still learning | {n} 张 还 在 学 | {n} en cours | cours
+{n} new | {n} 张 新 的 | {n} nouvelles | nouveau
+Your words | 你 的 词 | Tes mots | ton, mot
+See all | 看 全部 | Tout voir | tout, voir
+Coming back this week | 这 个 星期 要 复习 的 | Cette semaine | semaine
+Now | 现在 | Auj. | aujourd'hui
+New | 新 的 | Nouveau | nouveau
+Just started | 刚 开始 学 | À peine commencé | peine, commencer
+Confident | 比较 熟悉 | Presque su | presque, savoir
+Known | 已经 会 了 | Su | savoir
+All | 全部 | Tout | tout
+Level | 水平 | Niveau | niveau
+Decks | 我 的 卡片 | Paquets de cartes | paquet, carte
+What do you want to learn? | 你 想 学 什么 ？ | Qu’est-ce que tu veux apprendre ? | vouloir, apprendre
+Make deck | 做 卡片 | Créer les cartes | créer, carte
+Make a deck | 做 一些 卡片 | Créer des cartes | créer, carte
+Quiet | 安静 | Silence | silence
+Show answer | 看 答案 | Voir la réponse | voir, réponse
+Got it | 知道 了 | Compris | comprendre
+Again | 再 来 | Encore | encore
+Hard | 难 | Difficile | difficile
+Good | 好 | Bien | bien
+Easy | 容易 | Facile | facile
+Hear it | 听 | Écouter | écouter
+Try again | 再 试 一 次 | Réessayer | essayer
+I don’t know | 我 不 知道 | Je ne sais pas | savoir
+I was right | 我 说 对 了 | J’avais raison | avoir, raison
+I know this | 我 会 这 个 | Je connais | connaître
+Close | 差不多 对 了 | Presque | presque
+Type instead | 我 想 写 | Écrire la réponse | écrire, réponse
+Check | 检查 | Vérifier | vérifier
+Save | 保存 | Enregistrer | enregistrer
+Save as card | 做 成 卡片 | Garder dans les cartes | garder, carte
+Look it up with AI | 问 AI | Demander à l’IA | demander
+Explain it here | 这里 是 什么 意思 ？ | Expliquer ici | expliquer, ici
+Go to cards | 去 学习 卡片 | Aller aux cartes | aller, carte
+Practise listening | 练习 听力 | Pratiquer l’écoute | pratiquer, écouter
+Practise it | 练习 | Pratiquer | pratiquer
+Show what this means | 这 是 什么 意思 ？ | Voir le sens | voir, sens
+What shall we talk about? | 我们 说 什么 ？ | De quoi on parle ? | quoi, parler
+Send | 发送 | Envoyer | envoyer
+Translate | 翻译 | Traduire | traduire
+Hide translation | 不 看 翻译 | Cacher la traduction | cacher, traduction
+Show text | 看 文字 | Voir le texte | voir, texte
+End conversation | 结束 对话 | Finir la conversation | finir, conversation
+Listen before reading | 先 听 再 读 | Écouter avant de lire | écouter, avant, lire
+Earlier conversations | 以前 的 对话 | Conversations d’avant | conversation, avant
+My day | 我 的 一 天 | Ma journée | journée
+Ordering food | 点 菜 | Commander à manger | commander, manger
+Weekend plans | 周末 做 什么 | Projets du week-end | projet
+My family | 我 的 家人 | Ma famille | famille
+Travel | 旅行 | Voyages | voyage
+Work or school | 工作 和 学习 | Travail ou école | travail, école
+Films and music | 电影 和 音乐 | Films et musique | film, musique
+Surprise me | 说 什么 都 可以 | Surprends-moi | surprendre
+Written for you | 给 你 写 的 | Écrits pour toi | écrire, pour, toi
+Real texts from the web | 网上 的 文章 | Textes du web | texte
+Want something else? | 想 读 别的 吗 ？ | Envie d’autre chose ? | envie, autre, chose
+Write me a text | 给 我 写 一 个 | Écris-moi un texte | écrire, texte
+Find real texts online | 在 网上 找 | Chercher en ligne | chercher, ligne
+All texts | 全部 文章 | Tous les textes | tout, texte
+Read something else | 读 别的 | Lire autre chose | lire, autre, chose
+Open | 打开 | Ouvrir | ouvrir
+Examples | 例子 | Exemples | exemple
+Write more examples | 再 写 一些 例子 | Écrire d’autres exemples | écrire, autre, exemple
+Write some examples | 写 一些 例子 | Écrire des exemples | écrire, exemple
+Draw it | 写 这 个 字 | Dessiner | dessiner
+Add words | 加 新 词 | Ajouter des mots | ajouter, mot
+Edit word | 改 这 个 词 | Modifier le mot | modifier, mot
+Picture | 图片 | Image | image
+Sound | 声音 | Son | son
+Languages | 语言 | Langues | langue
+Characters | 汉字 | Caractères | caractère
+Take the level test | 做 水平 考试 | Passer le test de niveau | passer, test, niveau
+Add a language | 加 一 种 语言 | Ajouter une langue | ajouter, langue
+Learning now | 正在 学 | En cours | cours
+Switch to it | 学 这 个 | Changer | changer
+Play sounds by themselves | 自动 播放 声音 | Jouer les sons automatiquement | jouer, son, automatiquement
+Sound effects | 音乐 和 声音 | Effets sonores | effet, sonore
+Spend coins | 用 钱 | Dépenser | dépenser
+Use | 用 | Utiliser | utiliser
+In use | 正在 用 | Utilisé | utiliser
+What did you hear? | 你 听 到 了 什么 ？ | Qu’est-ce que tu as entendu ? | entendre
+What did they say? | 他们 说 了 什么 ？ | Qu’est-ce qu’ils ont dit ? | dire
+Repeat or type what you hear | 请 再 说 一 次 ， 或者 写 出来 。 | Répète ou écris ce que tu entends. | répéter, écrire, entendre
+What does this mean? | 这 是 什么 意思 ？ | Qu’est-ce que ça veut dire ? | vouloir, dire
+How do you say this? | 这 个 怎么 说 ？ | Comment est-ce qu’on dit ça ? | comment, dire
+Which one is this? | 是 哪 一 个 ？ | C’est lequel ? | lequel
+Questions about the text | 关于 文章 的 问题 | Questions sur le texte | question, texte
+How hard was it? | 难 不 难 ？ | C’était difficile ? | difficile
+Too easy | 太 容易 | Trop facile | trop, facile
+About right | 正好 | Juste bien | juste, bien
+Too hard | 太 难 | Trop difficile | trop, difficile
+Correct | 对 了 ！ | Correct ! | correct
+Not quite | 不 对 | Pas tout à fait | tout
+New word | 新 词 | Nouveau mot | nouveau, mot
+Write this character | 写 这 个 字 | Écris ce caractère | écrire, caractère
+Watch the strokes | 看 怎么 写 | Regarde les traits | regarder, trait
+Well done | 很 好 ！ | Très bien ! | très, bien
+Read it to me | 读 给 我 听 | Lis-moi le texte | lire, texte
+Fill the gap | 选 一 个 词 | Complète la phrase | compléter, phrase
+Put the words in order | 这些 词 怎么 排 ？ | Mets les mots dans l’ordre | mettre, mot, ordre
+Your answer | 你 的 答案 | Ta réponse | réponse
+Write your answer | 写 你 的 答案 | Écris ta réponse | écrire, réponse
+One sentence is enough | 写 一 句 就 可以 | Une phrase suffit | phrase, suffire
+About {n} sentences | 写 {n} 句 左右 | Environ {n} phrases | environ, phrase
+Another question | 换 一 个 问题 | Une autre question | autre, question
+Next question | 下 一 个 问题 | Question suivante | question, suivant
+Corrected | 改 好 了 | Corrigé | corriger
+Used well | 用 得 好 | Bien utilisé | bien, utiliser
+Another way to say it | 还 可以 这样 说 | Une autre façon de le dire | autre, façon, dire
+Earlier answers | 以前 的 答案 | Réponses d’avant | réponse, avant
+Keep going | 继续 练习 | Continuer | continuer
+Write some sentences | 写 一些 句子 | Écrire des phrases | écrire, phrase
+I can’t speak now | 我 现在 不 能 说 | Je ne peux pas parler | pouvoir, parler
+Speak, or type your answer | 说 或者 写 你 的 答案 | Parle ou écris ta réponse | parler, écrire, réponse
+Dismiss | 关 | Fermer | fermer
+Search your words | 找 你 的 词 | Chercher dans tes mots | chercher, mot
+Language of the app | 这 个 软件 的 语言 | Langue de l’appli | langue
+New words a day | 一 天 学 多少 新 词 | Mots nouveaux par jour | mot, nouveau, jour
+Written | 文字 | Écrit | écrit
+Meaning | 意思 | Sens | sens
+Reading | 读音 | Prononciation | prononciation
+Start over | 重新 开始 | Recommencer | recommencer
+Resume | 继续 学 | Reprendre | reprendre
+Pause | 先 不 学 | Mettre en pause | mettre, pause
+Export | 保存 到 电脑 | Exporter | exporter
+Import from Anki | 加 Anki 卡片 | Importer d’Anki | importer
+Paste my own | 用 我 自己 的 文章 | Coller mon texte | coller, texte
+Title | 题目 | Titre | titre
+Text | 文章 | Texte | texte
+From the dictionary | 词典 里 的 | Dans le dictionnaire | dictionnaire
+Ask the AI | 问 AI | Demander à l’IA | demander
+Look in | 在 这里 找 | Chercher dans | chercher
+Show the strokes | 看 怎么 写 | Voir les traits | voir, trait
+Show the character | 看 这 个 字 | Voir le caractère | voir, caractère
+Skip this one | 跳过 这 个 | Passer celui-ci | passer
+Trace it | 跟 着 写 | Repasser dessus | repasser
+Hide the keyboard answer | 我 想 说 | Dire la réponse | dire, réponse
+Used well: | 用 得 好 ： | Bien utilisé : | bien, utiliser
+Find photos | 找 照片 | Chercher des photos | chercher, photo
+Use my own | 用 我 自己 的 | Utiliser les miennes | utiliser
+Remove | 不 要 了 | Enlever | enlever
+Clear | 都 不 选 | Tout enlever | tout, enlever
+I know these | 这些 我 都 会 | Je les connais | connaître
+Click a word for its meaning and sound. | 点 一 个 词 ， 看 意思 ， 听 声音 。 | Clique sur un mot pour voir son sens et l’écouter. | mot, voir, sens, écouter
+# Descriptions
+Write characters from your words | 写 你 学 过 的 字 | Écris les caractères de tes mots | écrire, caractère, mot
+Sentences built from your words | 用 你 学 过 的 词 做 的 句子 | Des phrases avec tes mots | phrase, avec, mot
+How it differs from your language | 和 你 的 语言 有 什么 不 一样 | Ce qui change par rapport à ta langue | changer, rapport, langue
+A text at your level | 适合 你 水平 的 文章 | Un texte à ton niveau | texte, niveau
+A short conversation | 一 个 短 对话 | Une petite conversation | petit, conversation
+You can skip this part. | 可以 跳过 。 | Tu peux passer cette partie. | pouvoir, passer, partie
+Skipped. You can still do it | 跳过 了 ， 还 可以 做 | Passé, mais tu peux encore le faire | passer, pouvoir, encore, faire
+80% opens the next unit | 80% 对 ， 就 可以 学 下 一 个 单元 | 80 % pour ouvrir l’unité suivante | ouvrir, unité, suivant
+Eight words at a time. What you meet comes back in your cards. | 一 次 学 八 个 词 。 学 过 的 词 会 在 卡片 里 再 出现 。 | Huit mots à la fois. Tu les retrouveras dans tes cartes. | huit, mot, fois, retrouver, carte
+You get questions built from words you know. Answer aloud or type. Mistakes are explained as you go, and words you use well count towards your cards. | 我 用 你 会 的 词 问 你 问题 。 你 可以 说 ， 也 可以 写 。 说 错 了 ， 我 会 告诉 你 为什么 。 | Je te pose des questions avec les mots que tu connais. Réponds en parlant ou en écrivant. J’explique tes erreurs. | poser, question, mot, connaître, répondre, parler, écrire, expliquer, erreur
+Texts are prepared for you as you go and kept on this computer. | 文章 会 自动 准备 好 ， 保存 在 这 台 电脑 上 。 | Les textes sont préparés pour toi et gardés sur cet ordinateur. | texte, préparer, garder, ordinateur
+News, stories and blogs near your level show up here. | 适合 你 水平 的 新闻 和 故事 会 在 这里 出现 。 | Des nouvelles et des histoires à ton niveau apparaissent ici. | nouvelle, histoire, niveau, apparaître, ici
+Listen, say it aloud, then carry on. It comes back in a minute. | 先 听 ， 再 说 出来 ， 然后 继续 。 一 分钟 后 再 见 。 | Écoute, dis-le à voix haute, puis continue. Il revient dans une minute. | écouter, dire, voix, haut, continuer, revenir, minute
+Answer in your head, then check. | 先 想 一 想 ， 再 看 答案 。 | Réponds dans ta tête, puis vérifie. | répondre, tête, vérifier
+Say it aloud, then check. | 先 说 出来 ， 再 看 答案 。 | Dis-le à voix haute, puis vérifie. | dire, voix, haut, vérifier
+Say each part correctly to use Good and Easy. | 都 说 对 了 ， 才 可以 选 “ 好 ” 和 “ 容易 ” 。 | Dis tout correctement pour choisir « Bien » ou « Facile ». | dire, tout, choisir, bien, facile
+Each language keeps its own words, level, lessons and texts. | 每 种 语言 都 有 自己 的 词 、 水平 、 课 和 文章 。 | Chaque langue garde ses mots, son niveau, ses leçons et ses textes. | chaque, langue, garder, mot, niveau, leçon, texte
+Estimated from how common your words are. | 这 是 大概 的 水平 。 | Un niveau estimé d’après la fréquence de tes mots. | niveau, estimer, fréquence, mot
+You need 80%. The words you missed come back in your cards. | 要 对 80% 。 错 的 词 会 在 卡片 里 再 出现 。 | Il faut 80 %. Les mots ratés reviennent dans tes cartes. | falloir, mot, rater, revenir, carte
+The next unit is open. | 可以 学 下 一 个 单元 了 。 | L’unité suivante est ouverte. | unité, suivant, ouvrir
+Answer a question in your own words | 用 自己 的 词 回答 问题 | Réponds à une question avec tes mots | répondre, question, mot
+Write in characters or pinyin. Tones are not needed. | 写 汉字 可以 ， 写 读音 也 可以 。 | Écris ta réponse. | écrire, réponse
+You get a question and write the answer. Answers start short and get longer as you learn. | 我 问 你 问题 ， 你 写 答案 。 先 写 短 的 ， 以后 再 写 长 的 。 | Je pose une question et tu écris la réponse. Tes réponses seront de plus en plus longues. | poser, question, écrire, réponse, long
+Ask for any set of words, or bring in an Anki deck. | 你 想 学 什么 词 ， 我 就 做 什么 卡片 。 | Demande les mots que tu veux, ou importe des cartes Anki. | demander, mot, vouloir, importer, carte
+# Unit titles
+Meeting people | 认识 新 朋友 | Rencontrer des gens | rencontrer, gens
+Home and family | 我 的 家 | Maison et famille | maison, famille
+Food and drink | 吃 的 和 喝 的 | Manger et boire | manger, boire
+Around town | 在 城市 里 | En ville | ville
+Nature and weather | 自然 和 天气 | Nature et météo | nature, météo
+School and study | 学校 和 学习 | École et études | école, étude
+Work | 工作 | Travail | travail
+Shopping | 买 东西 | Achats | achat
+Body and health | 身体 和 健康 | Corps et santé | corps, santé
+Days and times | 时间 | Jours et heures | jour, heure
+Free time | 休息 时间 | Temps libre | temps, libre
+News and society | 新闻 和 社会 | Actualité et société | actualité, société
+Science and technology | 科学 和 技术 | Science et technologie | science, technologie
+Words of this app | 这 个 软件 的 词 | Les mots de l’appli | mot
+Words | 词 | Mots | mot
+Getting this unit ready | 正在 准备 | En préparation | préparation
+All of it is ready | 都 准备 好 了 | Tout est prêt | tout, être, prêt
+Roadmap | 学习 路线 | Parcours | parcours
+See the roadmap | 看 学习 路线 | Voir le parcours | voir, parcours
+Back to the roadmap | 返回 学习 路线 | Retour au parcours | retour, parcours
+Extra practice | 更 多 练习 | Exercices en plus | exercice, plus
+I know this word | 我 认识 这 个 词 | Je connais ce mot | connaître, mot
+Ask me again | 再 问 我 | Demande-moi encore | demander, encore
+you said so | 你 说 的 | tu l’as dit | tu, dire
+Speaking | 说 | Parler | parler
+Understanding | 理解 | Comprendre | comprendre
+Writing | 写 | Écrire | écrire
+How would you write this? | 这 个 怎么 写 ？ | Comment écrit-on cela ? | comment, écrire, cela
+A few more words, to be sure of your level. | 再 来 几 个 词 ， 确定 你 的 水平 。 | Encore quelques mots pour être sûr de ton niveau. | encore, quelque, mot, sûr, niveau
+Doesn’t feel right? Pick your level yourself. | 不 对 吗 ？ 自己 选择 水平 。 | Pas le bon niveau ? Choisis-le toi-même. | bon, niveau, choisir, même
+Skip speaking | 跳过 说 | Passer l’oral | passer, oral
+Skip writing | 跳过 写 | Passer l’écrit | passer, écrit
+Checking | 正在 检查 | Vérification | vérifier
+Does yours say the same? | 你 写 的 意思 一样 吗 ？ | Ta phrase dit la même chose ? | phrase, dire, même, chose
+Yes, it does | 一样 | Oui | oui
+No | 不 一样 | Non | non

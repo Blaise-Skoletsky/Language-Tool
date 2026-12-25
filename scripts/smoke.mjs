@@ -1,5 +1,5 @@
 // Opens the real desktop app with an empty data folder and walks through the first minutes.
-// Pass a path to test a packaged app: node scripts/smoke.mjs "release/win-unpacked/Language Tool.exe"
+// Pass a path to test a packaged app: node scripts/smoke.mjs "release/win-unpacked/Pentaglot.exe"
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -68,7 +68,14 @@ const click = (text) => until(`"${text}"`, () => run(`(() => {
 
 await send('Runtime.enable');
 step('window open');
-for (const text of ['French', 'Continue', 'None yet', 'Continue', 'Start learning', 'Start lesson']) await click(text);
+const shows = (text) => until(`"${text}"`, () => run(`document.querySelector('h1')?.innerText === ${JSON.stringify(text)}`));
+await click('French');
+await click('Continue');
+for (const title of ['Connect your AI', 'Let the app hear and speak']) {
+  await shows(title);
+  await click('Continue');
+}
+for (const text of ['None yet', 'Start lesson']) await click(text);
 await until('the first word', () => run(`document.querySelector('.bigterm')?.innerText === 'bonjour'`));
 step('lesson open');
 const { data: picture } = await send('Page.captureScreenshot');
@@ -85,6 +92,15 @@ const facts = await run(`(async () => ({
 assert.deepEqual(facts, { isolated: true, node: 'undefined', mic: 1, camera: 'refused', outside: 'refused' });
 assert.deepEqual(errors, []);
 step('microphone allowed, camera and other sites refused');
+
+const chinese = await run(`(async () => {
+  const api = (path, body) => fetch('/api' + path, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
+  const { id } = await api('/languages', { code: 'zh', nativeCode: 'en' });
+  const [found] = await api('/languages/' + id + '/dictionary?q=xiexie');
+  return { term: found.term, traditional: found.traditional, strokes: (await api('/strokes?char=' + encodeURIComponent('你'))).strokes.length };
+})()`);
+assert.deepEqual(chinese, { term: '谢谢', traditional: '謝謝', strokes: 7 });
+step('the dictionary and the strokes are in the app');
 
 clearTimeout(late);
 socket.close();

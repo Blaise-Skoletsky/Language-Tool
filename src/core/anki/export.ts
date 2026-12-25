@@ -39,7 +39,7 @@ export function exportDeck(db: Db, deckId: number, now = Date.now()): { name: st
     ['Picture first', '{{#Picture}}{{Picture}}{{/Picture}}'],
   ];
   const model = {
-    id: MODEL, name: 'Language Tool', type: 0, mod: sec, usn: -1, sortf: 0, did, tags: [], vers: [], css: CSS, latexPre: '', latexPost: '',
+    id: MODEL, name: 'Pentaglot', type: 0, mod: sec, usn: -1, sortf: 0, did, tags: [], vers: [], css: CSS, latexPre: '', latexPost: '',
     flds: FIELDS.map((name, ord) => ({ name, ord, sticky: false, rtl: false, font: 'Segoe UI', size: 20, media: [] })),
     tmpls: templates.map(([name, qfmt], ord) => ({ name, ord, qfmt, afmt: BACK, did: null, bqfmt: '', bafmt: '' })),
     req: [[0, 'any', [0]], [1, 'any', [2]], [2, 'any', [3]], [3, 'any', [1]], [4, 'any', [4]]],

@@ -1,11 +1,12 @@
-import { pinyin } from 'pinyin-pro';
+import { pinyin } from '../shared/pinyin.ts';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import type { GlossEntry, Side, Stage, Token, Verdict, Word } from '../core/types.ts';
+import type { Expected, GlossEntry, Language, Side, Stage, Token, Verdict, Word } from '../core/types.ts';
 import { get, post } from './api.ts';
-import { STAGES, useApp } from './context.ts';
+import { STAGES, useApp, tag, glyphs } from './context.ts';
+import { LanguageSwitch, Meaning, T } from './label.tsx';
 import { Icon } from './icons.tsx';
-import { clip, hear, record, say, type Take, type VoiceKind } from './speech.ts';
+import { clip, hear, hearWord, pace, record, say, setPace, type Take, type VoiceKind } from './speech.ts';
 
 // ---- Ring ------------------------------------------------------------------
 
@@ -77,10 +78,24 @@ export function SoundButton({ onPlay, label = 'Hear it', slow }: { onPlay: (rate
   );
 }
 
+const PACES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+
+/** How fast sentences are read aloud. It changes the one being played too. */
+export function Pace() {
+  const [value, set] = useState(pace.value);
+  return (
+    <select aria-label="Speed" title="Speed" value={value} style={{ width: 88 }} onChange={(e) => (set(Number(e.target.value)), setPace(Number(e.target.value)))}>
+      {PACES.map((p) => <option key={p} value={p}>{p}x</option>)}
+    </select>
+  );
+}
+
 // ---- Microphone ------------------------------------------------------------
 
-export function MicButton({ onHeard, lang, small, disabled, control }: {
-  onHeard: (text: string) => void;
+export function MicButton({ onHeard, lang, small, disabled, control, expect }: {
+  onHeard: (text: string, fits: boolean) => void;
+  /** Where the words come from that a single word is compared with. */
+  expect?: string;
   lang: string;
   small?: boolean;
   disabled?: boolean;
@@ -121,9 +136,9 @@ export function MicButton({ onHeard, lang, small, disabled, control }: {
     }
     setMode('thinking');
     try {
-      const text = await hear(audio, lang);
+      const { text, fits } = expect ? await hearWord(audio, lang, await get<Expected>(expect)) : { text: await hear(audio, lang), fits: false };
       if (!alive.current) return;
-      if (text) onHeard(text);
+      if (text || fits) onHeard(text, fits);
       else toast('No words were heard. Try again, a little closer to the microphone.', true);
     } catch {
       toast('Speech recognition is not ready. It needs the internet once, to download. You can do that in Settings.', true);
@@ -163,7 +178,7 @@ function tokensOf(langId: number, text: string): Promise<Token[]> {
   });
 }
 
-/** Text in the language being learned. Hovering over a word says it. A click shows its meaning. */
+/** Text in the language being learned. A click on a word shows its meaning, with a button to hear it. */
 export function Text({ text, tokens: given, marks, ruby, onOpen }: {
   text: string;
   tokens?: Token[];
@@ -175,36 +190,28 @@ export function Text({ text, tokens: given, marks, ruby, onOpen }: {
   const { lang, version } = useApp();
   const [loaded, setLoaded] = useState<Token[] | null>(null);
   const [open, setOpen] = useState<{ token: Token; index: number; at: DOMRect } | null>(null);
-  const hover = useRef(0);
   useEffect(() => {
     if (given) return;
     let live = true;
     tokensOf(lang.id, text).then((t) => live && setLoaded(t));
     return () => void (live = false);
   }, [text, given, lang.id, version]);
-  useEffect(() => () => clearTimeout(hover.current), []);
   const tokens = given ?? loaded;
-  if (!tokens) return <span className="text" lang={lang.code}>{text}</span>;
+  if (!tokens) return <span className="text" lang={tag(lang)}>{glyphs(lang, text)}</span>;
   const show = (token: Token, index: number, el: HTMLElement) => {
-    clearTimeout(hover.current);
     setOpen({ token, index, at: el.getBoundingClientRect() });
     onOpen?.(token);
   };
+  const surface = surfaces(tokens, lang);
   const readings = ruby && lang.code === 'zh' ? tokenReadings(tokens) : null;
   return (
-    <span className={`text ${marks ? 'marks' : ''}`} lang={lang.code}>
+    <span className={`text ${marks ? 'marks' : ''}`} lang={tag(lang)}>
       {tokens.map((t, i) => {
-        if (!t.word) return <Fragment key={i}>{t.text}</Fragment>;
+        if (!t.word) return <Fragment key={i}>{surface[i]}</Fragment>;
         const fresh = !t.stage || t.stage === 'unknown';
         const above = readings && (ruby === 'all' || fresh || t.stage === 'learning') ? readings[i] : '';
         return (
           <span key={i} role="button" tabIndex={0} className={`tok ${fresh ? 'new' : t.stage} ${open?.index === i ? 'open' : ''}`}
-            onPointerEnter={(e) => {
-              if (e.pointerType !== 'mouse') return;
-              clearTimeout(hover.current);
-              hover.current = window.setTimeout(() => say(t.text, lang, { word: true, reading: t.gloss?.reading }), 160);
-            }}
-            onPointerLeave={() => clearTimeout(hover.current)}
             onClick={(e) => (e.stopPropagation(), show(t, i, e.currentTarget))}
             onKeyDown={(e) => {
               if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -212,13 +219,22 @@ export function Text({ text, tokens: given, marks, ruby, onOpen }: {
               e.stopPropagation();
               show(t, i, e.currentTarget);
             }}>
-            {above ? <ruby>{t.text}<rt>{above}</rt></ruby> : t.text}
+            {above ? <ruby>{surface[i]}<rt>{above}</rt></ruby> : surface[i]}
           </span>
         );
       })}
       {open && <WordPopup token={open.token} at={open.at} sentence={text} onClose={() => setOpen(null)} />}
     </span>
   );
+}
+
+/** The words in the chosen characters. The whole text is converted at once, because 发 is 發 or 髮 depending on its neighbours. */
+function surfaces(tokens: Token[], lang: Language): string[] {
+  const whole = tokens.map((t) => t.text).join('');
+  const out = [...glyphs(lang, whole)];
+  if (out.length !== [...whole].length) return tokens.map((t) => t.text);
+  let at = 0;
+  return tokens.map((t) => out.slice(at, (at += [...t.text].length)).join(''));
 }
 
 /** Pinyin for each token, read from the whole sentence so that characters with two readings come out right. */
@@ -234,7 +250,7 @@ function tokenReadings(tokens: Token[]): string[] {
 }
 
 function WordPopup({ token, at, sentence, onClose }: { token: Token; at: DOMRect; sentence: string; onClose: () => void }) {
-  const { lang, run, toast, refresh } = useApp();
+  const { lang, run, toast, refresh, openWord } = useApp();
   const box = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<CSSProperties>({ visibility: 'hidden' });
   const [word, setWord] = useState<Word | null>(null);
@@ -290,7 +306,7 @@ function WordPopup({ token, at, sentence, onClose }: { token: Token; at: DOMRect
       words: [{ term: entry?.base || token.text, reading: entry?.reading, meaning: entry?.meaning, example: known ? '' : sentence.length < 200 ? sentence : '' }], byKey: true, known, deck: known ? undefined : 'Saved words',
     });
     if (word && known) await post('/words/bulk', { ids, action: 'known' });
-    toast(known ? 'Marked as known.' : 'Saved to your cards.');
+    toast(known ? 'Marked as known.' : 'Saved to your cards. An example is on its way.');
     await refresh();
     onClose();
   });
@@ -300,7 +316,7 @@ function WordPopup({ token, at, sentence, onClose }: { token: Token; at: DOMRect
       <div className="panel stack">
         <div className="row wide between">
           <div>
-            <div className="term" lang={lang.code}>{shown.term}</div>
+            <div className="term" lang={tag(lang)}>{glyphs(lang, shown.term)}</div>
             {shown.reading && <div style={{ color: 'var(--reading)' }}>{shown.reading}</div>}
           </div>
           <div className="row" style={{ gap: 6 }}>
@@ -308,26 +324,39 @@ function WordPopup({ token, at, sentence, onClose }: { token: Token; at: DOMRect
             <SoundButton onPlay={play} slow label="Hear it slowly" />
           </div>
         </div>
-        {shown.meaning && <p style={{ fontSize: 18 }}>{shown.meaning}</p>}
+        {shown.meaning && <p style={{ fontSize: 18 }}><Meaning word={word ?? shown} /></p>}
         {here && <p style={shown.meaning ? undefined : { fontSize: 18 }}>{shown.meaning ? <span className="soft">Here: </span> : null}{here}</p>}
         {(looking || asking) && !shown.meaning && !here && <span className="row soft"><span className="spin" /> Looking it up</span>}
-        {!looking && !asking && !shown.meaning && !here && <button className="btn" onClick={explain}>Look it up with AI</button>}
+        {!looking && !asking && !shown.meaning && !here && <button className="btn" onClick={explain}><T>Look it up with AI</T></button>}
         {word?.notes && <p className="small soft">{word.notes}</p>}
         <VoiceNote kind={voice} />
         <div className="row wide wrap" style={{ gap: 8 }}>
           {word ? (
-            <span className="row small" style={{ gap: 8 }}><WordRing word={word} size={26} width={12} /> {STAGES[word.stage]}{word.assumed ? ', from your level' : ''}</span>
+            <span className="row small" style={{ gap: 8 }}><WordRing word={word} size={26} width={12} /> <T>{STAGES[word.stage]}</T>{word.claimed ? <>, <T>you said so</T></> : word.assumed ? ', from your level' : ''}</span>
           ) : (
-            entry && <button className="btn main" onClick={() => add(false)}>Save as card</button>
+            entry && <button className="btn main" onClick={() => add(false)}><T>Save as card</T></button>
           )}
-          {(!word || word.stage !== 'known') && <button className="btn bare" onClick={() => add(true)}>I know this</button>}
-          {(shown.meaning && !here && !asking) && <button className="btn bare" onClick={explain}>Explain it here</button>}
+          {word?.claimed && <button className="btn bare" onClick={() => run(async () => (await post('/words/bulk', { ids: [word.id], action: 'unsure' }), await refresh(), onClose()))}><T>Ask me again</T></button>}
+          {(!word || (word.stage !== 'known' && !word.assumed)) && <button className="btn bare" onClick={() => add(true)}><T>I know this</T></button>}
+          {(shown.meaning && !here && !asking) && <button className="btn bare" onClick={explain}><T>Explain it here</T></button>}
           {asking && shown.meaning && <span className="spin" />}
+          <button className="btn bare" onClick={() => (onClose(), openWord(shown.term))}><T>Dictionary</T></button>
         </div>
       </div>
     </div>,
     document.body,
   );
+}
+
+/** Stops questions about a word. It comes back by itself if the learner keeps missing it. */
+export function KnowWord({ word, onKnown }: { word: Word; onKnown: () => void }) {
+  const { lang, run, toast } = useApp();
+  const known = () => run(async () => {
+    await post('/words/bulk', { ids: [word.id], action: 'known' });
+    toast(`You won’t be asked about ${glyphs(lang, word.term)} any more. It comes back only if you keep missing it.`);
+    onKnown();
+  });
+  return word.kind === 'word' && <button className="btn bare" onClick={known}><T>I know this word</T></button>;
 }
 
 // ---- Pictures --------------------------------------------------------------
@@ -357,9 +386,21 @@ export function Burst({ count = 34, x = '50%', y = '45%' }: { count?: number; x?
 
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLElement>(null);
-  useEffect(() => ref.current?.querySelector<HTMLElement>('input, textarea, button.main')?.focus(), []);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    ref.current?.querySelector<HTMLElement>('input, textarea, button.main')?.focus();
+    // Heard from anywhere, because a click on plain text takes the focus out of the dialog.
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || [...document.querySelectorAll('.dialog')].at(-1) !== ref.current) return;
+      e.stopImmediatePropagation();
+      close.current();
+    };
+    window.addEventListener('keydown', escape, true);
+    return () => window.removeEventListener('keydown', escape, true);
+  }, []);
   return (
-    <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), onClose())}>
+    <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <section className="dialog" role="dialog" aria-modal="true" aria-label={title} ref={ref}>
         <div className="row between">
           <h2>{title}</h2>
@@ -378,8 +419,22 @@ export function FocusScreen({ progress, tools, children, onClose }: { progress?:
         <button className="btn icon-btn" aria-label="Close" title="Close" onClick={onClose}><Icon name="close" /></button>
         {progress === undefined ? <span className="grow" /> : <div className="bar" role="progressbar" aria-valuenow={Math.round(progress * 100)}><i style={{ width: `${progress * 100}%` }} /></div>}
         {tools}
+        <LanguageSwitch />
       </header>
       <main>{children}</main>
+    </section>
+  );
+}
+
+/** An exercise that is a page of its own, next to the menu. */
+export function Practice({ progress, tools, children }: { progress: number; tools?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="practice">
+      <header>
+        <div className="bar" role="progressbar" aria-valuenow={Math.round(progress * 100)}><i style={{ width: `${progress * 100}%` }} /></div>
+        {tools}
+      </header>
+      <div className="exercise">{children}</div>
     </section>
   );
 }

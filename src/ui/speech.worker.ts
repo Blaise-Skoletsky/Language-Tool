@@ -4,6 +4,7 @@ import espeakWasm from 'espeak-ng/dist/espeak-ng.wasm?url';
 import ortModule from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url';
 import ortWasm from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url';
 import { mandarinPhonemes } from '../shared/mandarin.ts';
+import { fits, listen, framed } from './fits.ts';
 
 // Speech recognition and the computer voice both run here, on this computer.
 // The models come through the app, which keeps them on disk.
@@ -87,16 +88,31 @@ async function speak(text: string, reading: string, lang: string, take: number):
   const [{ net, tokenizer }, styles] = await Promise.all([voice(v.model), style(v.model, v.names[take % v.names.length])]);
   const { input_ids } = tokenizer(ph, { truncation: true });
   const n = Math.min(Math.max(input_ids.dims.at(-1)! - 2, 0), 509);
-  const { waveform } = await net({ input_ids, style: new Tensor('float32', styles.slice(n * 256, n * 256 + 256), [1, 256]), speed: new Tensor('float32', [lang === 'zh' ? 0.9 : 0.92], [1]) });
+  const { waveform } = await net({ input_ids, style: new Tensor('float32', styles.slice(n * 256, n * 256 + 256), [1, 256]), speed: new Tensor('float32', [1], [1]) });
   return waveform.data as Float32Array;
+}
+
+/** Hears one word: what was written down, and whether it could be the word that was asked for. */
+async function hearWord(audio: Float32Array, lang: string, size: string, want: string[], others: string[]): Promise<{ text: string; fits: boolean }> {
+  const run: any = await recognizer(size);
+  const heard = await listen(run, framed(audio));
+  const right = want.length > 0 && others.length >= 6 && (await fits(run, heard.part, lang, want, others));
+  // What it sounds like is only worth the time when it does not fit.
+  if (right) return { text: want[0], fits: true };
+  const out = await run.model.generate({ input_features: heard.features, encoder_outputs: heard.whole, language: lang, task: 'transcribe', max_new_tokens: 40 });
+  return { text: spoken(run.tokenizer.batch_decode(out, { skip_special_tokens: true })[0]), fits: false };
+}
+
+/** On silence the model tends to write stock phrases from video subtitles. */
+function spoken(text: unknown): string {
+  const s = String(text ?? '').trim();
+  return /^[[(♪]|字幕|sous-titr|thanks for watching|amara\.org/i.test(s) ? '' : s;
 }
 
 async function hear(audio: Float32Array, lang: string, size: string): Promise<string> {
   const run = await recognizer(size);
   const out: any = await run(audio, { language: lang, task: 'transcribe', max_new_tokens: 120 } as any);
-  const text = String(out.text ?? '').trim();
-  // On silence the model tends to write stock phrases from video subtitles.
-  return /^[[(♪]|字幕|sous-titr|thanks for watching|amara\.org/i.test(text) ? '' : text;
+  return spoken(out.text);
 }
 
 // One job at a time: two at once would fight over the same processor threads.
@@ -104,7 +120,8 @@ let line: Promise<unknown> = Promise.resolve();
 self.onmessage = ({ data }) => {
   line = line.then(async () => {
     try {
-      const result = data.type === 'hear' ? await hear(data.audio, data.lang, data.size)
+      const result = data.type === 'word' ? await hearWord(data.audio, data.lang, data.size, data.want, data.others)
+        : data.type === 'hear' ? await hear(data.audio, data.lang, data.size)
         : data.type === 'speak' ? await speak(data.text, data.reading, data.lang, data.take)
         : (await Promise.all([recognizer(data.size), ...(VOICES[data.lang] ? [voice(VOICES[data.lang].model)] : [])]), null);
       self.postMessage({ id: data.id, result });

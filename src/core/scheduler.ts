@@ -212,13 +212,13 @@ export function nextCard(db: Db, langId: number, opts: NextOptions = {}): StudyC
 }
 
 /**
- * Credits a word said correctly in conversation to its "say it" side. A side
- * met again the same day adds nothing, so talking for an hour cannot inflate it.
+ * Credits a word used correctly in a conversation or a text to one of its sides.
+ * A side met again the same day adds nothing, so talking for an hour cannot inflate it.
  */
-export function creditSpoken(db: Db, wordId: number, now = Date.now()): boolean {
-  const s = db.get("SELECT last_review, reps FROM skills WHERE word_id = ? AND side = 'meaning' AND active = 1", wordId);
+export function creditUsed(db: Db, wordId: number, side: 'meaning' | 'written', mode: 'talk' | 'write', now = Date.now()): boolean {
+  const s = db.get('SELECT last_review, reps FROM skills WHERE word_id = ? AND side = ? AND active = 1', wordId, side);
   if (!s || s.reps === 0 || s.last_review >= dayStart(now)) return false;
-  review(db, wordId, 'meaning', 3, 'talk', now);
+  review(db, wordId, side, 3, mode, now);
   return true;
 }
 

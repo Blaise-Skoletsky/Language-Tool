@@ -98,20 +98,21 @@ function requirePath(db: Db, provider: Provider): string {
 
 export async function providerStatus(db: Db, provider: Provider): Promise<ProviderStatus> {
   const path = locate(provider, db.setting(`${provider}Path`));
-  if (!path) return { installed: false, signedIn: false, subscription: false, detail: 'Not installed', path: '' };
+  if (!path) return { installed: false, signedIn: false, subscription: false, detail: 'Not installed', path: '', model: '' };
+  const model = provider === 'claude' && !db.setting('claudeModel').trim() ? 'Newest Sonnet' : (await modelFor(db, provider, path)) || 'Chosen by Codex';
   try {
     const out = await execute(path, provider === 'claude' ? ['auth', 'status'] : ['login', 'status'], '', tmpdir(), 30_000);
     if (provider === 'claude') {
       const s = JSON.parse(out.stdout);
       const subscription = !!s.loggedIn && (/claude\.?ai|oauth/i.test(s.authMethod ?? '') || !!s.subscriptionType);
       const plan = s.subscriptionType ? ` (${s.subscriptionType} plan)` : '';
-      return { installed: true, signedIn: !!s.loggedIn, subscription, detail: s.loggedIn ? `Signed in${plan}` : 'Not signed in', path };
+      return { installed: true, signedIn: !!s.loggedIn, subscription, detail: s.loggedIn ? `Signed in${plan}` : 'Not signed in', path, model };
     }
     const text = `${out.stdout}\n${out.stderr}`;
     const signedIn = /logged in/i.test(text) && !/not logged in/i.test(text);
-    return { installed: true, signedIn, subscription: signedIn && /chatgpt/i.test(text), detail: signedIn ? 'Signed in' : 'Not signed in', path };
+    return { installed: true, signedIn, subscription: signedIn && /chatgpt/i.test(text), detail: signedIn ? 'Signed in' : 'Not signed in', path, model };
   } catch {
-    return { installed: true, signedIn: false, subscription: false, detail: 'Installed, but it did not report its sign-in', path };
+    return { installed: true, signedIn: false, subscription: false, detail: 'Installed, but it did not report its sign-in', path, model };
   }
 }
 
@@ -138,6 +139,37 @@ export interface Ask {
   quick?: boolean;
 }
 
+/** Replies in a conversation and simple lists come fast. Lessons and texts, which are kept, get more thought. */
+const effort = (req: Ask) => (req.quick ? 'low' : 'medium');
+
+/** The newest Sol in the list that Codex keeps of the models of this account, or empty when it gives none. */
+export function newestSol(catalog: string): string {
+  try {
+    const found = (JSON.parse(catalog).models as { slug?: string; visibility?: string }[]).flatMap((m) => {
+      const v = m.visibility !== 'hide' && /^gpt-(\d+)(?:\.(\d+))?-sol$/.exec(m.slug ?? '');
+      return v ? [{ slug: m.slug!, rank: Number(v[1]) * 1000 + Number(v[2] ?? 0) }] : [];
+    });
+    return found.sort((a, b) => b.rank - a.rank)[0]?.slug ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/** The model set by hand, or else the newest Sonnet or Sol. Claude Code moves "sonnet" along by itself. Codex is asked once a day. */
+export async function modelFor(db: Db, provider: Provider, path: string): Promise<string> {
+  const chosen = db.setting(`${provider}Model`).trim();
+  if (chosen) return chosen;
+  if (provider === 'claude') return 'sonnet';
+  const today = new Date().toDateString();
+  const [day, kept] = db.setting('newestSol').split('|');
+  if (day === today) return kept;
+  const out = await execute(path, ['debug', 'models'], '', tmpdir(), 30_000).catch(() => null);
+  const found = newestSol(out?.stdout ?? '') || kept || '';
+  // Without an answer Codex uses the model it recommends.
+  db.setSetting('newestSol', `${today}|${found}`);
+  return found;
+}
+
 export async function ask<T>(db: Db, req: Ask): Promise<T> {
   const provider = currentProvider(db);
   const path = requirePath(db, provider);
@@ -145,9 +177,9 @@ export async function ask<T>(db: Db, req: Ask): Promise<T> {
   const parent = join(db.dir, 'ai');
   mkdirSync(parent, { recursive: true });
   const cwd = mkdtempSync(join(parent, 'job-'));
-  const model = db.setting(`${provider}Model`).trim();
   const ms = req.web ? 300_000 : 180_000;
   try {
+    const model = await modelFor(db, provider, path);
     const value = provider === 'claude' ? await askClaude(path, cwd, model, req, ms) : await askCodex(path, cwd, model, req, ms);
     const bad = mismatch(value, req.schema);
     if (bad) throw new UserError(`${NAMES[provider]} sent an answer the app could not read (${bad}). Try again.`, 502);
@@ -164,10 +196,9 @@ async function askClaude(path: string, cwd: string, model: string, req: Ask, ms:
   const tools = req.web ? 'WebSearch' : '';
   const args = [
     '-p', '--output-format', 'json', '--json-schema', JSON.stringify(req.schema), '--system-prompt', SYSTEM, '--tools', tools,
-    '--strict-mcp-config', '--setting-sources', '', '--disable-slash-commands', '--no-session-persistence', '--model', model || 'sonnet',
+    '--strict-mcp-config', '--setting-sources', '', '--disable-slash-commands', '--no-session-persistence', '--model', model, '--effort', effort(req),
   ];
   if (req.web) args.push('--allowedTools', 'WebSearch');
-  if (req.quick) args.push('--effort', 'low');
   const out = await execute(path, args, req.prompt, cwd, ms);
   let reply: any;
   try {
@@ -189,7 +220,7 @@ async function askCodex(path: string, cwd: string, model: string, req: Ask, ms: 
     '--output-last-message', reply, '-c', `web_search=${req.web ? 'live' : 'disabled'}`,
   ];
   if (model) args.push('--model', model);
-  if (req.quick) args.push('-c', 'model_reasoning_effort=low');
+  args.push('-c', `model_reasoning_effort=${effort(req)}`);
   args.push('-');
   const out = await execute(path, args, `${SYSTEM}\nDo not run commands or read files.\n\n${req.prompt}`, cwd, ms);
   const events = readEvents(out.stdout);
