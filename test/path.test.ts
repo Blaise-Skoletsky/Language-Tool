@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buy, pay, streak, wallet } from '../src/core/game.ts';
+import { keyOf } from '../src/core/lists.ts';
 import { missed } from '../src/core/words.ts';
 import type { TestAnswer } from '../src/core/types.ts';
 import { app } from './helpers.ts';
@@ -93,7 +94,7 @@ test('a word missed in the test comes back as a card, and the path still starts 
   assert.ok(['B2', 'C1'].includes(own.band) && units.at(-1).band === 'C1', own.band);
   assert.equal(own.lessons.find((l: any) => l.state !== 'done').state, 'open');
   const { words } = await call('GET', `${at}/words?q=${encodeURIComponent(slip.id)}`);
-  const word = words.find((w: any) => w.term.endsWith(slip.id));
+  const word = words.find((w: any) => keyOf(w.term, 'fr') === keyOf(slip.id, 'fr'));
   assert.deepEqual([word.assumed, word.suspended], [false, false]);
   // The first units describe their words in more detail than the test.
   assert.ok(word.meaning);
