@@ -2,7 +2,7 @@ import { currentProvider, locate } from './ai/cli.ts';
 import { Db, UserError } from './db.ts';
 import { openGrammar, type GrammarLesson } from './grammar.ts';
 import { needsDefinitions, needsLabels, writeDefinitions, writeLabels } from './labels.ts';
-import { bareWords, path, placeWords, prepareWords, unitWords, WRITE_FROM, type PathUnit } from './lessons.ts';
+import { bareWords, path, placeWords, prepareWords, teachPassed, unitWords, WRITE_FROM, type PathUnit } from './lessons.ts';
 import { unheard, writeListening } from './listening.ts';
 import { wordList } from './lists.ts';
 import { findTexts, writeTexts } from './reading.ts';
@@ -136,6 +136,7 @@ export function topUp(db: Db, root: string, langId: number): void {
   const state = stateOf(db);
   const lang = getLanguage(db, langId);
   state.langId = langId;
+  if (lang.nativeCode === 'en' && wordList(lang.code)) teachPassed(db, lang);
   if (db.setting('stockLimit') !== '0') for (const u of unitsToMake(unitsOf(db, langId))) if (lang.nativeCode === 'en') placeWords(db, lang, u.number);
   if (Date.now() < state.restUntil) return;
   const provider = currentProvider(db);

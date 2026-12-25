@@ -93,8 +93,23 @@ test('a word missed in the test comes back as a card, and the path still starts 
   assert.ok(['B2', 'C1'].includes(own.band) && units.at(-1).band === 'C1', own.band);
   assert.equal(own.lessons.find((l: any) => l.state !== 'done').state, 'open');
   const { words } = await call('GET', `${at}/words?q=${encodeURIComponent(slip.id)}`);
-  const word = words.find((w: any) => w.term === slip.id);
-  assert.deepEqual([word.assumed, word.suspended, word.meaning], [false, false, slip.meaning]);
+  const word = words.find((w: any) => w.term.endsWith(slip.id));
+  assert.deepEqual([word.assumed, word.suspended], [false, false]);
+  // The first units describe their words in more detail than the test.
+  assert.ok(word.meaning);
+});
+
+test('the words of the app come as cards when a level starts the path after their unit', async () => {
+  const { call } = app();
+  await call('PUT', '/api/settings', { stockLimit: '0' });
+  const { id } = await call('POST', '/api/languages', { code: 'zh', nativeCode: 'en' });
+  const at = `/api/languages/${id}`;
+  await call('POST', `${at}/lesson`, { number: 1 });
+  await call('POST', `${at}/level`, { band: 0 });
+  assert.ok((await call('GET', `${at}/path`)).current > 2);
+  const { words } = await call('GET', `${at}/words?q=${encodeURIComponent('跳过')}`);
+  assert.deepEqual([words[0].assumed, words[0].suspended, words[0].stage], [false, false, 'unknown']);
+  assert.equal((await call('GET', `${at}/next`)).intro, true);
 });
 
 test('a word the learner knows is not asked again until it was missed twice', async () => {

@@ -207,6 +207,20 @@ export function placeWords(db: Db, lang: Language, unit: number): void {
   if (ids.length) queueMedia(db, ids);
 }
 
+/**
+ * A chosen level can start the path after the units that teach the app's own
+ * words. Those that the level did not cover come as cards, or they would never be taught.
+ */
+export function teachPassed(db: Db, lang: Language): void {
+  const { current } = path(db, lang.id);
+  const waiting = lessonWords(db, lang).slice(0, (current - 1) * PER_UNIT).flat().filter((w) => {
+    if (w.starter === undefined) return false;
+    const known = db.get("SELECT prepared FROM words WHERE lang_id = ? AND key = ? AND kind = 'word'", lang.id, keyOf(w.term, lang.code));
+    return !known || known.prepared;
+  });
+  if (waiting.length) db.tx(() => waiting.forEach((w) => addListWord(db, lang, w)));
+}
+
 /** Describes the next words of a unit ahead of time. */
 export async function prepareWords(db: Db, root: string, langId: number, unit: number): Promise<void> {
   const lang = getLanguage(db, langId);
