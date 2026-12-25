@@ -1,3 +1,4 @@
+import { pinyin } from '../shared/pinyin.ts';
 import type { Db } from './db.ts';
 import { wordList } from './lists.ts';
 import { norm, spokenForms } from './match.ts';
@@ -18,11 +19,22 @@ export function expectWord(lang: Language, term: string): Expected {
   const list = wordList(lang.code);
   if (!list || !want.length) return { want, others: [] };
   const taken = new Set(want.map(plain));
+  let differs = (_: string) => true;
+  if (lang.code === 'zh') {
+    // 他, 她 and 它 are one sound, so any of them will do. The same syllable in another tone is
+    // neither right nor a fair rival: recognition is not sure enough of the tone of a lone syllable.
+    const sounds = want.map((w) => pinyin(w));
+    const bare = new Set(want.map((w) => pinyin(w, { toneType: 'none' })));
+    want.push(...list.words.filter((w) => !taken.has(w.term) && sounds.includes(pinyin(w.term))).slice(0, 4).map((w) => w.term));
+    differs = (t) => !bare.has(pinyin(t, { toneType: 'none' }));
+  }
   const size = Math.min(...want.map((w) => plain(w).length));
   const common = list.words.slice(0, 1200).map((w) => w.term).filter((t) => !taken.has(plain(t)) && plain(t).length > (lang.code === 'zh' ? 0 : 1));
-  // For Chinese the number of syllables gives a word away, so most of the others have as many.
-  const near = common.filter((t) => Math.abs(plain(t).length - size) <= (lang.code === 'zh' ? 0 : 2));
-  return { want, others: [...new Set([...shuffle(near).slice(0, OTHERS), ...shuffle(common)])].slice(0, OTHERS) };
+  // Half are about as long, and half are not, so that a short word cannot pass for a long one only because no other is short.
+  const near = (t: string) => Math.abs(plain(t).length - size) <= (lang.code === 'zh' ? 0 : 2);
+  const all = shuffle(common).filter(differs);
+  const alike = all.filter(near).slice(0, OTHERS / 2);
+  return { want, others: [...alike, ...all.filter((t) => !near(t) && plain(t).length <= Math.max(size, 6))].slice(0, OTHERS) };
 }
 
 /** The same for a meaning, said in the learner's own language. */

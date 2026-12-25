@@ -1,7 +1,7 @@
 {
   "name": "language-tool",
   "productName": "Pentaglot",
-  "version": "0.4.3",
+  "version": "0.5.0",
   "private": true,
   "description": "A desktop language tutor built around one shared word base",
   "author": "Blaise Skoletsky",

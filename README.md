@@ -2,7 +2,7 @@
 
 A desktop app for learning a language. Flashcards, lessons, listening, conversation and reading all draw on one list of the words you know, so everything stays at your level and gets harder as you do.
 
-![The Today screen](docs/today.png)
+![The roadmap](docs/today.png)
 
 ## Install on Windows
 
@@ -18,6 +18,8 @@ The first lessons, flashcards, Anki decks, drawing and the Chinese dictionary wo
 - **Anki decks.** Import `.apkg` files with their sound, pictures and progress, and export any deck back.
 - **Decks from a request.** "All HSK 1 words", "sentences from the 1,000 most common words", or anything you can describe.
 - **A path of lessons.** New words, drawing, listening, grammar, reading and talking take turns, from level 0. Most units gather words on a topic such as food or travel. Skip any part you like. A level test, or picking your level, moves you ahead.
+- **A fair level test.** Words first, then speaking, understanding and writing. It shows right or wrong after each question and weighs all your answers together, so one slip does not set you back.
+- **"I know this word."** Stops the questions about a word. It comes back only if you keep missing it.
 - **Grammar.** Short lessons that compare each point with your own language, with exercises.
 - **Listen, Talk, Read.** Sentences, conversations and texts written around your words, and real texts from the web that open in the app. Read-aloud runs from 0.5x to 2x, and each text ends with questions.
 - **Write.** Once you know about 60 words, the app asks questions and you type the answers. They grow from one sentence to long texts, and each comes back corrected, with a better way to say it. For Chinese, pinyin without tones is fine.
