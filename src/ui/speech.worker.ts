@@ -4,7 +4,7 @@ import espeakWasm from 'espeak-ng/dist/espeak-ng.wasm?url';
 import ortModule from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url';
 import ortWasm from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url';
 import { mandarinPhonemes } from '../shared/mandarin.ts';
-import { fits, listen } from './fits.ts';
+import { fits, listen, framed } from './fits.ts';
 
 // Speech recognition and the computer voice both run here, on this computer.
 // The models come through the app, which keeps them on disk.
@@ -95,10 +95,12 @@ async function speak(text: string, reading: string, lang: string, take: number):
 /** Hears one word: what was written down, and whether it could be the word that was asked for. */
 async function hearWord(audio: Float32Array, lang: string, size: string, want: string[], others: string[]): Promise<{ text: string; fits: boolean }> {
   const run: any = await recognizer(size);
-  const heard = await listen(run, audio);
+  const heard = await listen(run, framed(audio));
+  const right = want.length > 0 && others.length >= 6 && (await fits(run, heard.part, lang, want, others));
+  // What it sounds like is only worth the time when it does not fit.
+  if (right) return { text: want[0], fits: true };
   const out = await run.model.generate({ input_features: heard.features, encoder_outputs: heard.whole, language: lang, task: 'transcribe', max_new_tokens: 40 });
-  const text = spoken(run.tokenizer.batch_decode(out, { skip_special_tokens: true })[0]);
-  return { text, fits: want.length > 0 && others.length >= 6 && (await fits(run, heard.part, lang, want, others)) };
+  return { text: spoken(run.tokenizer.batch_decode(out, { skip_special_tokens: true })[0]), fits: false };
 }
 
 /** On silence the model tends to write stock phrases from video subtitles. */

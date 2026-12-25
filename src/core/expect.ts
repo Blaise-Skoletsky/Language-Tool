@@ -1,7 +1,7 @@
 import { pinyin } from '../shared/pinyin.ts';
 import type { Db } from './db.ts';
 import { wordList } from './lists.ts';
-import { norm, spokenForms } from './match.ts';
+import { norm, similarity, spokenForms } from './match.ts';
 import { senses, shuffle } from './options.ts';
 import type { Expected, Language } from './types.ts';
 
@@ -9,7 +9,7 @@ import type { Expected, Language } from './types.ts';
 // So the app also asks the other way round: does the recording fit this word
 // better than it fits a handful of others? These are the words to compare.
 
-const OTHERS = 16;
+const OTHERS = 14;
 
 const plain = (s: string) => norm(s).replace(/ /g, '');
 
@@ -32,7 +32,8 @@ export function expectWord(lang: Language, term: string): Expected {
   const common = list.words.slice(0, 1200).map((w) => w.term).filter((t) => !taken.has(plain(t)) && plain(t).length > (lang.code === 'zh' ? 0 : 1));
   // Half are about as long, and half are not, so that a short word cannot pass for a long one only because no other is short.
   const near = (t: string) => Math.abs(plain(t).length - size) <= (lang.code === 'zh' ? 0 : 2);
-  const all = shuffle(common).filter(differs);
+  // A word that is nearly the same would turn small slips of the tongue into mistakes.
+  const all = shuffle(common).filter((t) => differs(t) && !want.some((w) => similarity(plain(t), plain(w)) >= 0.5));
   const alike = all.filter(near).slice(0, OTHERS / 2);
   return { want, others: [...alike, ...all.filter((t) => !near(t) && plain(t).length <= Math.max(size, 6))].slice(0, OTHERS) };
 }

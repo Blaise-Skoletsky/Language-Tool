@@ -68,7 +68,14 @@ const click = (text) => until(`"${text}"`, () => run(`(() => {
 
 await send('Runtime.enable');
 step('window open');
-for (const text of ['French', 'Continue', 'None yet', 'Continue', 'Start learning', 'Start lesson']) await click(text);
+const shows = (text) => until(`"${text}"`, () => run(`document.querySelector('h1')?.innerText === ${JSON.stringify(text)}`));
+await click('French');
+await click('Continue');
+for (const title of ['Connect your AI', 'Let the app hear and speak']) {
+  await shows(title);
+  await click('Continue');
+}
+for (const text of ['None yet', 'Start lesson']) await click(text);
 await until('the first word', () => run(`document.querySelector('.bigterm')?.innerText === 'bonjour'`));
 step('lesson open');
 const { data: picture } = await send('Page.captureScreenshot');

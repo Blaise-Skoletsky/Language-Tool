@@ -47,7 +47,7 @@ test('a lone word is compared with its own sound and with others', () => {
   const lang = (code: string) => ({ code, nativeCode: 'en' }) as Language;
   const fr = expectWord(lang('fr'), "l'eau");
   assert.ok(fr.want.includes('eau') && fr.want.includes("l'eau"));
-  assert.equal(fr.others.length, 16);
+  assert.equal(fr.others.length, 14);
   assert.ok(!fr.others.includes('eau'));
   const zh = expectWord(lang('zh'), '她');
   assert.ok(zh.want.includes('她') && zh.want.includes('他'), 'one sound, several characters');

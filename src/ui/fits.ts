@@ -4,12 +4,35 @@ import { Tensor } from '@huggingface/transformers';
 // something else about half the time, in Chinese even more often. But it still
 // tells the right word from others, so that is what it is asked.
 
-// How far behind the best other word it may be, as a log probability. A higher one forgives more, and lets more wrong words pass.
-const LEAD = (lang: string) => (lang === 'zh' ? 1.5 : 1);
+// How far ahead of the third best other word it has to be, as a log probability.
+// Not the best one, because "on" and "en" would win over a right "homme" whenever
+// they happen to be among the others. Measured on single words said by the
+// computer voice: 99% of right words pass in French and 94% in Chinese, where the
+// text alone gave 58% and 32%. One wrong word in seven passes too, which is the
+// lesser mistake.
+const RIVAL = 2;
+const LEAD = (lang: string) => (lang === 'zh' ? 2 : 0.25);
 const PRIOR = 0.5;
 const FRAMES = 50; // Of the encoder, in a second.
 
 let hush: Tensor | null = null;
+/** What each text scores in silence, which never changes. */
+const silence = new Map<string, number>();
+
+/** A word with half a second of quiet on each side. With less, recognition gets much worse, and more only takes time. */
+export function framed(audio: Float32Array): Float32Array {
+  const step = 320; // 20 ms
+  const loud: number[] = [];
+  for (let i = 0; i + step <= audio.length; i += step) loud.push(Math.sqrt(audio.subarray(i, i + step).reduce((n, v) => n + v * v, 0) / step));
+  const floor = Math.max(0.002, Math.max(...loud) * 0.06);
+  const first = loud.findIndex((v) => v > floor);
+  if (first < 0) return audio;
+  const from = Math.max(0, first * step - 4800);
+  const own = audio.slice(from, (loud.findLastIndex((v) => v > floor) + 1) * step + 6400);
+  const out = new Float32Array(own.length + 6400);
+  out.set(own, 3200);
+  return out;
+}
 
 /** What the encoder makes of a recording, without the empty rest of its 30 seconds. */
 export async function listen(run: any, audio: Float32Array): Promise<{ features: Tensor; whole: Tensor; part: Tensor }> {
@@ -53,21 +76,23 @@ async function fit(run: any, heard: Tensor, start: number[], texts: number[][]):
  * favours common words.
  */
 export async function fits(run: any, heard: Tensor, lang: string, want: string[], others: string[]): Promise<boolean> {
-  return (await margin(run, heard, lang, want, others)) >= -LEAD(lang);
+  return (await margin(run, heard, lang, want, others)) >= LEAD(lang);
 }
 
-/** How far the best wanted word is ahead of the best other one. */
+/** How far the best wanted word is ahead of the third best other one. */
 export async function margin(run: any, heard: Tensor, lang: string, want: string[], others: string[]): Promise<number> {
   const encode = (s: string): number[] => [...run.tokenizer(s, { add_special_tokens: false }).input_ids.data].map(Number);
   const start = encode(`<|startoftranscript|><|${lang}|><|transcribe|><|notimestamps|>`);
   const spaced = lang !== 'zh' && lang !== 'ja';
-  // Written as a sentence and as a bare word.
+  // Written as a sentence and as a bare word. The model may expect either.
   const forms = (w: string) => (spaced ? [` ${w[0].toUpperCase()}${w.slice(1)}.`, ` ${w}`] : [`${w}。`, w]);
-  const texts = [...want, ...others].flatMap(forms).map(encode);
+  const words = [...want, ...others];
+  const texts = words.flatMap(forms);
   hush ??= (await listen(run, new Float32Array(32_000).map(() => (Math.random() - 0.5) * 0.01))).part;
-  const said = await fit(run, heard, start, texts);
-  const silent = await fit(run, hush, start, texts);
-  const best = (from: number[], i: number) => Math.max(from[2 * i], from[2 * i + 1]);
-  const score = [...want, ...others].map((_, i) => best(said, i) - PRIOR * best(silent, i));
-  return Math.max(...score.slice(0, want.length)) - Math.max(...score.slice(want.length));
+  const fresh = texts.filter((t) => !silence.has(lang + t));
+  if (fresh.length) (await fit(run, hush, start, fresh.map(encode))).forEach((v, i) => silence.set(lang + fresh[i], v));
+  const said = await fit(run, heard, start, texts.map(encode));
+  const silent = (i: number) => silence.get(lang + texts[i])!;
+  const score = words.map((_, i) => Math.max(said[2 * i], said[2 * i + 1]) - PRIOR * Math.max(silent(2 * i), silent(2 * i + 1)));
+  return Math.max(...score.slice(0, want.length)) - score.slice(want.length).sort((a, b) => b - a)[RIVAL];
 }

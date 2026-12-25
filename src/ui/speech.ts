@@ -263,7 +263,7 @@ export interface Take {
 /** Records until the speaker goes quiet, `stop` is called or `limit` seconds pass. Resolves to null if nobody spoke. */
 export async function record(onLevel: (level: number) => void, limit = 12): Promise<Take> {
   stopSound();
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } });
   const ctx = new AudioContext();
   const meter = ctx.createAnalyser();
   meter.fftSize = 1024;
