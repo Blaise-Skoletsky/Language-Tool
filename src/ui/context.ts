@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, type Dispatch, type SetStateAction, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { StepKind } from '../core/lessons.ts';
 import type { Language, Side } from '../core/types.ts';
 import { inScript } from '../shared/hanzi.ts';
@@ -67,7 +67,7 @@ export function useStored<T>(key: string, initial: T): [T, (v: T) => void] {
 }
 
 /** Loads data when `deps` change. A slower earlier answer never replaces a newer one. */
-export function useLoad<T>(load: () => Promise<T>, deps: unknown[]): { data: T | null; error: string; again: () => void; set: (v: T) => void } {
+export function useLoad<T>(load: () => Promise<T>, deps: unknown[]): { data: T | null; error: string; again: () => void; set: Dispatch<SetStateAction<T | null>> } {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState('');
   const [n, bump] = useState(0);
