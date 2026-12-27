@@ -40,10 +40,10 @@ It uses the newest Sonnet with Claude Code and the newest Sol with Codex, unless
 
 The app uses recordings of real people where it can find them. Otherwise a computer voice speaks, the app checks the result by listening to it, and it tells you when that check failed. For Chinese, the voice gets its tones from a pinyin dictionary and the check compares tones too. Speech recognition runs on your computer, and your voice is never sent anywhere.
 
-57 languages have a computer voice. All of them run on your computer, and each is downloaded the first time it is needed:
+58 languages have a computer voice. All of them run on your computer, and each is downloaded the first time it is needed:
 
 - Kokoro speaks Chinese, English, French, Hindi, Italian, Portuguese and Spanish.
-- Supertonic 3 speaks 25 more, among them Arabic, German, Greek, Japanese, Korean, Polish, Russian, Turkish and Vietnamese. One download of about 400 MB serves them all.
+- Supertonic 3 speaks 26 more, among them Arabic, German, Greek, Japanese, Korean, Polish, Russian, Turkish and Vietnamese. One download of about 400 MB serves them all.
 - Piper speaks another 25, among them Bengali, Catalan, Norwegian, Persian, Serbian, Swahili, Tamil and Urdu, with about 65 MB each (Kazakh is 128 MB).
 
 Hebrew, Malay, Thai and Cantonese use the free voices of Windows, and Settings shows how to add them. The remaining languages, such as Macedonian and Tagalog, have only recordings of people. Speech recognition knows some languages poorly, such as Georgian and Luxembourgish, so there the app often says that it could not confirm the voice.
