@@ -5,7 +5,8 @@ import { sideName, useApp, useLoad, useStored } from '../context.ts';
 import { T, useLabels } from '../label.tsx';
 import { Icon } from '../icons.tsx';
 import { Dialog, Waiting } from '../parts.tsx';
-import { effects, onDownload, prepareSpeech, speech } from '../speech.ts';
+import { VOICES, voiceSize, WINDOWS_VOICES } from '../../shared/voices.ts';
+import { effects, onDownload, prepareSpeech, speech, systemVoice } from '../speech.ts';
 
 export function useSetting() {
   const { run, reload } = useApp();
@@ -47,6 +48,21 @@ export function AiChoice() {
   );
 }
 
+/** For the few languages without a voice in the app: whether Windows has one, and how to add it. */
+function WindowsVoice() {
+  const { lang } = useApp();
+  const [found, setFound] = useState<boolean | null>(null);
+  useEffect(() => void systemVoice(lang.code).then((v) => setFound(!!v)), [lang.code]);
+  if (found === null) return null;
+  if (found) return <p className="soft">The app has no {lang.name} voice of its own yet, so it uses the one on your computer. It can’t check that voice.</p>;
+  if (!WINDOWS_VOICES.has(lang.code)) return <p className="soft">There is no good free {lang.name} voice yet, so words without a recording stay silent.</p>;
+  return (
+    <p className="soft">
+      The app has no {lang.name} voice of its own yet, but Windows has a free one. <a href="ms-settings:speech" target="_blank" rel="noreferrer">Open the Windows speech settings</a>, choose <b>Add voices</b>, pick {lang.name}, and restart Pentaglot.
+    </p>
+  );
+}
+
 export function SpeechDownload() {
   const { lang, toast } = useApp();
   const [ready, setReady] = useStored(`speech-${lang.code}-${speech.size}`, false);
@@ -64,12 +80,14 @@ export function SpeechDownload() {
     setAt(null);
   }
   const mb = (n: number) => Math.round(n / 1e6);
+  const size = Math.round((250 + voiceSize(lang.code)) / 50) * 50;
   return (
     <div className="stack wide">
-      <p className="soft">Your voice is checked on this computer and never sent anywhere. Real recordings are used where they exist, and a computer voice fills the gaps.</p>
+      <p className="soft">Your voice is checked on this computer and never sent anywhere. Real recordings are used where they exist{VOICES[lang.code] ? ', and a computer voice fills the gaps' : ''}.</p>
+      {!VOICES[lang.code] && <WindowsVoice />}
       {at ? <><div className="bar"><i style={{ width: `${at.total ? (100 * at.loaded) / at.total : 2}%` }} /></div><span className="small soft">{at.total ? `${mb(at.loaded)} of ${mb(at.total)} MB` : 'Starting'}</span></>
-        : ready ? <span className="row" style={{ color: 'var(--right)' }}><Icon name="check" /> Speech is ready for {lang.name}</span>
-        : <button className="btn main" onClick={start}>Download speech, about 350 MB</button>}
+        : ready ? <span className="row" style={{ color: 'var(--right)' }}><Icon name="check" /> {VOICES[lang.code] ? `Speech is ready for ${lang.name}` : `The app can hear you in ${lang.name}`}</span>
+        : <button className="btn main" onClick={start}>Download speech, about {size} MB</button>}
     </div>
   );
 }

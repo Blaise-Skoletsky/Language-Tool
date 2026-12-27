@@ -19,6 +19,7 @@ import { tokenize, WordIndex } from './text.ts';
 import { LANGUAGES } from './languages.ts';
 import { setDataRoot, listFor, wordList } from './lists.ts';
 import { checkMeaning, checkSentence, checkTyped, checkWord } from './match.ts';
+import { PIPER, SUPERTONIC } from '../shared/voices.ts';
 import { attachPicture, ensureAudio, fetchPicture, findRecording, mediaPath, queueMedia, retryMedia, saveMedia, searchPictures, setPicture } from './media.ts';
 import { setAlikeRoot } from './options.ts';
 import { expectMeaning, expectWord } from './expect.ts';
@@ -477,13 +478,16 @@ function file(dir: string, pathname: string): Response {
   return new Response(readFileSync(path) as BodyInit, { headers: { 'Content-Type': TYPES[extname(path)] ?? 'application/octet-stream' } });
 }
 
+/** The only files that may be downloaded: speech recognition and the computer voices (see src/shared/voices.ts). */
+const MODEL = new RegExp(`^(onnx-community/(whisper-(base|small)|Kokoro-82M-v1\\.0-ONNX|Kokoro-82M-v1\\.1-zh-ONNX)/resolve/main|${PIPER}|${SUPERTONIC})/[\\w./-]+$`);
+
 /**
  * Serves the speech models from disk and downloads each file from
  * Hugging Face the first time, so speech works offline afterwards.
  */
 async function model(dir: string, name: string): Promise<Response> {
-  if (!/^onnx-community\/(whisper-(base|small)|Kokoro-82M-v1\.0-ONNX|Kokoro-82M-v1\.1-zh-ONNX)\/resolve\/main\/[\w./-]+$/.test(name) || name.includes('..')) return new Response('Not found', { status: 404 });
-  const path = join(dir, name.replace('/resolve/main', ''));
+  if (!MODEL.test(name) || name.includes('..')) return new Response('Not found', { status: 404 });
+  const path = join(dir, name.replace(/\/resolve\/\w+/, ''));
   if (existsSync(path)) {
     return new Response(Readable.toWeb(createReadStream(path)) as unknown as BodyInit, { headers: { 'Content-Length': String(statSync(path).size) } });
   }

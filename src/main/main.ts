@@ -38,7 +38,7 @@ else {
     });
     window.once('ready-to-show', () => window?.show());
     window.webContents.setWindowOpenHandler(({ url }) => {
-      if (url.startsWith('https://')) shell.openExternal(url);
+      if (url.startsWith('https://') || url === 'ms-settings:speech') shell.openExternal(url);
       return { action: 'deny' };
     });
     window.webContents.on('will-navigate', (e) => !ours(e.url) && e.preventDefault());

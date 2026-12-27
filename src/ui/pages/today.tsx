@@ -5,7 +5,7 @@ import { glyphs, STAGE_HUE, STAGES, useApp, useLoad, tag } from '../context.ts';
 import { T, useLabels } from '../label.tsx';
 import { Icon, type IconName } from '../icons.tsx';
 import { hueOf, Ring } from '../parts.tsx';
-import { speechReady } from '../speech.ts';
+import { makesSounds } from '../speech.ts';
 import type { UnitReady } from '../../core/stock.ts';
 import type { StudyCard } from '../../core/types.ts';
 
@@ -161,8 +161,8 @@ interface Stock {
   problem: string;
 }
 
-/** Without the speech download the app makes no sounds of its own, so none are missing. */
-const parts = (u: UnitReady, code: string) => u.parts.filter((p) => p.name !== 'Sound' || speechReady(code));
+/** Where the app makes no sounds of its own, none are missing. */
+const parts = (u: UnitReady, code: string) => u.parts.filter((p) => p.name !== 'Sound' || makesSounds(code));
 
 /** How much of a unit is saved on this computer. */
 function Ready({ unit, stock }: { unit: number; stock: Stock | null }) {

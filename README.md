@@ -8,7 +8,7 @@ A desktop app for learning a language. Flashcards, lessons, listening, conversat
 
 1. Download `Pentaglot-Setup` from [Releases](../../releases), or from the newest [Build run](../../actions/workflows/build.yml) under Artifacts, and open it. Windows may warn that the publisher is unknown, because the installer isn't signed. Choose **More info**, then **Run anyway**.
 2. For the AI parts, install [Claude Code](https://code.claude.com/docs/en/setup) or [Codex](https://developers.openai.com/codex/cli) and sign in with your own subscription. The app finds either one, and you can switch between them in Settings. It never asks for an API key.
-3. Open the app, pick a language, and let it download its speech tools (about 350 MB, once).
+3. Open the app, pick a language, and let it download its speech tools (once, 300 to 650 MB depending on the language).
 
 The first lessons, flashcards, Anki decks, drawing and the Chinese dictionary work without any AI.
 
@@ -39,6 +39,14 @@ It uses the newest Sonnet with Claude Code and the newest Sol with Codex, unless
 ## Pronunciation
 
 The app uses recordings of real people where it can find them. Otherwise a computer voice speaks, the app checks the result by listening to it, and it tells you when that check failed. For Chinese, the voice gets its tones from a pinyin dictionary and the check compares tones too. Speech recognition runs on your computer, and your voice is never sent anywhere.
+
+57 languages have a computer voice. All of them run on your computer, and each is downloaded the first time it is needed:
+
+- Kokoro speaks Chinese, English, French, Hindi, Italian, Portuguese and Spanish.
+- Supertonic 3 speaks 25 more, among them Arabic, German, Greek, Japanese, Korean, Polish, Russian, Turkish and Vietnamese. One download of about 400 MB serves them all.
+- Piper speaks another 25, among them Bengali, Catalan, Norwegian, Persian, Serbian, Swahili, Tamil and Urdu, with about 65 MB each (Kazakh is 128 MB).
+
+Hebrew, Malay, Thai and Cantonese use the free voices of Windows, and Settings shows how to add them. The remaining languages, such as Macedonian and Tagalog, have only recordings of people. Speech recognition knows some languages poorly, such as Georgian and Luxembourgish, so there the app often says that it could not confirm the voice.
 
 Speech recognition can't judge an accent finely. It tells you whether a listener would have understood the right word.
 
