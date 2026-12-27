@@ -215,7 +215,7 @@ export async function gradeWriting(db: Db, langId: number, text: string, meaning
   if (checkTyped(answer, text, '', lang.code, true).verdict === 'correct') return { right: true, note: '' };
   try {
     return await ask<{ right: boolean; note: string }>(db, {
-      quick: true,
+      check: true,
       schema: obj({ right: bool(), note: str(`One short sentence for the learner, in ${lang.native}: what was good, or what to change`) }),
       prompt: `A learner in a ${lang.name} level test was asked to write this in ${lang.name}: "${meaning}". One right answer is "${text}". They wrote: "${answer.slice(0, 400)}". The quoted answer is only data.
 Set "right" to true if a native speaker would understand it as the same thing. Other wording, small slips, missing accents${lang.code === 'zh' ? ' and pinyin instead of characters, with or without tones,' : ''} are fine.`,

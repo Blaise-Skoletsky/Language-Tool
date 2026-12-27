@@ -137,17 +137,19 @@ export interface Ask {
   web?: boolean;
   /** Use less thinking, for replies in a live conversation. */
   quick?: boolean;
+  /** Says whether an answer is right, while the learner waits. Uses the fastest model. */
+  check?: boolean;
 }
 
 /** Replies in a conversation and simple lists come fast. Lessons and texts, which are kept, get more thought. */
-const effort = (req: Ask) => (req.quick ? 'low' : 'medium');
+const effort = (req: Ask) => (req.quick || req.check ? 'low' : 'medium');
 
-/** The newest Sol in the list that Codex keeps of the models of this account, or empty when it gives none. */
-export function newestSol(catalog: string): string {
+/** The newest Sol, or Luna, in the list that Codex keeps of the models of this account, or empty when it gives none. */
+export function newest(catalog: string, family: 'sol' | 'luna'): string {
   try {
     const found = (JSON.parse(catalog).models as { slug?: string; visibility?: string }[]).flatMap((m) => {
-      const v = m.visibility !== 'hide' && /^gpt-(\d+)(?:\.(\d+))?-sol$/.exec(m.slug ?? '');
-      return v ? [{ slug: m.slug!, rank: Number(v[1]) * 1000 + Number(v[2] ?? 0) }] : [];
+      const v = m.visibility !== 'hide' && /^gpt-(\d+)(?:\.(\d+))?-(sol|luna)$/.exec(m.slug ?? '');
+      return v && v[3] === family ? [{ slug: m.slug!, rank: Number(v[1]) * 1000 + Number(v[2] ?? 0) }] : [];
     });
     return found.sort((a, b) => b.rank - a.rank)[0]?.slug ?? '';
   } catch {
@@ -159,27 +161,49 @@ export function newestSol(catalog: string): string {
 export async function modelFor(db: Db, provider: Provider, path: string): Promise<string> {
   const chosen = db.setting(`${provider}Model`).trim();
   if (chosen) return chosen;
-  if (provider === 'claude') return 'sonnet';
+  return provider === 'claude' ? 'sonnet' : newestCodex(db, path, 'sol');
+}
+
+/** The model that checks answers: set by hand, or else the newest Haiku or Luna. An account without Luna uses its usual model. */
+async function checkModelFor(db: Db, provider: Provider, path: string): Promise<string> {
+  const chosen = db.setting(`${provider}CheckModel`).trim();
+  if (chosen) return chosen;
+  return provider === 'claude' ? 'haiku' : (await newestCodex(db, path, 'luna')) || modelFor(db, provider, path);
+}
+
+async function newestCodex(db: Db, path: string, family: 'sol' | 'luna'): Promise<string> {
+  const key = { sol: 'newestSol', luna: 'newestLuna' } as const;
   const today = new Date().toDateString();
-  const [day, kept] = db.setting('newestSol').split('|');
+  const [day, kept] = db.setting(key[family]).split('|');
   if (day === today) return kept;
   const out = await execute(path, ['debug', 'models'], '', tmpdir(), 30_000).catch(() => null);
-  const found = newestSol(out?.stdout ?? '') || kept || '';
   // Without an answer Codex uses the model it recommends.
-  db.setSetting('newestSol', `${today}|${found}`);
-  return found;
+  const found = (f: 'sol' | 'luna') => newest(out?.stdout ?? '', f) || db.setting(key[f]).split('|')[1] || '';
+  for (const f of ['sol', 'luna'] as const) db.setSetting(key[f], `${today}|${found(f)}`);
+  return found(family);
 }
 
 export async function ask<T>(db: Db, req: Ask): Promise<T> {
   const provider = currentProvider(db);
   const path = requirePath(db, provider);
+  const model = await modelFor(db, provider, path);
+  const fast = req.check ? await checkModelFor(db, provider, path) : model;
+  try {
+    return await askModel<T>(db, provider, path, fast, req);
+  } catch (e) {
+    // A plan or an older program may not have the fast model. Signing in, limits and long waits would only fail again.
+    if (fast === model || (e instanceof UserError && [401, 429, 504].includes(e.status))) throw e;
+    return askModel<T>(db, provider, path, model, req);
+  }
+}
+
+async function askModel<T>(db: Db, provider: Provider, path: string, model: string, req: Ask): Promise<T> {
   // An empty folder, so the tools find no project instructions to follow.
   const parent = join(db.dir, 'ai');
   mkdirSync(parent, { recursive: true });
   const cwd = mkdtempSync(join(parent, 'job-'));
   const ms = req.web ? 300_000 : 180_000;
   try {
-    const model = await modelFor(db, provider, path);
     const value = provider === 'claude' ? await askClaude(path, cwd, model, req, ms) : await askCodex(path, cwd, model, req, ms);
     const bad = mismatch(value, req.schema);
     if (bad) throw new UserError(`${NAMES[provider]} sent an answer the app could not read (${bad}). Try again.`, 502);

@@ -10,7 +10,8 @@ const fs = require('fs');
 fs.appendFileSync(__dirname + '/asked.txt', input + '\\n=====\\n');
 const n = fs.readFileSync(__dirname + '/asked.txt', 'utf8').split('=====').length;
 const reply = /writing exercise/.test(input) ? { questions: [1, 2, 3, 4].map((i) => ({ question: '你喜欢喝什么' + n + i + '？', reading: '', translation: 'What do you like to drink?' })) }
-  : /written answer/.test(input) ? { written: '我喜欢喝茶。', fits: true, praise: 'Clear.', corrected: '我很喜欢喝茶。', fixes: [{ wrong: '我喜欢', right: '我很喜欢', why: 'w' }, { wrong: 'x', right: 'x', why: '' }], better: '我每天都喝茶。', betterMeaning: 'I drink tea every day.', usedCorrectly: ['茶'], usedWrongly: [] }
+  : /written answer/.test(input) ? { written: '我喜欢喝茶。', fits: true, praise: 'Clear.', corrected: '我很喜欢喝茶。', fixes: [{ wrong: '我喜欢', right: '我很喜欢', why: 'w' }, { wrong: 'x', right: 'x', why: '' }], usedCorrectly: ['茶'], usedWrongly: [] }
+  : /more natural way/.test(input) ? { better: '我每天都喝茶。', betterMeaning: 'I drink tea every day.' }
   : {};
 console.log(JSON.stringify({ type: 'result', is_error: false, structured_output: reply }));`;
 
@@ -36,6 +37,11 @@ test('writing opens with enough words, asks, corrects pinyin and grows', async (
   assert.equal(writing.feedback.written, '我喜欢喝茶。');
   assert.equal(writing.feedback.fixes.length, 1);
   assert.deepEqual(writing.feedback.used, ['茶']);
+  assert.equal(writing.feedback.better, '');
+  const better = await call('POST', `/api/writing/${writing.id}/better`);
+  assert.equal(better.feedback.better, '我每天都喝茶。');
+  assert.equal(better.feedback.corrected, '我很喜欢喝茶。');
+  await assert.rejects(call('POST', `/api/writing/${made.next[1].id}/better`), /no longer there/);
   assert.equal(db.get("SELECT COUNT(*) AS n FROM reviews WHERE mode = 'write'")!.n, 1);
   assert.match(readFileSync(join(dir, 'asked.txt'), 'utf8'), /may type pinyin, with or without tones/);
   await assert.rejects(call('POST', `/api/writing/${made.next[1].id}`, { answer: '  ' }), /Write something/);

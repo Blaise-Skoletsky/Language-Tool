@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { failure, readEvents, subscriptionEnv, newestSol } from '../src/core/ai/cli.ts';
+import { failure, readEvents, subscriptionEnv, newest } from '../src/core/ai/cli.ts';
 import { isRecordingOf, readCommons, readTatoeba } from '../src/core/media.ts';
 import { bestSentence, contains } from '../src/core/decks.ts';
 import { setDataRoot } from '../src/core/lists.ts';
@@ -150,8 +150,9 @@ test('an article keeps its paragraphs and loses the menus', () => {
 
 test('the newest models are used unless one was set by hand', async () => {
   const catalog = JSON.stringify({ models: [{ slug: 'gpt-6.3-astra' }, { slug: 'gpt-6.2-sol', visibility: 'list' }, { slug: 'gpt-6.10-sol' }, { slug: 'gpt-7-sol', visibility: 'hide' }, { slug: 'gpt-6-luna' }] });
-  assert.equal(newestSol(catalog), 'gpt-6.10-sol');
-  assert.equal(newestSol('no list'), '');
+  assert.equal(newest(catalog, 'sol'), 'gpt-6.10-sol');
+  assert.equal(newest(catalog, 'luna'), 'gpt-6-luna');
+  assert.equal(newest('no list', 'sol'), '');
   const { call, lang, dir } = await setup('fr', 'codex', `
 if (args[0] === 'debug') { console.log(${JSON.stringify(catalog)}); process.exit(0); }
 require('fs').writeFileSync(__dirname + '/args.json', JSON.stringify(args));
@@ -165,4 +166,24 @@ require('fs').writeFileSync(args[args.indexOf('--output-last-message') + 1], JSO
   assert.equal(await used(), 'gpt-6.10-sol');
   await call('PUT', '/api/settings', { codexModel: 'gpt-6-luna' });
   assert.equal(await used(), 'gpt-6-luna');
+});
+
+test('answers are checked by the fastest model, and by the usual one when that fails', async () => {
+  const { call, lang, dir } = await setup('fr', 'claude', `
+const { appendFileSync, existsSync } = require('fs');
+const at = (f) => args[args.indexOf(f) + 1];
+if (input.startsWith('Judge')) appendFileSync(__dirname + '/models.txt', at('--model') + ' ' + at('--effort') + '\\n');
+const broken = at('--model') === 'haiku' && existsSync(__dirname + '/no-haiku');
+console.log(JSON.stringify(broken ? { type: 'result', is_error: true, result: 'The model is not available' } : { type: 'result', is_error: false, structured_output: { correct: true, note: '' } }));`);
+  const { ids } = await call('POST', `/api/languages/${lang.id}/words`, { words: [{ term: 'chat', meaning: 'cat' }] });
+  const judge = async () => {
+    rmSync(join(dir, 'models.txt'), { force: true });
+    assert.equal((await call('POST', `/api/words/${ids[0]}/judge`, { side: 'meaning', heard: 'a kitty' })).correct, true);
+    return readFileSync(join(dir, 'models.txt'), 'utf8').trim().split('\n');
+  };
+  assert.deepEqual(await judge(), ['haiku low']);
+  writeFileSync(join(dir, 'no-haiku'), '');
+  assert.deepEqual(await judge(), ['haiku low', 'sonnet low']);
+  await call('PUT', '/api/settings', { claudeCheckModel: 'sonnet' });
+  assert.deepEqual(await judge(), ['sonnet low']);
 });
