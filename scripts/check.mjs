@@ -1,4 +1,4 @@
-// Runs check-ai.ts or check-media.ts inside Electron, so it uses the same Node version as the app.
+// Runs check-ai.ts, check-answers.ts or check-media.ts inside Electron, so it uses the same Node version as the app.
 import { spawnSync } from 'node:child_process';
 import electron from 'electron';
 import { build } from 'esbuild';

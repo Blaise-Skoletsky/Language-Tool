@@ -1,5 +1,5 @@
 import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { answerQuestion, askQuestions, writingOpen, writings } from './writing.ts';
+import { answerQuestion, askQuestions, betterAnswer, writingOpen, writings } from './writing.ts';
 import { labelsFor } from './labels.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { dirname, extname, join, normalize, sep } from 'node:path';
@@ -48,7 +48,7 @@ const HEADERS = {
 type Params = { id: number; body: any; query: URLSearchParams; req: Request };
 type Route = (p: Params) => unknown;
 
-const SETTINGS = ['provider', 'claudeModel', 'codexModel', 'claudePath', 'codexPath', 'speechModel', 'autoplay', 'quiet', 'theme', 'language', 'stockLimit', 'immersion', 'autoUpdate'];
+const SETTINGS = ['provider', 'claudeModel', 'codexModel', 'claudeCheckModel', 'codexCheckModel', 'claudePath', 'codexPath', 'speechModel', 'autoplay', 'quiet', 'theme', 'language', 'stockLimit', 'immersion', 'autoUpdate'];
 
 /**
  * The whole backend as one function from request to response. Electron calls it
@@ -377,6 +377,7 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string; 
       topUp(db, opts.root, langId);
       return { writing, coins: writing.feedback!.fits ? pay(db, langId, 'write') : 0 };
     },
+    'POST /api/writing/:id/better': ({ id }) => betterAnswer(db, id),
     'DELETE /api/writing/:id': ({ id }) => (db.run('DELETE FROM writings WHERE id = ?', id), {}),
 
     'GET /api/languages/:id/texts': ({ id }) => ({ texts: listTexts(db, id), links: listLinks(db, id), preparing: preparing(db) }),

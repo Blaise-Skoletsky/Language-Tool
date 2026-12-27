@@ -46,7 +46,7 @@ To remove the app, use **Installed apps** in Windows. Your words stay in `%APPDA
 
 The app makes the whole unit you are on ready in the background: its words with examples, the grammar lesson, listening sentences, texts with questions, writing questions and all their sounds. When you have two lessons left, it makes the next unit too. Everything is saved, so nothing is made twice, and the lesson path shows how far it has got. A unit takes about 5 to 8 AI requests, once. Extras between units stop at 10 requests a day. You can change this or turn it off in Settings.
 
-It uses the newest Sonnet with Claude Code and the newest Sol with Codex, unless you name another model in Settings.
+It uses the newest Sonnet with Claude Code and the newest Sol with Codex, unless you name another model in Settings. To keep the wait short, your answers are checked at low effort, and Codex uses the newest Luna for it.
 
 ## Pronunciation
 
@@ -75,6 +75,7 @@ npm run dev:web    # the same app in a browser, at http://127.0.0.1:4173
 npm test           # engine tests
 npm run test:app   # opens the desktop app and walks through a first lesson
 npm run check:ai claude zh   # sends real requests through your subscription
+npm run check:answers claude zh  # times how fast answers are checked, and how often rightly
 npm run check:media          # looks for real recordings and photos online
 npm run package    # makes the Windows installer in release/
 ```

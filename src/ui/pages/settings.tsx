@@ -113,7 +113,7 @@ export function Settings() {
         <details className="wide">
           <summary className="soft">Advanced</summary>
           <div className="grid2" style={{ paddingTop: 14 }}>
-            {([['claudeModel', 'Claude model', 'Newest Sonnet'], ['codexModel', 'Codex model', 'Newest Sol'], ['claudePath', 'Where Claude Code is installed', 'Found automatically'], ['codexPath', 'Where Codex is installed', 'Found automatically']] as const).map(([key, label, hint]) => (
+            {([['claudeModel', 'Claude model', 'Newest Sonnet'], ['codexModel', 'Codex model', 'Newest Sol'], ['claudeCheckModel', 'Claude model that checks answers', 'Same as the Claude model'], ['codexCheckModel', 'Codex model that checks answers', 'Newest Luna'], ['claudePath', 'Where Claude Code is installed', 'Found automatically'], ['codexPath', 'Where Codex is installed', 'Found automatically']] as const).map(([key, label, hint]) => (
               <label key={key} className="field">{label}<input type="text" defaultValue={s[key]} placeholder={hint} onBlur={(e) => e.target.value !== s[key] && save({ [key]: e.target.value.trim() })} /></label>
             ))}
           </div>
