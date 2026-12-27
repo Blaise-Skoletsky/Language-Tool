@@ -6,7 +6,8 @@ import { dirname, extname, join, normalize, sep } from 'node:path';
 import { Readable } from 'node:stream';
 import { importDeck, parseApkg, preview, type ImportOptions, type ParsedDeck } from './anki/import.ts';
 import { exportDeck } from './anki/export.ts';
-import { currentProvider, openLogin, providerStatus } from './ai/cli.ts';
+import type { Desktop } from './desktop.ts';
+import { currentProvider, openInstaller, openLogin, providerStatus } from './ai/cli.ts';
 import { listJobs, makeDeck, stopJob } from './decks.ts';
 import { Db, UserError } from './db.ts';
 import { buy, pay, SHOP, streak, wallet } from './game.ts';
@@ -47,13 +48,13 @@ const HEADERS = {
 type Params = { id: number; body: any; query: URLSearchParams; req: Request };
 type Route = (p: Params) => unknown;
 
-const SETTINGS = ['provider', 'claudeModel', 'codexModel', 'claudePath', 'codexPath', 'speechModel', 'autoplay', 'quiet', 'theme', 'language', 'stockLimit', 'immersion'];
+const SETTINGS = ['provider', 'claudeModel', 'codexModel', 'claudePath', 'codexPath', 'speechModel', 'autoplay', 'quiet', 'theme', 'language', 'stockLimit', 'immersion', 'autoUpdate'];
 
 /**
  * The whole backend as one function from request to response. Electron calls it
  * for the app:// address, so no network port is opened.
  */
-export function createApp(opts: { dataDir: string; root: string; uiDir: string }) {
+export function createApp(opts: { dataDir: string; root: string; uiDir: string; desktop?: Desktop }) {
   setDataRoot(opts.root);
   setAlikeRoot(opts.root);
   const db = new Db(opts.dataDir);
@@ -78,6 +79,14 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
       return { claude, codex };
     },
     'POST /api/ai/login': ({ body }) => openLogin(db, body.provider === 'codex' ? 'codex' : 'claude'),
+
+    'POST /api/ai/install': ({ body }) => openInstaller(body.provider === 'codex' ? 'codex' : 'claude'),
+
+    'GET /api/about': () => ({ version: opts.desktop?.version ?? '', update: opts.desktop?.update() ?? { state: 'off', version: '' } }),
+    'POST /api/update/check': () => (opts.desktop?.checkForUpdate(), {}),
+    'POST /api/update/install': () => (opts.desktop?.installUpdate(), {}),
+    'POST /api/update/auto': ({ body }) => (db.setSetting('autoUpdate', body.on ? '1' : '0'), {}),
+    'POST /api/folder': ({ body }) => (opts.desktop?.openFolder(body.which === 'logs' ? 'logs' : 'data'), {}),
 
     'POST /api/languages': ({ body }) => {
       const lang = words.addLanguage(db, String(body.code ?? ''), String(body.name ?? ''), String(body.nativeCode ?? 'en'));

@@ -6,11 +6,23 @@ A desktop app for learning a language. Flashcards, lessons, listening, conversat
 
 ## Install on Windows
 
-1. Download `Pentaglot-Setup` from [Releases](../../releases), or from the newest [Build run](../../actions/workflows/build.yml) under Artifacts, and open it. Windows may warn that the publisher is unknown, because the installer isn't signed. Choose **More info**, then **Run anyway**.
-2. For the AI parts, install [Claude Code](https://code.claude.com/docs/en/setup) or [Codex](https://developers.openai.com/codex/cli) and sign in with your own subscription. The app finds either one, and you can switch between them in Settings. It never asks for an API key.
-3. Open the app, pick a language, and let it download its speech tools (about 350 MB, once).
+You need Windows 10 or 11, about 2 GB of free space and a microphone.
+
+1. Download `Pentaglot-Setup` from the [newest release](../../releases/latest) and open it. It needs no administrator rights.
+2. Windows may say **Windows protected your PC**, because the installer isn't signed yet. Choose **More info**, then **Run anyway**. If Smart App Control is on, Windows 11 can block the app with no such choice.
+3. Pick a language. The app then offers to install [Claude Code](https://code.claude.com/docs/en/setup) or [Codex](https://developers.openai.com/codex/cli) and to open its sign-in. Either one needs your own paid plan. The app never asks for an API key. You can skip this and do it later in Settings.
+4. Let it download its speech tools (about 350 MB, once).
 
 The first lessons, flashcards, Anki decks, drawing and the Chinese dictionary work without any AI.
+
+New versions download by themselves and go in when you close the app. You can turn that off in Settings, under About.
+
+To remove the app, use **Installed apps** in Windows. Your words stay in `%APPDATA%\Language Tool`, in case you come back. Delete that folder to remove them and the speech tools too.
+
+## If something goes wrong
+
+- **Report a problem** and **Open the problem log** are in Settings, under About. Reports are public, so look through the log first.
+- The app copies your words once a day and keeps the last seven copies in `%APPDATA%\Language Tool\data\backups`. If the file with your words is ever damaged, it offers to go back to the newest copy.
 
 ## What it does
 
@@ -48,7 +60,9 @@ The app starts the Claude Code or Codex program on your computer, which you sign
 
 ## Where your data is
 
-Everything is in `%APPDATA%\Language Tool\data` on your computer. The folder keeps the first name of the app. Copy that folder to back it up.
+Everything is in `%APPDATA%\Language Tool\data` on your computer. The folder keeps the first name of the app. Copy that folder, with the app closed, to move to another computer.
+
+Your voice never leaves the computer. What you write, say in a conversation or ask for goes as text to Claude or Codex, under your own account. Words are looked up on Wiktionary, Tatoeba and Wikimedia, speech tools come from Hugging Face, and new versions come from GitHub. The app collects no statistics.
 
 ## Development
 
@@ -65,7 +79,7 @@ npm run check:media          # looks for real recordings and photos online
 npm run package    # makes the Windows installer in release/
 ```
 
-Pushing a tag such as `v0.1.0` builds the installer and adds it to Releases.
+To release a version, raise `version` in `package.json`, merge it, and push a tag with the same number, such as `v0.6.0`. That builds the installer, tests installing, updating and removing it, and adds it to Releases. Installed apps then update to it.
 
 | Folder | What is in it |
 | --- | --- |

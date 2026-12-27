@@ -1,11 +1,11 @@
 # Third-party work in Pentaglot
 
-The app's own code is under the Apache License 2.0 (see `LICENSE`). The installer also contains espeak-ng, which is under GPL-3.0, so the installed app as a whole is distributed under the terms of the GPL-3.0.
+The app's own code is under the Apache License 2.0 (see `LICENSE`). The installer also contains espeak-ng, which is under GPL-3.0, so the installed app as a whole is distributed under the terms of the GPL-3.0 (`LICENSE-GPL-3.0.txt` in the installed app). The source of the app is at https://github.com/Blaise-Skoletsky/Language-Tool.
 
 | What | Where it is used | License |
 | --- | --- | --- |
 | [espeak-ng](https://github.com/espeak-ng/espeak-ng), through the `espeak-ng` npm package | Pronunciation for the computer voice, except Chinese | GPL-3.0 |
-| [Electron](https://www.electronjs.org), [React](https://react.dev), [Transformers.js](https://github.com/huggingface/transformers.js), [ONNX Runtime](https://onnxruntime.ai), [pinyin-pro](https://github.com/zh-lx/pinyin-pro), [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs), [fflate](https://github.com/101arrowz/fflate), [cross-spawn](https://github.com/moxystudio/node-cross-spawn), [Hanzi Writer](https://github.com/chanind/hanzi-writer), [opencc-js](https://github.com/nk2028/opencc-js) with [OpenCC](https://github.com/BYVoid/OpenCC) data, [Readability](https://github.com/mozilla/readability), [linkedom](https://github.com/WebReflection/linkedom) | The app | MIT, ISC or Apache-2.0 |
+| [Electron](https://www.electronjs.org), [React](https://react.dev), [Transformers.js](https://github.com/huggingface/transformers.js), [ONNX Runtime](https://onnxruntime.ai), [pinyin-pro](https://github.com/zh-lx/pinyin-pro), [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs), [fflate](https://github.com/101arrowz/fflate), [cross-spawn](https://github.com/moxystudio/node-cross-spawn), [Hanzi Writer](https://github.com/chanind/hanzi-writer), [opencc-js](https://github.com/nk2028/opencc-js) with [OpenCC](https://github.com/BYVoid/OpenCC) data, [Readability](https://github.com/mozilla/readability), [linkedom](https://github.com/WebReflection/linkedom), [electron-updater](https://www.electron.build) | The app | MIT, ISC or Apache-2.0 |
 | [Whisper](https://github.com/openai/whisper) | Speech recognition, downloaded on first use | Apache-2.0 |
 | [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), with sound rules after [misaki](https://github.com/hexgrad/misaki) | Computer voice, downloaded on first use | Apache-2.0 |
 | [audio-cmn](https://github.com/hugolpz/audio-cmn), read by Yue Tan and Chen Wang | Recordings of Chinese words and syllables, downloaded when needed | CC BY-SA |

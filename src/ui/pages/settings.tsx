@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ProviderStatus, Side } from '../../core/types.ts';
 import { del, get, post, put, type Home } from '../api.ts';
+import { About } from '../about.tsx';
 import { sideName, useApp, useLoad, useStored } from '../context.ts';
 import { T, useLabels } from '../label.tsx';
 import { Icon } from '../icons.tsx';
@@ -17,6 +18,11 @@ export function AiChoice() {
   const { state, run, toast } = useApp();
   const save = useSetting();
   const { data, again } = useLoad(() => get<Record<'claude' | 'codex', ProviderStatus>>('/ai/status'), []);
+  // Installing and signing in happen in another window, so look again on the way back.
+  useEffect(() => {
+    window.addEventListener('focus', again);
+    return () => window.removeEventListener('focus', again);
+  }, []);
   const names = { claude: ['Claude Code', 'Claude Pro or Max', 'https://code.claude.com/docs/en/setup'], codex: ['Codex', 'ChatGPT Plus or Pro', 'https://developers.openai.com/codex/cli'] } as const;
   return (
     <div className="stack wide">
@@ -31,7 +37,15 @@ export function AiChoice() {
                 <span className="small" style={{ color: s.signedIn && s.subscription ? 'var(--right)' : 'var(--reading)' }}>{s.detail}</span>
               )}
               {s?.installed && <span className="small soft">Model: {s.model}</span>}
-              {s && !s.installed && <a className="small" href={names[p][2]} target="_blank" rel="noreferrer">How to install it</a>}
+              {s && !s.installed && (
+                <>
+                  <button className="btn" onClick={() => run(async () => {
+                    const r = await post<{ command: string; opened: boolean }>('/ai/install', { provider: p });
+                    toast(r.opened ? 'Wait until the window that opened says it is done, then come back here to sign in.' : `Run "${r.command}" in PowerShell, then press Check again.`);
+                  })}>Install it</button>
+                  <a className="small" href={names[p][2]} target="_blank" rel="noreferrer">What this installs</a>
+                </>
+              )}
               {s?.installed && !(s.signedIn && s.subscription) && (
                 <button className="btn" onClick={() => run(async () => {
                   const r = await post<{ command: string; opened: boolean }>('/ai/login', { provider: p });
@@ -152,9 +166,10 @@ export function Settings() {
           <div className="row wrap" style={{ paddingTop: 14 }}><button className="btn danger" onClick={() => setEnding('restart')}>Restart from level 0</button><button className="btn danger" onClick={() => setEnding('delete')}>Delete {lang.name}</button></div>
         </details>
       </section>
+      <About />
       <section className="stack small soft">
         <h3>Where things come from</h3>
-        <p>Your data stays on this computer. Chinese syllable and word recordings: audio-cmn by Yue Tan and Chen Wang (CC BY-SA). Other recordings and photos: Wikimedia Commons and Tatoeba, with each author named on the picture or in the file. HSK lists follow the 2026 standard. Chinese dictionary: CC-CEDICT (CC BY-SA). Other definitions: Wiktionary (CC BY-SA). Stroke order: Hanzi Writer data from the Arphic fonts, in the order taught in mainland China. Word frequencies: wordfreq (CC BY-SA). Speech: Whisper and Kokoro.</p>
+        <p>Your words, progress and voice stay on this computer. What you write, say in a conversation or ask for goes as text to the AI you chose, and words are looked up on the sites named here. Chinese syllable and word recordings: audio-cmn by Yue Tan and Chen Wang (CC BY-SA). Other recordings and photos: Wikimedia Commons and Tatoeba, with each author named on the picture or in the file. HSK lists follow the 2026 standard. Chinese dictionary: CC-CEDICT (CC BY-SA). Other definitions: Wiktionary (CC BY-SA). Stroke order: Hanzi Writer data from the Arphic fonts, in the order taught in mainland China. Word frequencies: wordfreq (CC BY-SA). Speech: Whisper and Kokoro.</p>
       </section>
       {ending && <Ending action={ending} onClose={() => setEnding(null)} />}
     </div>
@@ -183,7 +198,7 @@ function Ending({ action, onClose }: { action: 'delete' | 'restart'; onClose: ()
       {step === 0 && <p>{action === 'delete'
         ? `This deletes everything in ${name}: your ${words.toLocaleString('en')} started words, all decks, your level, lessons, texts and conversations.`
         : `This takes ${name} back to level 0. Your ${words.toLocaleString('en')} started words become new again, and your lessons, checkpoints, texts and conversations are cleared. Your decks and coins stay.`}</p>}
-      {step === 1 && <p>There is no way to undo this and no copy to go back to. If you only want a break, you can switch to another language and come back to {name} at any time.</p>}
+      {step === 1 && <p>There is no button to undo this. If you only want a break, you can switch to another language and come back to {name} at any time.</p>}
       {step === 2 && <label className="field">Type “{phrase}” to {action === 'delete' ? 'delete it' : 'start over'}<input type="text" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" /></label>}
       <div className="row wrap">
         <button className="btn main" onClick={onClose}>Keep my progress</button>

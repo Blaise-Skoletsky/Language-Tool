@@ -16,7 +16,10 @@ files:
   - "!node_modules/**"
 extraFiles:
   - { from: LICENSE, to: LICENSE.txt }
+  - { from: node_modules/espeak-ng/LICENSE, to: LICENSE-GPL-3.0.txt }
   - THIRD-PARTY.md
+# Where the app looks for new versions.
+publish: { provider: github, owner: Blaise-Skoletsky, repo: Language-Tool }
 electronLanguages: [en-US]
 win:
   target: [{ target: nsis, arch: [x64] }]

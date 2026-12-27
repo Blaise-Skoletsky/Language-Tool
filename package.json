@@ -1,7 +1,7 @@
 {
   "name": "language-tool",
   "productName": "Pentaglot",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "private": true,
   "description": "A desktop language tutor built around one shared word base",
   "author": "Blaise Skoletsky",
@@ -34,6 +34,7 @@
     "cross-spawn": "^8.0.0",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
+    "electron-updater": "^6.8.11",
     "esbuild": "^0.28.2",
     "espeak-ng": "^1.0.2",
     "fflate": "^0.8.4",
