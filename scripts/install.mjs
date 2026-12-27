@@ -61,7 +61,8 @@ await wait(1000);
 server.close();
 
 run(join(home, 'Uninstall Pentaglot.exe'), ['/S']);
-for (let i = 0; i < 60 && existsSync(join(home, 'Pentaglot.exe')); i++) await wait(500); // The uninstaller goes on in a copy of itself.
-assert.ok(!existsSync(join(home, 'Pentaglot.exe')), 'The uninstaller left the app behind');
+// The uninstaller goes on in a copy of itself, and removes the shortcut after the app.
+for (let i = 0; i < 60 && (existsSync(program) || existsSync(shortcut)); i++) await wait(500);
+assert.ok(!existsSync(program), 'The uninstaller left the app behind');
 assert.ok(!existsSync(shortcut), 'The uninstaller left the shortcut behind');
 console.log('Installing and uninstalling work.');
