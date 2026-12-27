@@ -5,8 +5,8 @@ import { glyphs, STAGE_HUE, STAGES, useApp, useLoad, tag } from '../context.ts';
 import { T, useLabels } from '../label.tsx';
 import { Icon, type IconName } from '../icons.tsx';
 import { hueOf, Ring } from '../parts.tsx';
-import { speechReady } from '../speech.ts';
-import type { UnitReady } from '../../core/stock.ts';
+import { canMake } from '../speech.ts';
+import type { PartReady, Ready } from '../../core/stock.ts';
 import type { StudyCard } from '../../core/types.ts';
 
 const SIDES = ['written', 'reading', 'meaning', 'sound', 'picture'] as const;
@@ -36,17 +36,19 @@ export function Today() {
   const { lang, home, focus, go, version, run, refresh, startStep } = useApp();
   const { data: next } = useLoad(() => get<StudyCard | { done: true }>(`/languages/${lang.id}/next`), [lang.id, version]);
   const { data: trail } = useLoad(() => (home?.hasLists ? get<{ units: PathUnit[]; current: number; total: number }>(`/languages/${lang.id}/path`) : Promise.resolve(null)), [lang.id, version, home?.hasLists]);
-  const { data: stock, again } = useLoad(() => (home?.hasLists ? get<Stock>(`/languages/${lang.id}/ready`) : Promise.resolve(null)), [lang.id, version, home?.hasLists]);
+  const { data: ready, again } = useLoad(() => (home?.hasLists ? get<Ready>(`/languages/${lang.id}/ready`) : Promise.resolve(null)), [lang.id, version, home?.hasLists]);
+  const stock = ready && withStates(ready, lang.code);
   useEffect(() => {
-    if (!stock || (!stock.preparing && stock.units.every((u) => parts(u, lang.code).every((p) => p.done >= p.total)))) return;
+    if (!stock || (!stock.preparing && stock.units.every((u) => u.parts.every((p) => p.state === 'ready')))) return;
     const t = setTimeout(again, 4000);
     return () => clearTimeout(t);
-  }, [stock]);
+  }, [ready]);
   if (!home) return null;
   const counts = next && !('done' in next) ? next.counts : null;
   const due = counts ? counts.fresh + counts.learning + counts.review : 0;
   const up = trail ? nextUp(trail.units) : null;
   const kind = up?.step && STEPS[up.step.kind];
+  const upPart = up ? partOf(stock, up.unit.number, up.step ? up.step.kind : `lesson ${up.lesson ?? 0}`) : undefined;
   // The first word of the lesson the learner is on.
   const word = up?.unit.lessons.findLast((l) => l.state !== 'locked')?.words[0];
   const skip = () => run(async () => (await post(`/languages/${lang.id}/step`, { unit: up!.unit.number, kind: up!.step!.kind, state: 'skipped' }), await refresh()));
@@ -72,6 +74,7 @@ export function Today() {
             : up?.lesson ? <button className={`btn big ${due ? '' : 'main'}`} onClick={() => focus({ kind: 'lesson', number: up.lesson! })}><T>{due ? 'Next lesson' : 'Start lesson'}</T></button>
             : up?.step ? <><button className={`btn big ${due ? '' : 'main'}`} onClick={() => startStep(up.unit.number, up.step!.kind)}><T>{due ? kind!.next : 'Start'}</T></button><button className="btn bare" onClick={skip}><T>Skip</T></button></>
             : !due && <button className="btn main big" onClick={() => go('cards')}><T>Make a deck</T></button>}
+          <StateLine part={upPart} count />
         </div>
       </section>
       <div className="today">
@@ -155,31 +158,57 @@ function Road({ stops }: { stops: { x: number; height: number }[] }) {
   );
 }
 
-interface Stock {
-  units: UnitReady[];
-  preparing: boolean;
-  problem: string;
+type State = 'ready' | 'making' | 'waiting';
+
+interface Stop extends PartReady {
+  state: State;
+}
+interface Stock extends Omit<Ready, 'units'> {
+  units: { unit: number; parts: Stop[] }[];
 }
 
-/** Without the speech download the app makes no sounds of its own, so none are missing. */
-const parts = (u: UnitReady, code: string) => u.parts.filter((p) => p.name !== 'Sound' || speechReady(code));
+/** Says of each part whether it opens without a wait. Without a voice the app makes no sounds of its own, so none are missing. */
+function withStates(stock: Ready, code: string): Stock {
+  const voice = canMake(code);
+  let speaking = false; // Sounds are made one at a time, in the order of the path.
+  const state = (p: PartReady): State => {
+    if (!p.written) return p.making ? 'making' : 'waiting';
+    if (!voice || p.sounds >= p.of) return 'ready';
+    if (speaking) return 'waiting';
+    speaking = true;
+    return 'making';
+  };
+  return { ...stock, units: stock.units.map((u) => ({ ...u, parts: u.parts.map((p) => ({ ...p, state: state(p) })) })) };
+}
+const partOf = (stock: Stock | null, unit: number, key: PartReady['key']) => stock?.units.find((u) => u.unit === unit)?.parts.find((p) => p.key === key);
 
-/** How much of a unit is saved on this computer. */
-function Ready({ unit, stock }: { unit: number; stock: Stock | null }) {
-  const { lang } = useApp();
-  const own = stock?.units.find((u) => u.unit === unit);
-  if (!stock || !own) return null;
-  const all = parts(own, lang.code);
-  if (all.every((p) => p.done >= p.total)) return <p className="ready small soft"><Icon name="check" /> <T>All of it is ready</T></p>;
+const STATE_TEXT = { ready: 'Ready', making: 'Getting ready', waiting: 'Not ready yet' } as const;
+const soundsLeft = (p: PartReady) => (p.written && p.sounds < p.of ? `: sounds ${p.sounds} of ${p.of}` : '');
+
+const StateIcon = ({ state }: { state: State }) => (state === 'ready' ? <Icon name="check" /> : state === 'making' ? <i className="spin" /> : null);
+
+/** The mark on a stop of the path. */
+const Mark = ({ part }: { part: Stop | undefined }) =>
+  part ? <span className={`mark ${part.state}`} title={STATE_TEXT[part.state] + (part.state === 'ready' ? '' : soundsLeft(part))}><StateIcon state={part.state} /></span> : null;
+
+/** The same in words. */
+const StateLine = ({ part, count }: { part: Stop | undefined; count?: boolean }) =>
+  part ? <span className={`state ${part.state}`}><StateIcon state={part.state} /><span><T>{STATE_TEXT[part.state]}</T>{count && part.state === 'making' && soundsLeft(part)}</span></span> : null;
+
+/** How much of a unit can be opened without a wait. */
+function Progress({ unit, stock }: { unit: PathUnit; stock: Stock | null }) {
+  if (!stock || unit.checkpoint === 'done') return null;
+  const own = stock.units.find((u) => u.unit === unit.number);
+  if (!own) return <p className="ready small soft"><T>This unit gets ready when you come close to it.</T></p>;
+  const done = own.parts.filter((p) => p.state === 'ready').length;
+  if (done === own.parts.length) return <p className="ready small has"><Icon name="check" /> <T>All of it is ready</T></p>;
+  const share = own.parts.reduce((n, p) => n + (p.state === 'ready' ? 1 : p.written && p.of ? (0.5 + p.sounds / p.of / 2) : 0), 0) / own.parts.length;
   return (
     <div className="ready small soft">
       <span><T>Getting this unit ready</T></span>
-      {all.map((p) => (
-        <span key={p.name} className={p.done >= p.total ? 'has' : ''}>
-          {p.done >= p.total && <Icon name="check" />}<T>{p.name}</T>{p.done < p.total && p.total > 2 && ` ${p.done}/${p.total}`}
-        </span>
-      ))}
-      {stock.problem && !stock.preparing && <span className="error">{stock.problem}</span>}
+      <div className="bar" role="progressbar" aria-label="Getting this unit ready" aria-valuemin={0} aria-valuemax={own.parts.length} aria-valuenow={done}><i style={{ width: `${Math.round(share * 100)}%` }} /></div>
+      <span>{done}/{own.parts.length}</span>
+      {stock.problem && !own.parts.some((p) => p.making) && <span className="error">{stock.problem}</span>}
     </div>
   );
 }
@@ -197,7 +226,7 @@ function Unit({ unit, stock }: { unit: PathUnit; stock: Stock | null }) {
   return (
     <div className="unit">
       <div className="unit-head"><h2>{unit.title ? <T>{unit.title}</T> : <T n={unit.number}>{'Unit {n}'}</T>}</h2><span className="soft">{unit.title && <><T n={unit.number}>{'Unit {n}'}</T>, </>}{unit.band}</span></div>
-      <Ready unit={unit.number} stock={stock} />
+      <Progress unit={unit} stock={stock} />
       <div className="trail">
         <Road stops={stops} />
         {unit.lessons.map((l, i) => (
@@ -206,10 +235,11 @@ function Unit({ unit, stock }: { unit: PathUnit; stock: Stock | null }) {
             <button className={`node ${l.state}`} disabled={l.state === 'locked'} onClick={() => focus({ kind: 'lesson', number: l.number })} aria-label={`Lesson ${l.number}, ${l.state === 'done' ? 'done, practise again' : l.state === 'open' ? 'start' : 'locked'}`}>
               <Ring size={78} width={9} parts={SIDES.map((s) => ({ hue: hueOf(s), fill: l.state === 'done' ? 1 : 0 }))} />
               <span className="core">{l.state !== 'done' ? l.number : <span lang={tag(lang)} style={{ fontSize: Math.max(10, Math.min(24, 42 / (l.words[0]?.length || 1))) }}>{glyphs(lang, l.words[0] ?? '')}</span>}</span>
-              {l.state !== 'locked' && <span className="hint"><b><T n={l.number}>{'Lesson {n}'}</T></b>{l.state === 'done' && <span lang={tag(lang)}>{glyphs(lang, l.words.slice(0, 4).join(lang.code === 'zh' ? '、' : ', '))}</span>}</span>}
+              <Mark part={partOf(stock, unit.number, `lesson ${l.number}`)} />
+              {l.state !== 'locked' && <span className="hint"><b><T n={l.number}>{'Lesson {n}'}</T></b>{l.state === 'done' && <span lang={tag(lang)}>{glyphs(lang, l.words.slice(0, 4).join(lang.code === 'zh' ? '、' : ', '))}</span>}{l.state === 'open' && <StateLine part={partOf(stock, unit.number, `lesson ${l.number}`)} />}</span>}
             </button>
           </div>
-          {extras(i).map((x) => <Extra key={x.kind} unit={unit.number} step={x} flip={side < 0} shift={between(i)} />)}
+          {extras(i).map((x) => <Extra key={x.kind} unit={unit.number} step={x} part={partOf(stock, unit.number, x.kind)} flip={side < 0} shift={between(i)} />)}
           </Fragment>
         ))}
         <div className={`node-row ${side < 0 ? 'flip' : ''}`}>
@@ -223,14 +253,15 @@ function Unit({ unit, stock }: { unit: PathUnit; stock: Stock | null }) {
   );
 }
 
-function Extra({ unit, step, flip, shift }: { unit: number; step: PathStep; flip: boolean; shift: number }) {
+function Extra({ unit, step, part, flip, shift }: { unit: number; step: PathStep; part: Stop | undefined; flip: boolean; shift: number }) {
   const { startStep } = useApp();
   const s = STEPS[step.kind];
   return (
     <div className={`node-row step ${flip ? 'flip' : ''}`} style={{ translate: `${shift}px 0` }}>
       <button className={`node small ${step.state}`} style={{ ['--hue' as string]: s.hue }} disabled={step.state === 'locked'} onClick={() => startStep(unit, step.kind)} aria-label={`${s.name}, ${step.state}`}>
         <span className="core"><Icon name={step.state === 'done' ? 'check' : s.icon} /></span>
-        <span className="hint"><b><T>{s.name}</T></b>{(step.state !== 'skipped' && step.title) || <T>{step.state === 'skipped' ? 'Skipped. You can still do it' : s.about}</T>}</span>
+        <Mark part={part} />
+        <span className="hint"><b><T>{s.name}</T></b>{(step.state !== 'skipped' && step.title) || <T>{step.state === 'skipped' ? 'Skipped. You can still do it' : s.about}</T>}{step.state === 'open' && <StateLine part={part} />}</span>
       </button>
     </div>
   );

@@ -76,7 +76,7 @@ export function chatTurns(db: Db, chatId: number): ChatTurn[] {
 export function listChats(db: Db, langId: number) {
   return db.all(
     `SELECT c.id, c.topic, c.created, (SELECT COUNT(*) FROM turns t WHERE t.chat_id = c.id AND t.role = 'you') AS turns
-     FROM chats c WHERE c.lang_id = ? ORDER BY c.created DESC LIMIT 30`, langId,
+     FROM chats c WHERE c.lang_id = ? AND c.waiting = 0 ORDER BY c.created DESC LIMIT 30`, langId,
   );
 }
 
@@ -106,6 +106,34 @@ const replySchema = (lang: Language) => obj({
 
 export function startChat(db: Db, langId: number, topic: string, now = Date.now()): number {
   return db.run('INSERT INTO chats (lang_id, topic, created) VALUES (?, ?, ?)', langId, topic.trim().slice(0, 200), now).id;
+}
+
+/** Starts a conversation with the tutor's first question. */
+export async function openChat(db: Db, langId: number, topic: string): Promise<{ id: number; turns: ChatTurn[] }> {
+  const id = startChat(db, langId, topic);
+  try {
+    return { id, turns: await chatReply(db, id, '', false) };
+  } catch (e) {
+    if (!db.closed) db.run('DELETE FROM chats WHERE id = ?', id);
+    throw e;
+  }
+}
+
+/** Opens a conversation ahead of time. It stays out of the list until the learner picks its topic. */
+export async function prepareChat(db: Db, langId: number, topic: string): Promise<void> {
+  const { id } = await openChat(db, langId, topic);
+  db.run('UPDATE chats SET waiting = 1 WHERE id = ?', id);
+}
+
+export const waitingChat = (db: Db, langId: number, topic: string): number | null =>
+  db.get('SELECT id FROM chats WHERE lang_id = ? AND topic = ? AND waiting = 1 ORDER BY id DESC', langId, topic.trim().slice(0, 200))?.id ?? null;
+
+/** Takes the conversation that waits for this topic, if there is one. */
+export function takeChat(db: Db, langId: number, topic: string, now = Date.now()): { id: number; turns: ChatTurn[] } | null {
+  const id = waitingChat(db, langId, topic);
+  if (id === null) return null;
+  db.run('UPDATE chats SET waiting = 0, created = ? WHERE id = ?', now, id);
+  return { id, turns: chatTurns(db, id) };
 }
 
 export async function chatReply(db: Db, chatId: number, message: string, spoken: boolean): Promise<ChatTurn[]> {

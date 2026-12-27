@@ -214,6 +214,9 @@ export async function say(text: string, lang: { id: number; code: string }, opts
 /** Whether the speech models for a language are on this computer, so sounds can be made without a download. */
 export const speechReady = (code: string): boolean => localStorage.getItem(`speech-${code}-${speech.size}`) === 'true';
 
+/** Whether the app can make its own sounds for a language now: it has a voice for it, and the download is done. */
+export const canMake = (code: string): boolean => !!VOICES[code] && speechReady(code);
+
 /** Cuts the silence that the voice leaves around a sentence, which makes reading aloud drag. */
 function trim(data: Float32Array, rate: number): Float32Array {
   let from = 0;

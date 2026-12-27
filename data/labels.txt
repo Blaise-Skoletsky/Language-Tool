@@ -225,6 +225,10 @@ Science and technology | 科学 和 技术 | Science et technologie | science, t
 Words of this app | 这 个 软件 的 词 | Les mots de l’appli | mot
 Words | 词 | Mots | mot
 Getting this unit ready | 正在 准备 | En préparation | préparation
+Ready | 准备 好 了 | Prêt | prêt
+Getting ready | 正在 准备 | En préparation | préparation
+Not ready yet | 还 没 准备 好 | Pas encore prêt | encore, prêt
+This unit gets ready when you come close to it. | 你 快 学 到 这里 的 时候 ， 会 准备 好 。 | Cette unité se prépare quand tu t’en approches. | unité, préparer, approcher
 All of it is ready | 都 准备 好 了 | Tout est prêt | tout, être, prêt
 Roadmap | 学习 路线 | Parcours | parcours
 See the roadmap | 看 学习 路线 | Voir le parcours | voir, parcours

@@ -221,8 +221,16 @@ export function teachPassed(db: Db, lang: Language): void {
   if (waiting.length) db.tx(() => waiting.forEach((w) => addListWord(db, lang, w)));
 }
 
+const describing = new Map<string, Promise<void>>();
+
 /** Describes the next words of a unit ahead of time. */
-export async function prepareWords(db: Db, root: string, langId: number, unit: number): Promise<void> {
+export function prepareWords(db: Db, root: string, langId: number, unit: number): Promise<void> {
+  const key = `${db.dir}|${langId}|${unit}`;
+  if (!describing.has(key)) describing.set(key, describeNext(db, root, langId, unit).finally(() => describing.delete(key)));
+  return describing.get(key)!;
+}
+
+async function describeNext(db: Db, root: string, langId: number, unit: number): Promise<void> {
   const lang = getLanguage(db, langId);
   const bare = bareWords(db, lang, unit).slice(0, BATCH);
   if (!bare.length) return;
@@ -243,7 +251,11 @@ export async function openLesson(db: Db, root: string, langId: number, number: n
   if (!words) throw new UserError('That lesson does not exist.', 404);
   const unit = path(db, langId).units.flatMap((u) => u.lessons).find((l) => l.number === number);
   if (unit?.state === 'locked') throw new UserError('Finish the lessons before this one first.');
-  const bare = words.filter((w) => !w.meaning && !findWord(db, lang, w.term)?.meaning);
+  const undescribed = () => words.filter((w) => !w.meaning && !findWord(db, lang, w.term)?.meaning);
+  // The same words may be on their way already. Asking for them again would take as long and cost twice.
+  if (undescribed().length) await describing.get(`${db.dir}|${langId}|${Math.ceil(number / PER_UNIT)}`)?.catch(() => {});
+  const skipped = new Set(db.all('SELECT key FROM skipped WHERE lang_id = ?', langId).map((r) => r.key));
+  const bare = undescribed().filter((w) => !skipped.has(keyOf(w.term, lang.code)));
   if (bare.length) {
     await describeWords(db, root, lang, bare, null);
     const missing = bare.filter((w) => !findWord(db, lang, w.term));

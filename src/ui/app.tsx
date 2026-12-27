@@ -7,7 +7,7 @@ import { Context, type AppContext, type Focus, type Page } from './context.ts';
 import { LanguageSwitch, T } from './label.tsx';
 import { Icon, type IconName } from './icons.tsx';
 import { Burst, Waiting } from './parts.tsx';
-import { chime, clip, effects, speech, speechReady, stopSound } from './speech.ts';
+import { canMake, chime, clip, effects, speech, stopSound } from './speech.ts';
 import { Cards } from './pages/cards.tsx';
 import { Dictionary, Entry } from './pages/dictionary.tsx';
 import { Draw } from './pages/draw.tsx';
@@ -131,29 +131,36 @@ export function App() {
     if (langId && !welcome && !adding && !testing) post(`/languages/${langId}/prepare`).catch(() => {});
   }, [langId, welcome, adding, !focus, testing]);
 
-  // Whenever nothing else is open, all its sounds are made.
-  const idle = !!langId && !welcome && !adding && !focus && page !== 'listen' && page !== 'draw';
+  // Its sounds are made whenever the learner is not speaking or listening, what comes next on the path first.
+  const idle = !!langId && !welcome && !adding && (!focus || focus.kind === 'grammar') && page !== 'listen' && page !== 'draw';
   useEffect(() => {
-    if (!idle) return;
+    if (!idle || !lang) return;
     let live = true;
-    const t = setTimeout(async () => {
-      if (!live || !lang || !speechReady(lang.code)) return;
+    const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    (async () => {
+      await pause(1500);
       const tried = new Set<string>();
+      let failed: string[] = [];
       while (live) {
-        const sounds = (await get<Sound[]>(`/languages/${langId}/ahead`).catch(() => [])).filter((s) => !tried.has(s.text));
+        const all = canMake(lang.code) ? await get<Sound[]>(`/languages/${langId}/ahead`).catch(() => []) : [];
+        // Only a few at a time, because what comes first changes as the unit is written.
+        const sounds = all.filter((s) => !tried.has(s.text)).slice(0, 4);
         for (const s of sounds) {
           if (!live) return;
           tried.add(s.text);
-          await clip(s.text, lang, s).catch(() => {});
+          const made = await clip(s.text, lang, s).then((c) => !!c.url, () => false);
+          if (!made) failed.push(s.text);
+          else if (failed.length) {
+            // The voice works, so the trouble is with those texts. Nothing should wait for them.
+            post(`/languages/${langId}/silent`, { texts: failed }).catch(() => {});
+            failed = [];
+          }
         }
         // More may arrive while the unit is being written.
-        if (!sounds.length) await new Promise((r) => setTimeout(r, 10_000));
+        if (!sounds.length) await pause(10_000);
       }
-    }, 1500);
-    return () => {
-      live = false;
-      clearTimeout(t);
-    };
+    })();
+    return () => void (live = false);
   }, [idle, langId]);
 
   // While a deck is being made, its progress is fetched every two seconds.
