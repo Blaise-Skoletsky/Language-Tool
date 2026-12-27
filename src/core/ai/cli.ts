@@ -62,27 +62,44 @@ interface Output {
   stderr: string;
 }
 
-function execute(path: string, args: string[], input: string, cwd: string, ms: number): Promise<Output> {
+/** One run of a tool in a folder of its own. */
+interface Job {
+  cwd: string;
+  ms: number;
+  /** Settles once the program has closed, which can be after its answer was used. */
+  closed: Promise<void>;
+}
+
+/** Runs a program to its end, or only until `enough` finds the answer in what it printed. It then closes by itself. */
+function execute(path: string, args: string[], input: string, cwd: string, ms: number, job?: Job, enough?: (stdout: string) => boolean): Promise<Output> {
   return new Promise((resolve, reject) => {
     const child = spawn(path, args, { cwd, env: subscriptionEnv(), windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
     let stdout = '';
     let stderr = '';
     let late = false;
+    let ended = () => {};
+    if (job) job.closed = new Promise((r) => (ended = r));
     const timer = setTimeout(() => {
       late = true;
       // On Windows a .cmd shim starts a child of its own, which must stop too.
       if (process.platform === 'win32' && child.pid) spawnRaw('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true });
       else child.kill();
     }, ms);
-    child.stdout!.setEncoding('utf8').on('data', (d) => (stdout += d));
+    child.stdout!.setEncoding('utf8').on('data', (d) => {
+      stdout += d;
+      // Closing takes the tools about half a second more, sometimes longer.
+      if (enough && String(d).includes('\n') && enough(stdout)) resolve({ code: null, stdout, stderr });
+    });
     child.stderr!.setEncoding('utf8').on('data', (d) => (stderr += d));
     child.stdin!.on('error', () => {}); // The program may exit before it reads everything.
     child.on('error', (e) => {
       clearTimeout(timer);
+      ended();
       reject(e);
     });
     child.on('close', (code) => {
       clearTimeout(timer);
+      ended();
       if (late) reject(new UserError('The AI took too long to answer. Try again, or ask for something shorter.', 504));
       else resolve({ code, stdout, stderr });
     });
@@ -139,17 +156,19 @@ export interface Ask {
   quick?: boolean;
   /** Several texts at once take longer to write than anything else. */
   long?: boolean;
+  /** Says whether an answer is right, while the learner waits. Uses the fastest model, and the answer as soon as it is there. */
+  check?: boolean;
 }
 
 /** Replies in a conversation and simple lists come fast. Lessons and texts, which are kept, get more thought. */
-const effort = (req: Ask) => (req.quick ? 'low' : 'medium');
+const effort = (req: Ask) => (req.quick || req.check ? 'low' : 'medium');
 
-/** The newest Sol in the list that Codex keeps of the models of this account, or empty when it gives none. */
-export function newestSol(catalog: string): string {
+/** The newest Sol, or Luna, in the list that Codex keeps of the models of this account, or empty when it gives none. */
+export function newest(catalog: string, family: 'sol' | 'luna'): string {
   try {
     const found = (JSON.parse(catalog).models as { slug?: string; visibility?: string }[]).flatMap((m) => {
-      const v = m.visibility !== 'hide' && /^gpt-(\d+)(?:\.(\d+))?-sol$/.exec(m.slug ?? '');
-      return v ? [{ slug: m.slug!, rank: Number(v[1]) * 1000 + Number(v[2] ?? 0) }] : [];
+      const v = m.visibility !== 'hide' && /^gpt-(\d+)(?:\.(\d+))?-(sol|luna)$/.exec(m.slug ?? '');
+      return v && v[3] === family ? [{ slug: m.slug!, rank: Number(v[1]) * 1000 + Number(v[2] ?? 0) }] : [];
     });
     return found.sort((a, b) => b.rank - a.rank)[0]?.slug ?? '';
   } catch {
@@ -161,28 +180,53 @@ export function newestSol(catalog: string): string {
 export async function modelFor(db: Db, provider: Provider, path: string): Promise<string> {
   const chosen = db.setting(`${provider}Model`).trim();
   if (chosen) return chosen;
-  if (provider === 'claude') return 'sonnet';
+  return provider === 'claude' ? 'sonnet' : newestCodex(db, path, 'sol');
+}
+
+/**
+ * The model that checks answers: set by hand, or else the usual Claude model or the newest Luna.
+ * Haiku was no faster than Sonnet at low effort, because it thinks before every answer, and it was less exact.
+ */
+async function checkModelFor(db: Db, provider: Provider, path: string): Promise<string> {
+  const chosen = db.setting(`${provider}CheckModel`).trim();
+  if (chosen) return chosen;
+  return (provider === 'codex' && (await newestCodex(db, path, 'luna'))) || modelFor(db, provider, path);
+}
+
+async function newestCodex(db: Db, path: string, family: 'sol' | 'luna'): Promise<string> {
+  const key = { sol: 'newestSol', luna: 'newestLuna' } as const;
   const today = new Date().toDateString();
-  const [day, kept] = db.setting('newestSol').split('|');
+  const [day, kept] = db.setting(key[family]).split('|');
   if (day === today) return kept;
   const out = await execute(path, ['debug', 'models'], '', tmpdir(), 30_000).catch(() => null);
-  const found = newestSol(out?.stdout ?? '') || kept || '';
   // Without an answer Codex uses the model it recommends.
-  db.setSetting('newestSol', `${today}|${found}`);
-  return found;
+  const found = (f: 'sol' | 'luna') => newest(out?.stdout ?? '', f) || db.setting(key[f]).split('|')[1] || '';
+  for (const f of ['sol', 'luna'] as const) db.setSetting(key[f], `${today}|${found(f)}`);
+  return found(family);
 }
 
 export async function ask<T>(db: Db, req: Ask): Promise<T> {
   const provider = currentProvider(db);
   const path = requirePath(db, provider);
+  const model = await modelFor(db, provider, path);
+  const fast = req.check ? await checkModelFor(db, provider, path) : model;
+  try {
+    return await askModel<T>(db, provider, path, fast, req);
+  } catch (e) {
+    // A plan or an older program may not have the fast model. Signing in, limits and long waits would only fail again.
+    if (fast === model || (e instanceof UserError && [401, 429, 504].includes(e.status))) throw e;
+    return askModel<T>(db, provider, path, model, req);
+  }
+}
+
+async function askModel<T>(db: Db, provider: Provider, path: string, model: string, req: Ask): Promise<T> {
   // An empty folder, so the tools find no project instructions to follow.
   const parent = join(db.dir, 'ai');
   mkdirSync(parent, { recursive: true });
   const cwd = mkdtempSync(join(parent, 'job-'));
-  const ms = req.long ? 480_000 : req.web ? 300_000 : 180_000;
+  const job: Job = { cwd, ms: req.long ? 480_000 : req.web ? 300_000 : 180_000, closed: Promise.resolve() };
   try {
-    const model = await modelFor(db, provider, path);
-    const value = provider === 'claude' ? await askClaude(path, cwd, model, req, ms) : await askCodex(path, cwd, model, req, ms);
+    const value = provider === 'claude' ? await askClaude(path, job, model, req) : await askCodex(path, job, model, req);
     const bad = mismatch(value, req.schema);
     if (bad) throw new UserError(`${NAMES[provider]} sent an answer the app could not read (${bad}). Try again.`, 502);
     return value as T;
@@ -190,21 +234,35 @@ export async function ask<T>(db: Db, req: Ask): Promise<T> {
     if (e instanceof UserError) throw e;
     throw new UserError(`${NAMES[provider]} could not be started. Check it in Settings.`, 502);
   } finally {
-    rmSync(cwd, { recursive: true, force: true, maxRetries: 3 });
+    const clear = () => rmSync(cwd, { recursive: true, force: true, maxRetries: 3 });
+    // Windows keeps the folder of a running program, so a check that is done early is cleared up later.
+    if (req.check) job.closed.then(clear).catch(() => {});
+    else clear();
   }
 }
 
-async function askClaude(path: string, cwd: string, model: string, req: Ask, ms: number): Promise<unknown> {
+/** The line with the final result, once it has been printed whole. */
+const resultLine = (stdout: string) => stdout.split('\n').slice(0, -1).find((l) => /^\{.*"type":"result"/.test(l) && isResult(l));
+
+function isResult(line: string): boolean {
+  try {
+    return JSON.parse(line).type === 'result';
+  } catch {
+    return false;
+  }
+}
+
+async function askClaude(path: string, job: Job, model: string, req: Ask): Promise<unknown> {
   const tools = req.web ? 'WebSearch' : '';
   const args = [
-    '-p', '--output-format', 'json', '--json-schema', JSON.stringify(req.schema), '--system-prompt', SYSTEM, '--tools', tools,
+    '-p', ...(req.check ? ['--output-format', 'stream-json', '--verbose'] : ['--output-format', 'json']), '--json-schema', JSON.stringify(req.schema), '--system-prompt', SYSTEM, '--tools', tools,
     '--strict-mcp-config', '--setting-sources', '', '--disable-slash-commands', '--no-session-persistence', '--model', model, '--effort', effort(req),
   ];
   if (req.web) args.push('--allowedTools', 'WebSearch');
-  const out = await execute(path, args, req.prompt, cwd, ms);
+  const out = await execute(path, args, req.prompt, job.cwd, job.ms, job, req.check ? (s) => !!resultLine(s) : undefined);
   let reply: any;
   try {
-    reply = JSON.parse(out.stdout);
+    reply = JSON.parse((req.check && resultLine(out.stdout)) || out.stdout);
     if (Array.isArray(reply)) reply = reply.findLast((m: any) => m.type === 'result');
   } catch {
     throw failure('claude', out.stderr || out.stdout);
@@ -213,9 +271,9 @@ async function askClaude(path: string, cwd: string, model: string, req: Ask, ms:
   return reply.structured_output ?? looseJson(String(reply.result ?? ''));
 }
 
-async function askCodex(path: string, cwd: string, model: string, req: Ask, ms: number): Promise<unknown> {
-  const schema = join(cwd, 'schema.json');
-  const reply = join(cwd, 'reply.json');
+async function askCodex(path: string, job: Job, model: string, req: Ask): Promise<unknown> {
+  const schema = join(job.cwd, 'schema.json');
+  const reply = join(job.cwd, 'reply.json');
   writeFileSync(schema, JSON.stringify(req.schema));
   const args = [
     'exec', '--json', '--skip-git-repo-check', '--ephemeral', '--ignore-user-config', '--sandbox', 'read-only', '--output-schema', schema,
@@ -224,10 +282,10 @@ async function askCodex(path: string, cwd: string, model: string, req: Ask, ms: 
   if (model) args.push('--model', model);
   args.push('-c', `model_reasoning_effort=${effort(req)}`);
   args.push('-');
-  const out = await execute(path, args, `${SYSTEM}\nDo not run commands or read files.\n\n${req.prompt}`, cwd, ms);
+  const out = await execute(path, args, `${SYSTEM}\nDo not run commands or read files.\n\n${req.prompt}`, job.cwd, job.ms, job, req.check ? (s) => !!readEvents(s.slice(0, s.lastIndexOf('\n'))).answer : undefined);
   const events = readEvents(out.stdout);
   // Codex can finish an answer and still report a problem while closing, so the answer decides.
-  const answer = (existsSync(reply) && readFileSync(reply, 'utf8').trim()) || events.answer;
+  const answer = (!req.check && existsSync(reply) && readFileSync(reply, 'utf8').trim()) || events.answer;
   if (answer) return looseJson(answer);
   throw failure('codex', events.problem || out.stderr || `it closed with code ${out.code} and no answer`);
 }

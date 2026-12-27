@@ -57,6 +57,10 @@ export function Write() {
     refresh();
     page.current?.parentElement?.scrollTo({ top: 0 });
   }
+  const improved = (w: Writing) => {
+    setAnswered((a) => (a?.id === w.id ? w : a));
+    set((d) => d && { ...d, done: d.done.map((x) => (x.id === w.id ? w : x)) });
+  };
   const skip = () => run(async () => {
     await del(`/writing/${current!.id}`);
     localStorage.removeItem(draft!);
@@ -70,7 +74,7 @@ export function Write() {
       {answered ? (
         <section className="stack">
           <Question of={answered} />
-          <Feedback of={answered} />
+          <Feedback key={answered.id} of={answered} fresh onBetter={improved} />
           <button className="btn main big" onClick={() => setAnswered(null)}><T>Next question</T></button>
         </section>
       ) : data && (current ? (
@@ -105,7 +109,7 @@ export function Write() {
             {data.done.map((w) => (
               <li key={w.id} style={{ display: 'grid', gap: 12 }}>
                 <button className="textlink" aria-expanded={shown === w.id} onClick={() => setShown(shown === w.id ? null : w.id)}><span lang={tag(lang)}>{glyphs(lang, w.question)}</span></button>
-                {shown === w.id && <Feedback of={w} />}
+                {shown === w.id && <Feedback of={w} onBetter={improved} />}
               </li>
             ))}
           </ul>
@@ -117,12 +121,25 @@ export function Write() {
 
 const Question = ({ of }: { of: Writing }) => <h1 className="question"><Text text={of.question} marks /></h1>;
 
-/** The answer with its mistakes, then a way to say it better. */
-function Feedback({ of }: { of: Writing }) {
+/** The answer with its mistakes, then a way to say it better. That way comes a little later, so nobody waits for it. */
+function Feedback({ of, fresh, onBetter }: { of: Writing; fresh?: boolean; onBetter: (w: Writing) => void }) {
   const { lang, run, toast, refresh } = useApp();
   const [help, setHelp] = useState(false);
   const [saved, setSaved] = useState<number[]>([]);
+  const [thinking, setThinking] = useState(false);
   const f = of.feedback!;
+  async function improve() {
+    setThinking(true);
+    const w = await run(() => post<Writing>(`/writing/${of.id}/better`));
+    if (w) onBetter(w);
+    setThinking(false);
+  }
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!fresh || f.better || asked.current) return;
+    asked.current = true;
+    improve();
+  }, []);
   const same = f.corrected === f.written || !f.corrected;
   const save = (i: number) => run(async () => {
     const fix = f.fixes[i];
@@ -147,6 +164,7 @@ function Feedback({ of }: { of: Writing }) {
           {!saved.includes(i) && <button className="btn bare" onClick={() => save(i)}><Icon name="plus" /> <T>Save as card</T></button>}
         </div>
       ))}
+      {!f.better && (thinking ? <Waiting>Finding another way to say it</Waiting> : <button className="btn bare" onClick={improve}><T>Another way to say it</T></button>)}
       {f.better && (
         <div className="stack wide">
           <div className="row"><h3><T>Another way to say it</T></h3><SoundButton onPlay={(rate) => say(f.better, lang, { rate })} /></div>
