@@ -50,10 +50,11 @@ tool.run(`fetch('/api/update/install', { method: 'POST' }).then(() => true)`).ca
 await tool.end(false);
 for (let i = 0; i < 120 && !(existsSync(program) && statSync(program).birthtimeMs !== before); i++) await wait(500);
 assert.ok(existsSync(program) && statSync(program).birthtimeMs !== before, 'The update did not replace the app');
-assert.match(readFileSync(join(home, 'resources', 'app-update.yml'), 'utf8'), /provider: github/);
 const open = () => spawnSync('tasklist', ['/FI', 'IMAGENAME eq Pentaglot.exe'], { encoding: 'utf8' }).stdout.includes('Pentaglot.exe');
 for (let i = 0; i < 60 && !open(); i++) await wait(500);
 assert.ok(open(), 'The app did not open again after the update');
+// Read only now: the installer opens the app when it has written every file, and holds them until then.
+assert.match(readFileSync(join(home, 'resources', 'app-update.yml'), 'utf8'), /provider: github/);
 console.log('The update went in and the app opened again.');
 await wait(3000);
 spawnSync('taskkill', ['/IM', 'Pentaglot.exe', '/T', '/F']);
