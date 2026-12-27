@@ -168,22 +168,43 @@ require('fs').writeFileSync(args[args.indexOf('--output-last-message') + 1], JSO
   assert.equal(await used(), 'gpt-6-luna');
 });
 
-test('answers are checked by the fastest model, and by the usual one when that fails', async () => {
-  const { call, lang, dir } = await setup('fr', 'claude', `
+test('answers are checked by the fast model without waiting for the tool to close', async () => {
+  const catalog = JSON.stringify({ models: [{ slug: 'gpt-6.2-sol' }, { slug: 'gpt-6-luna' }] });
+  const { call, lang, dir } = await setup('fr', 'codex', `
 const { appendFileSync, existsSync } = require('fs');
-const at = (f) => args[args.indexOf(f) + 1];
-if (input.startsWith('Judge')) appendFileSync(__dirname + '/models.txt', at('--model') + ' ' + at('--effort') + '\\n');
-const broken = at('--model') === 'haiku' && existsSync(__dirname + '/no-haiku');
-console.log(JSON.stringify(broken ? { type: 'result', is_error: true, result: 'The model is not available' } : { type: 'result', is_error: false, structured_output: { correct: true, note: '' } }));`);
+if (args[0] === 'debug') { console.log(${JSON.stringify(catalog)}); process.exit(0); }
+const model = args[args.indexOf('--model') + 1];
+if (!input.includes('Judge one spoken')) process.exit(1);
+appendFileSync(__dirname + '/models.txt', model + (args.includes('model_reasoning_effort=low') ? ' low' : '') + ',');
+if (model === 'gpt-6-luna' && existsSync(__dirname + '/no-luna')) { console.log(JSON.stringify({ type: 'turn.failed', error: { message: 'The model is not available.' } })); process.exit(1); }
+console.log(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: '{"correct":true,"note":""}' } }));
+setTimeout(() => {}, 4000);`);
   const { ids } = await call('POST', `/api/languages/${lang.id}/words`, { words: [{ term: 'chat', meaning: 'cat' }] });
   const judge = async () => {
     rmSync(join(dir, 'models.txt'), { force: true });
+    const from = Date.now();
     assert.equal((await call('POST', `/api/words/${ids[0]}/judge`, { side: 'meaning', heard: 'a kitty' })).correct, true);
-    return readFileSync(join(dir, 'models.txt'), 'utf8').trim().split('\n');
+    assert.ok(Date.now() - from < 3500);
+    return readFileSync(join(dir, 'models.txt'), 'utf8');
   };
-  assert.deepEqual(await judge(), ['haiku low']);
-  writeFileSync(join(dir, 'no-haiku'), '');
-  assert.deepEqual(await judge(), ['haiku low', 'sonnet low']);
-  await call('PUT', '/api/settings', { claudeCheckModel: 'sonnet' });
-  assert.deepEqual(await judge(), ['sonnet low']);
+  assert.equal(await judge(), 'gpt-6-luna low,');
+  writeFileSync(join(dir, 'no-luna'), '');
+  assert.equal(await judge(), 'gpt-6-luna low,gpt-6.2-sol low,');
+  await call('PUT', '/api/settings', { codexCheckModel: 'gpt-6.2-sol' });
+  assert.equal(await judge(), 'gpt-6.2-sol low,');
+});
+
+test('Claude checks with its usual model at low effort, from the first result line', async () => {
+  const { call, lang, dir } = await setup('fr', 'claude', `
+if (!input.includes('Judge one spoken')) process.exit(1);
+require('fs').writeFileSync(__dirname + '/args.json', JSON.stringify(args));
+console.log(JSON.stringify({ type: 'system', subtype: 'init' }));
+console.log(JSON.stringify({ duration_ms: 1, type: 'result', is_error: false, structured_output: { correct: false, note: 'n' } }));
+setTimeout(() => {}, 4000);`);
+  const { ids } = await call('POST', `/api/languages/${lang.id}/words`, { words: [{ term: 'chat', meaning: 'cat' }] });
+  const from = Date.now();
+  assert.equal((await call('POST', `/api/words/${ids[0]}/judge`, { side: 'meaning', heard: 'dog' })).correct, false);
+  assert.ok(Date.now() - from < 3500);
+  const args = JSON.parse(readFileSync(join(dir, 'args.json'), 'utf8'));
+  assert.deepEqual([args[args.indexOf('--model') + 1], args[args.indexOf('--effort') + 1]], ['sonnet', 'low']);
 });
