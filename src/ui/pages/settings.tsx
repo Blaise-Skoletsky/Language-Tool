@@ -97,7 +97,7 @@ export function Settings() {
         <label className="row wrap">Prepare lessons, texts and listening in the background
           <select value={s.stockLimit || '10'} onChange={(e) => save({ stockLimit: e.target.value })} style={{ width: 270 }}><option value="0">Never</option><option value="5">Whole units, few extras</option><option value="10">Whole units, some extras</option><option value="25">Whole units, many extras</option></select>
         </label>
-        <p className="small soft">{state.budget.used} AI requests today. A unit takes about 5 to 8, once: its words, grammar, 16 sentences, 6 texts and a search for real ones. The next unit is made when you have two lessons left. Extras fill gaps between units, and stop at {state.settings.stockLimit || 10} requests a day. Everything is saved on this computer.</p>
+        <p className="small soft">{state.budget.used} AI requests today. A unit takes about 6 to 9, once: its words, grammar, 16 sentences, 5 texts, a conversation and a search for real texts. The next unit is made when you have three lessons left. Extras fill gaps between units, and stop at {state.settings.stockLimit || 10} requests a day. Everything is saved on this computer.</p>
         <details className="wide">
           <summary className="soft">Advanced</summary>
           <div className="grid2" style={{ paddingTop: 14 }}>

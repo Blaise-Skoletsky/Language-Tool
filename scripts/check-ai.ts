@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { createApp } from '../src/core/api.ts';
+import { settled } from '../src/core/stock.ts';
 
 const [provider = 'claude', code = 'zh', only = ''] = process.argv.slice(2);
 const root = resolve(import.meta.dirname, '..');
@@ -52,6 +53,16 @@ await check('writing exercise', async () => {
   const { next } = await call('POST', `/languages/${lang.id}/writing`);
   const { writing } = await call('POST', `/writing/${next[0].id}`, { answer: code === 'zh' ? 'wo hen xihuan he cha yi bei' : 'Je aime boire une café' });
   return { questions: next.map((q: any) => [q.question, q.translation]), writing };
+});
+// Prepares a unit the way the app does and prints how long each request took. Only runs when asked for: npm run check:ai codex fr unit
+if (only === 'unit') await check('prepare a whole unit', async () => {
+  await call('PUT', '/settings', { stockLimit: '5' });
+  const { bands } = await call('GET', `/languages/${lang.id}/home`).then((h) => h.level);
+  await call('POST', `/languages/${lang.id}/level`, { band: bands.length - 3 });
+  await settled(db);
+  for (const l of JSON.parse(db.setting('stockLog'))) console.log(`${l.at}  unit ${l.unit}  ${l.kind}  ${l.seconds} s  ${l.problem ?? ''}`);
+  await call('PUT', '/settings', { stockLimit: '0' });
+  return (await call('GET', `/languages/${lang.id}/ready`)).units.map((u: any) => u.parts.filter((p: any) => !p.written).map((p: any) => p.key));
 });
 await check('dictionary question', () => call('POST', `/languages/${lang.id}/dictionary/ask`, { q: 'umbrella' }));
 await check('example sentences', () => call('POST', `/languages/${lang.id}/dictionary/examples`, { term: words[2].term, meaning: words[2].meaning }));

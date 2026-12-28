@@ -31,8 +31,8 @@ export function markHeard(db: Db, ids: number[], now = Date.now()): void {
   db.tx(() => ids.forEach((id) => db.run('UPDATE words SET heard = ? WHERE id = ?', now, id)));
 }
 
-/** Builds a listening session from sentences on this computer, so it needs no AI. New ones come first. */
-export function listenSet(db: Db, langId: number, count = 8): ListenItem[] {
+/** The sentences of the next listening session, new ones first. `pool` holds all there are. */
+function choose(db: Db, langId: number, count: number) {
   const lang = getLanguage(db, langId);
   const index = new WordIndex(db, lang);
   const pool = db
@@ -46,12 +46,20 @@ export function listenSet(db: Db, langId: number, count = 8): ListenItem[] {
       : { id: r.id as number, heard: r.heard as number, wordId: null, text: r.example, reading: r.example_reading, translation: r.example_meaning, audio: null })
     .map((s) => ({ ...s, fit: coverage(s.text, lang, index) + (s.audio ? 0.15 : 0) }))
     .filter((s, i, all) => all.findIndex((o) => o.text === s.text) === i);
-  if (pool.length < 4) return [];
+  if (pool.length < 4) return { pool, chosen: [] };
   // The easier the learner finds things, the further from fully known the sentences may be.
   const aim = 0.95 - lang.offset * 0.1;
   // Always the same ones until they are heard, so that their voices can be made ahead of time.
   const off = (s: (typeof pool)[number]) => Math.abs(s.fit - aim) + (s.heard ? 1 : 0);
-  const chosen = [...pool].sort((a, b) => off(a) - off(b) || a.heard - b.heard || a.id - b.id).slice(0, count);
+  return { pool, chosen: [...pool].sort((a, b) => off(a) - off(b) || a.heard - b.heard || a.id - b.id).slice(0, count) };
+}
+
+/** What the next listening session will play. A sentence without a recording still needs a voice. */
+export const nextToHear = (db: Db, langId: number, count = 8): { text: string; audio: string | null }[] => choose(db, langId, count).chosen;
+
+/** Builds a listening session from sentences on this computer, so it needs no AI. */
+export function listenSet(db: Db, langId: number, count = 8): ListenItem[] {
+  const { pool, chosen } = choose(db, langId, count);
   return chosen.map(({ fit, heard, ...s }, i) => {
     // The more of its words are known, the closer the answers.
     const choices = sentenceOptions(s.translation, pool.map((p) => p.translation), fit >= 0.95 ? 2 : fit >= 0.6 ? 1 : 0);

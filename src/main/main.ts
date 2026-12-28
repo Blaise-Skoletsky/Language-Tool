@@ -34,7 +34,9 @@ else {
     window = new BrowserWindow({
       width: 1280, height: 860, minWidth: 760, minHeight: 600, backgroundColor: '#1b1a19', title: 'Pentaglot', show: false,
       icon: join(root, 'dist', 'ui', 'icon.png'),
-      webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
+      webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false,
+        // Sounds are made in the page. Without this Windows slows them to one a minute while the app is behind another window.
+        backgroundThrottling: false },
     });
     window.once('ready-to-show', () => window?.show());
     window.webContents.setWindowOpenHandler(({ url }) => {

@@ -25,9 +25,9 @@ import { setAlikeRoot } from './options.ts';
 import { expectMeaning, expectWord } from './expect.ts';
 import { gradeWriting, levelFrom, odds, placementNext } from './placement.ts';
 import { deleteLink, findTexts, finishText, getText, listLinks, listTexts, lookUp, openText, pasteText, writeQuestions, writeText } from './reading.ts';
-import { budget, preparing, soundsAhead, topUp, unitsReady } from './stock.ts';
+import { budget, noSound, preparing, soundsAhead, topUp, unitsReady } from './stock.ts';
 import { nextCard, review, start, stats, syncSkills, undo } from './scheduler.ts';
-import { chatReply, chatTurns, judge, listChats, startChat } from './tutor.ts';
+import { chatReply, chatTurns, judge, listChats, openChat, takeChat } from './tutor.ts';
 import type { Side, TestAnswer } from './types.ts';
 import * as words from './words.ts';
 
@@ -316,6 +316,7 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
     },
     'POST /api/languages/:id/heard': ({ id, body }) => (markHeard(db, (body.ids as unknown[]).map(Number)), topUp(db, opts.root, id), {}),
     'GET /api/languages/:id/ahead': ({ id }) => soundsAhead(db, id),
+    'POST /api/languages/:id/silent': ({ id, body }) => (noSound(db, words.getLanguage(db, id), (body.texts as unknown[]).map(String)), {}),
     'GET /api/languages/:id/ready': ({ id }) => unitsReady(db, id),
     'POST /api/languages/:id/pay': ({ id, body }) => ({ coins: body.reason === 'listen' ? pay(db, id, 'listen') : 0 }),
     'GET /api/shop': () => ({ items: SHOP, ...wallet(db) }),
@@ -341,15 +342,10 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
     },
 
     'GET /api/languages/:id/chats': ({ id }) => listChats(db, id),
-    'POST /api/languages/:id/chats': async ({ id, body }) => {
+    'POST /api/languages/:id/chats': ({ id, body }) => {
       words.getLanguage(db, id);
-      const chat = startChat(db, id, String(body.topic ?? ''));
-      try {
-        return { id: chat, turns: await chatReply(db, chat, '', false) };
-      } catch (e) {
-        db.run('DELETE FROM chats WHERE id = ?', chat);
-        throw e;
-      }
+      const topic = String(body.topic ?? '');
+      return takeChat(db, id, topic) ?? openChat(db, id, topic);
     },
     'GET /api/chats/:id': ({ id }) => ({ id, turns: chatTurns(db, id) }),
     'POST /api/chats/:id': async ({ id, body }) => {
