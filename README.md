@@ -46,7 +46,7 @@ The app uses recordings of real people where it can find them. Otherwise a compu
 - Supertonic 3 speaks 26 more, among them Arabic, German, Greek, Japanese, Korean, Polish, Russian, Turkish and Vietnamese. One download of about 400 MB serves them all.
 - Piper speaks another 25, among them Bengali, Catalan, Norwegian, Persian, Serbian, Swahili, Tamil and Urdu, with about 65 MB each (Kazakh is 128 MB).
 
-Hebrew, Malay, Thai and Cantonese use the free voices of Windows, and Settings shows how to add them. The remaining languages, such as Macedonian and Tagalog, have only recordings of people. Speech recognition knows some languages poorly, such as Georgian and Luxembourgish, so there the app often says that it could not confirm the voice.
+These are the languages you can learn. Others, such as Hebrew and Thai, are left out because there is no good free voice for them. Speech recognition knows some languages poorly, such as Georgian and Luxembourgish, so there the app often says that it could not confirm the voice.
 
 Speech recognition can't judge an accent finely. It tells you whether a listener would have understood the right word.
 

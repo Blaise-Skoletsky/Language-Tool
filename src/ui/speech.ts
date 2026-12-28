@@ -184,8 +184,8 @@ const listed = new Promise<void>((done) => {
   setTimeout(done, 2000);
 });
 
-/** A voice that is installed on the computer itself, for languages that have none in the app. */
-export async function systemVoice(code: string): Promise<SpeechSynthesisVoice | undefined> {
+/** A voice that is installed on the computer itself, for languages that were added before the app needed a voice of its own. */
+async function systemVoice(code: string): Promise<SpeechSynthesisVoice | undefined> {
   await listed;
   const fits = (tag: string) => (SYSTEM[code] ?? [code]).some((c) => tag === c || tag.startsWith(`${c}-`));
   return speechSynthesis.getVoices().find((v) => fits(v.lang.toLowerCase().replace('_', '-')));

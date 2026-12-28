@@ -19,7 +19,7 @@ import { tokenize, WordIndex } from './text.ts';
 import { LANGUAGES } from './languages.ts';
 import { setDataRoot, listFor, wordList } from './lists.ts';
 import { checkMeaning, checkSentence, checkTyped, checkWord } from './match.ts';
-import { PIPER, SUPERTONIC } from '../shared/voices.ts';
+import { PIPER, SUPERTONIC, VOICES } from '../shared/voices.ts';
 import { attachPicture, ensureAudio, fetchPicture, findRecording, mediaPath, queueMedia, retryMedia, saveMedia, searchPictures, setPicture } from './media.ts';
 import { setAlikeRoot } from './options.ts';
 import { expectMeaning, expectWord } from './expect.ts';
@@ -64,7 +64,7 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
   const routes: Record<string, Route> = {
     'GET /api/state': () => ({
       languages: words.listLanguages(db),
-      catalog: LANGUAGES,
+      catalog: LANGUAGES.map((l) => ({ ...l, voice: !!VOICES[l.code] })),
       settings: Object.fromEntries(SETTINGS.map((k) => [k, db.setting(k)])),
       provider: currentProvider(db),
       budget: budget(db),
@@ -81,7 +81,7 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
     'POST /api/ai/login': ({ body }) => openLogin(db, body.provider === 'codex' ? 'codex' : 'claude'),
 
     'POST /api/languages': ({ body }) => {
-      const lang = words.addLanguage(db, String(body.code ?? ''), String(body.name ?? ''), String(body.nativeCode ?? 'en'));
+      const lang = words.addLanguage(db, String(body.code ?? ''), String(body.nativeCode ?? 'en'));
       db.setSetting('language', String(lang.id));
       return lang;
     },

@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LANGUAGES } from '../src/core/languages.ts';
-import { piperIds, supertonicText, voiceSize, VOICES, WINDOWS_VOICES } from '../src/shared/voices.ts';
+import { app } from './helpers.ts';
+import { piperIds, supertonicText, voiceSize, VOICES } from '../src/shared/voices.ts';
 
 test('every voice belongs to a language in the picker', () => {
   const codes = new Set(LANGUAGES.map((l) => l.code));
-  for (const code of [...Object.keys(VOICES), ...WINDOWS_VOICES]) assert.ok(codes.has(code), code);
-  for (const code of WINDOWS_VOICES) assert.ok(!VOICES[code], `${code} has a voice in the app already`);
+  for (const code of Object.keys(VOICES)) assert.ok(codes.has(code), code);
   assert.equal(voiceSize('mk'), 0);
 });
 
@@ -19,4 +19,13 @@ test('Piper gets each symbol with a pause after it, and unknown symbols are left
 test('Supertonic gets tidy text between language marks', () => {
   assert.equal(supertonicText(' „Bok“ , svijete 🙂', 'hr'), '<hr>"Bok", svijete.</hr>');
   assert.equal(supertonicText('猫がいます。', 'ja'), `<ja>${'猫がいます。'.normalize('NFKD')}</ja>`);
+});
+
+test('only languages with a voice can be added', async () => {
+  const { call } = app();
+  assert.equal((await call('POST', '/api/languages', { code: 'de', nativeCode: 'he' })).name, 'German');
+  await assert.rejects(call('POST', '/api/languages', { code: 'th', nativeCode: 'en' }), /no voice/);
+  await assert.rejects(call('POST', '/api/languages', { name: 'Klingon' }), /no voice/);
+  const { catalog } = await call('GET', '/api/state');
+  assert.equal(catalog.filter((l: { voice: boolean }) => l.voice).length, Object.keys(VOICES).length);
 });

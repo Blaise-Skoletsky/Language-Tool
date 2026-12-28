@@ -1,6 +1,7 @@
 // Languages offered in the picker. `code` is the ISO 639-1 code that speech
 // recognition uses. `iso3` is the code that Wikimedia Commons recordings use in
-// their file names. Any other language can be added by name.
+// their file names. Only languages with a voice in src/shared/voices.ts can
+// be learned. The rest can only be the language that meanings are shown in.
 export interface LanguageInfo {
   code: string;
   iso3: string;

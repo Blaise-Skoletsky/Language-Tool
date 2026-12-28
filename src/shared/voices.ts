@@ -24,7 +24,8 @@ const piper = (name: string): Voice => {
 };
 
 /**
- * The computer voice of each language. Supertonic is used where it can be: when speech recognition listened
+ * The computer voice of each language. Only these languages can be added.
+ * Supertonic is used where it can be: when speech recognition listened
  * to common words from both, it understood Supertonic far more often than Piper (Czech 10 of 12 against 5).
  */
 export const VOICES: Record<string, Voice | undefined> = {
@@ -65,9 +66,6 @@ export const VOICES: Record<string, Voice | undefined> = {
   tt: piper('tt_RU-issai_female-medium'),
   ur: piper('ur_PK-aegis_female-medium'),
 };
-
-/** Languages without a voice here for which Windows offers a free one. */
-export const WINDOWS_VOICES = new Set(['he', 'ms', 'th', 'yue']);
 
 /** How many times a voice may try before the app says it could not confirm the sound. */
 export const takes = (v: Voice): number => (v.engine === 'piper' ? 2 : v.names.length);

@@ -50,7 +50,7 @@ const VOICE_NOTE: Partial<Record<VoiceKind, string>> = {
   checking: 'Computer voice, being checked',
   unchecked: 'Computer voice. The app could not confirm it, so do not copy it closely',
   system: 'Your computer’s own voice, not checked',
-  none: 'No recording found, and no voice for this language yet. See Settings',
+  none: 'No recording found for this yet',
 };
 
 /** Plays a word: a person's recording if there is one, otherwise the checked computer voice. */
