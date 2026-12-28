@@ -9,14 +9,13 @@ const HELLO: Record<string, string> = { zh: '你好', fr: 'Bonjour' };
 /** Picks a language. The rest of the setup needs one, so it comes first, and its own text has no translation yet. */
 export function PickLanguage({ state, onAdded, onClose }: { state: AppState; onAdded: (l: Language) => void; onClose?: () => void }) {
   const [code, setCode] = useState('');
-  const [other, setOther] = useState('');
   const [native, setNative] = useState('en');
   const [script, setScript] = useState<Language['script']>('simplified');
   const [error, setError] = useState('');
-  const own = state.catalog.find((c) => c.name.toLowerCase() === other.trim().toLowerCase());
+  const others = state.catalog.filter((c) => c.voice && !HELLO[c.code]);
   async function add() {
     try {
-      const l = await post<Language>('/languages', code ? { code, nativeCode: native } : own ? { code: own.code, nativeCode: native } : { name: other.trim(), nativeCode: native });
+      const l = await post<Language>('/languages', { code, nativeCode: native });
       onAdded(l.code === 'zh' ? await put<Language>(`/languages/${l.id}`, { script }) : l);
     } catch (e) {
       setError((e as Error).message);
@@ -28,17 +27,16 @@ export function PickLanguage({ state, onAdded, onClose }: { state: AppState; onA
         <h1>Which language do you want to learn?</h1>
         <div className="picks">
           {(['zh', 'fr'] as const).map((c) => (
-            <button key={c} className={`pick ${code === c ? 'on' : ''}`} aria-pressed={code === c} onClick={() => (setCode(c), setOther(''))}><span className="hello" lang={c}>{HELLO[c]}</span><b>{c === 'zh' ? 'Chinese' : 'French'}</b></button>
+            <button key={c} className={`pick ${code === c ? 'on' : ''}`} aria-pressed={code === c} onClick={() => setCode(c)}><span className="hello" lang={c}>{HELLO[c]}</span><b>{c === 'zh' ? 'Chinese' : 'French'}</b></button>
           ))}
         </div>
-        {(code || own?.code) === 'zh' && (
+        {code === 'zh' && (
           <div className="row wrap"><span>Characters</span>{(['simplified', 'traditional'] as const).map((s) => <button key={s} className="chip" aria-pressed={script === s} onClick={() => setScript(s)}>{s === 'simplified' ? 'Simplified 汉字' : 'Traditional 漢字'}</button>)}</div>
         )}
-        <label className="field">Another language<input type="text" list="languages" value={other} onChange={(e) => (setOther(e.target.value), setCode(''))} placeholder="Type any language" /></label>
-        <datalist id="languages">{state.catalog.map((c) => <option key={c.code} value={c.name} />)}</datalist>
+        <label className="field">Another language<select value={HELLO[code] ? '' : code} onChange={(e) => setCode(e.target.value)} style={{ maxWidth: 260 }}><option value="">Choose a language</option>{others.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
         <label className="field">Meanings are shown in<select value={native} onChange={(e) => setNative(e.target.value)} style={{ maxWidth: 260 }}>{state.catalog.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
         {error && <p className="error">{error}</p>}
-        <div className="row"><button className="btn main big" disabled={!code && !other.trim()} onClick={add}>Continue</button>{onClose && <button className="btn big" onClick={onClose}>Cancel</button>}</div>
+        <div className="row"><button className="btn main big" disabled={!code} onClick={add}>Continue</button>{onClose && <button className="btn big" onClick={onClose}>Cancel</button>}</div>
       </div>
     </div>
   );

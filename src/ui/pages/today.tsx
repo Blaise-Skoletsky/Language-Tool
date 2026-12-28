@@ -5,7 +5,7 @@ import { glyphs, STAGE_HUE, STAGES, useApp, useLoad, tag } from '../context.ts';
 import { T, useLabels } from '../label.tsx';
 import { Icon, type IconName } from '../icons.tsx';
 import { hueOf, Ring } from '../parts.tsx';
-import { canMake } from '../speech.ts';
+import { makesSounds } from '../speech.ts';
 import type { PartReady, Ready } from '../../core/stock.ts';
 import type { StudyCard } from '../../core/types.ts';
 
@@ -169,7 +169,7 @@ interface Stock extends Omit<Ready, 'units'> {
 
 /** Says of each part whether it opens without a wait. Without a voice the app makes no sounds of its own, so none are missing. */
 function withStates(stock: Ready, code: string): Stock {
-  const voice = canMake(code);
+  const voice = makesSounds(code);
   let speaking = false; // Sounds are made one at a time, in the order of the path.
   const state = (p: PartReady): State => {
     if (!p.written) return p.making ? 'making' : 'waiting';

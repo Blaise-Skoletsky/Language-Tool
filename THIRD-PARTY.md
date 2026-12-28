@@ -4,10 +4,12 @@ The app's own code is under the Apache License 2.0 (see `LICENSE`). The installe
 
 | What | Where it is used | License |
 | --- | --- | --- |
-| [espeak-ng](https://github.com/espeak-ng/espeak-ng), through the `espeak-ng` npm package | Pronunciation for the computer voice, except Chinese | GPL-3.0 |
+| [espeak-ng](https://github.com/espeak-ng/espeak-ng), through the `espeak-ng` npm package | Pronunciation for the Kokoro and Piper voices, except Chinese | GPL-3.0 |
 | [Electron](https://www.electronjs.org), [React](https://react.dev), [Transformers.js](https://github.com/huggingface/transformers.js), [ONNX Runtime](https://onnxruntime.ai), [pinyin-pro](https://github.com/zh-lx/pinyin-pro), [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs), [fflate](https://github.com/101arrowz/fflate), [cross-spawn](https://github.com/moxystudio/node-cross-spawn), [Hanzi Writer](https://github.com/chanind/hanzi-writer), [opencc-js](https://github.com/nk2028/opencc-js) with [OpenCC](https://github.com/BYVoid/OpenCC) data, [Readability](https://github.com/mozilla/readability), [linkedom](https://github.com/WebReflection/linkedom) | The app | MIT, ISC or Apache-2.0 |
 | [Whisper](https://github.com/openai/whisper) | Speech recognition, downloaded on first use | Apache-2.0 |
 | [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), with sound rules after [misaki](https://github.com/hexgrad/misaki) | Computer voice, downloaded on first use | Apache-2.0 |
+| [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) by Supertone | Computer voice, downloaded on first use | OpenRAIL-M, with [use restrictions](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE); its text preparation is after their MIT example code |
+| [Piper voices](https://huggingface.co/rhasspy/piper-voices) | Computer voice, downloaded on first use | Each voice has its own, in its `MODEL_CARD`. Serbian and Luxembourgish are CC BY-NC-SA 4.0, so not for commercial use |
 | [audio-cmn](https://github.com/hugolpz/audio-cmn), read by Yue Tan and Chen Wang | Recordings of Chinese words and syllables, downloaded when needed | CC BY-SA |
 | [Wikimedia Commons](https://commons.wikimedia.org) and [Lingua Libre](https://lingualibre.org) | Recordings and photos, downloaded when needed | Shown with each file |
 | [Tatoeba](https://tatoeba.org) | Example sentences and recordings, downloaded when needed | CC BY 2.0 FR, or as shown |

@@ -7,7 +7,7 @@ import { Context, type AppContext, type Focus, type Page } from './context.ts';
 import { LanguageSwitch, T } from './label.tsx';
 import { Icon, type IconName } from './icons.tsx';
 import { Burst, Waiting } from './parts.tsx';
-import { canMake, chime, clip, effects, speech, stopSound } from './speech.ts';
+import { makesSounds, chime, clip, effects, speech, stopSound } from './speech.ts';
 import { Cards } from './pages/cards.tsx';
 import { Dictionary, Entry } from './pages/dictionary.tsx';
 import { Draw } from './pages/draw.tsx';
@@ -142,7 +142,7 @@ export function App() {
       const tried = new Set<string>();
       let failed: string[] = [];
       while (live) {
-        const all = canMake(lang.code) ? await get<Sound[]>(`/languages/${langId}/ahead`).catch(() => []) : [];
+        const all = makesSounds(lang.code) ? await get<Sound[]>(`/languages/${langId}/ahead`).catch(() => []) : [];
         // Only a few at a time, because what comes first changes as the unit is written.
         const sounds = all.filter((s) => !tried.has(s.text)).slice(0, 4);
         for (const s of sounds) {

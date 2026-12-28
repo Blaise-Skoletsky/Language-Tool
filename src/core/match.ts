@@ -32,6 +32,19 @@ export function similarity(a: string, b: string): number {
   return 1 - prev[y.length] / Math.max(x.length, y.length);
 }
 
+const CYRILLIC = 'абвгдђежзијклљмнњопрстћуфхцчџш';
+const SERBIAN = ['a', 'b', 'v', 'g', 'd', 'đ', 'e', 'ž', 'z', 'i', 'j', 'k', 'l', 'lj', 'm', 'n', 'nj', 'o', 'p', 'r', 's', 't', 'ć', 'u', 'f', 'h', 'c', 'č', 'dž', 'š'];
+
+/**
+ * Speech recognition often writes the right sounds in a neighbour's script: Serbian in Latin letters, or Telugu
+ * in Hindi ones. The scripts of India sit in blocks of the same order, so their letters can be compared by place.
+ */
+export function oneScript(s: string, code: string): string {
+  if (code === 'sr') return s.replace(/[а-џ]/g, (c) => SERBIAN[CYRILLIC.indexOf(c)] ?? c);
+  if (!['as', 'bn', 'gu', 'hi', 'kn', 'ml', 'mr', 'ne', 'pa', 'sa', 'ta', 'te'].includes(code)) return s;
+  return s.replace(/[\u0900-\u0d7f]/g, (c) => String.fromCharCode(0x900 + (c.charCodeAt(0) & 0x7f)));
+}
+
 const digits = (s: string, words: string[]) => s.replace(/\b(\d|10)\b/g, (d) => words[Number(d)]);
 const hiragana = (s: string) => s.replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
 
@@ -98,7 +111,7 @@ export function checkTyped(typed: string, term: string, reading: string, code: s
 export function checkSentence(heardRaw: string, text: string, code: string, tones = false): Check {
   const sound = (s: string) => {
     if (code === 'zh') return pinyin(digits(norm(toSimplified(s)), ZH_NUMBERS).replace(/ /g, ''), { toneType: tones ? 'num' : 'none' });
-    const n = norm(s).replace(/['-]/g, ' ');
+    const n = oneScript(norm(s), code).replace(/['-]/g, ' ');
     return code === 'ja' || code === 'yue' || code === 'th' ? hiragana(n.replace(/ /g, '')) : n;
   };
   const heard = sound(heardRaw);
@@ -120,9 +133,9 @@ export function spokenForms(term: string, code: string): string[] {
 
 /** Compares what was said with the word itself. */
 export function checkWord(heardRaw: string, term: string, reading: string, code: string): Check {
-  let heard = norm(heardRaw);
+  let heard = oneScript(norm(heardRaw), code);
   if (!heard) return { verdict: 'wrong', heard: heardRaw.trim(), note: 'Nothing was heard. Try again closer to the mic.' };
-  const wanted = [...options(term), ...options(reading)];
+  const wanted = [...options(term), ...options(reading)].map((o) => oneScript(o, code));
   if (code === 'zh') {
     heard = digits(toSimplified(heard), ZH_NUMBERS).replace(/ /g, '');
     const targets = options(toSimplified(term)).map((t) => t.replace(/ /g, ''));

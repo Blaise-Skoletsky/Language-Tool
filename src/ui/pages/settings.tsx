@@ -5,6 +5,7 @@ import { sideName, useApp, useLoad, useStored } from '../context.ts';
 import { T, useLabels } from '../label.tsx';
 import { Icon } from '../icons.tsx';
 import { Dialog, Waiting } from '../parts.tsx';
+import { VOICES, voiceSize } from '../../shared/voices.ts';
 import { effects, onDownload, prepareSpeech, speech } from '../speech.ts';
 
 export function useSetting() {
@@ -64,12 +65,13 @@ export function SpeechDownload() {
     setAt(null);
   }
   const mb = (n: number) => Math.round(n / 1e6);
+  const size = Math.round((250 + voiceSize(lang.code)) / 50) * 50;
   return (
     <div className="stack wide">
-      <p className="soft">Your voice is checked on this computer and never sent anywhere. Real recordings are used where they exist, and a computer voice fills the gaps.</p>
+      <p className="soft">Your voice is checked on this computer and never sent anywhere. Real recordings are used where they exist{VOICES[lang.code] ? ', and a computer voice fills the gaps' : ''}.</p>
       {at ? <><div className="bar"><i style={{ width: `${at.total ? (100 * at.loaded) / at.total : 2}%` }} /></div><span className="small soft">{at.total ? `${mb(at.loaded)} of ${mb(at.total)} MB` : 'Starting'}</span></>
-        : ready ? <span className="row" style={{ color: 'var(--right)' }}><Icon name="check" /> Speech is ready for {lang.name}</span>
-        : <button className="btn main" onClick={start}>Download speech, about 350 MB</button>}
+        : ready ? <span className="row" style={{ color: 'var(--right)' }}><Icon name="check" /> {VOICES[lang.code] ? `Speech is ready for ${lang.name}` : `The app can hear you in ${lang.name}`}</span>
+        : <button className="btn main" onClick={start}>Download speech, about {size} MB</button>}
     </div>
   );
 }

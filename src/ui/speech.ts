@@ -1,11 +1,9 @@
 import { get, post, raw } from './api.ts';
 import type { Expected, Verdict } from '../core/types.ts';
+import { takes, VOICES, type Spoken } from '../shared/voices.ts';
 
 // Everything the app hears and says. A person's recording is always used when
 // there is one. The computer voice fills the gaps and is always labelled.
-
-/** Languages with a computer voice, and how many voices there are to try. */
-const VOICES: Record<string, number> = { zh: 2, fr: 1, en: 2, es: 2, it: 2, pt: 2, hi: 2 };
 
 let worker: Worker | null = null;
 let next = 1;
@@ -148,7 +146,8 @@ async function make(text: string, lang: { id: number; code: string }, opts: { wo
     const { url } = await get<{ url?: string }>(`/languages/${lang.id}/say?text=${encodeURIComponent(text)}`).catch(() => ({ url: undefined }));
     if (url) return { url, kind: 'person' };
   }
-  if (!VOICES[lang.code]) return { url: '', kind: systemVoice(lang.code) ? 'system' : 'none' };
+  const voice = VOICES[lang.code];
+  if (!voice) return { url: '', kind: (await systemVoice(lang.code)) ? 'system' : 'none' };
   const name = opts.reading && lang.code === 'zh' && opts.word ? `${text} [${opts.reading}]` : text;
   const at = `/clip?lang=${lang.code}&text=${encodeURIComponent(name)}`;
   const kept = await raw('GET', at);
@@ -157,12 +156,13 @@ async function make(text: string, lang: { id: number; code: string }, opts: { wo
     let wav: Blob | null = null;
     let good = false;
     // The app listens to its own voice. If it hears something else, it tries another voice and otherwise says so.
-    for (let take = 0; take < VOICES[lang.code] && !good; take++) {
-      const samples = trim(await call<Float32Array>({ type: 'speak', text, reading: opts.word ? (opts.reading ?? '') : '', lang: lang.code, take }, key), 24_000);
-      const attempt = toWav(samples, 24_000);
+    for (let take = 0; take < takes(voice) && !good; take++) {
+      const { data, rate } = await call<Spoken>({ type: 'speak', text, reading: opts.word ? (opts.reading ?? '') : '', lang: lang.code, take }, key);
+      const samples = trim(data, rate);
+      const attempt = toWav(samples, rate);
       wav ??= attempt;
       if (!take) opts.early?.({ url: URL.createObjectURL(attempt), kind: 'checking' });
-      const heard = await hear(await resample(samples, 24_000, 16_000), lang.code, key);
+      const heard = await hear(await resample(samples, rate, 16_000), lang.code, key);
       const { verdict } = await post<{ verdict: Verdict }>('/compare', { heard, text, lang: lang.code, tones: true });
       good = verdict === 'correct';
       if (good) wav = attempt;
@@ -170,12 +170,25 @@ async function make(text: string, lang: { id: number; code: string }, opts: { wo
     await raw('PUT', `${at}&verified=${good ? 1 : 0}`, wav!);
     return { url: URL.createObjectURL(wav!), kind: good ? 'computer' : 'unchecked' };
   } catch {
-    return { url: '', kind: systemVoice(lang.code) ? 'system' : 'none' };
+    return { url: '', kind: (await systemVoice(lang.code)) ? 'system' : 'none' };
   }
 }
 
-function systemVoice(code: string): SpeechSynthesisVoice | undefined {
-  return speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith(code === 'yue' ? 'zh-hk' : code));
+/** Windows names a few languages by another code than the app does. */
+const SYSTEM: Record<string, string[]> = { yue: ['zh-hk', 'yue'], no: ['nb', 'no'], tl: ['fil', 'tl'], jw: ['jv'] };
+
+/** The browser fills its list of voices a moment after it is first asked. */
+const listed = new Promise<void>((done) => {
+  if (speechSynthesis.getVoices().length) return done();
+  speechSynthesis.addEventListener('voiceschanged', () => done(), { once: true });
+  setTimeout(done, 2000);
+});
+
+/** A voice that is installed on the computer itself, for languages that were added before the app needed a voice of its own. */
+async function systemVoice(code: string): Promise<SpeechSynthesisVoice | undefined> {
+  await listed;
+  const fits = (tag: string) => (SYSTEM[code] ?? [code]).some((c) => tag === c || tag.startsWith(`${c}-`));
+  return speechSynthesis.getVoices().find((v) => fits(v.lang.toLowerCase().replace('_', '-')));
 }
 
 let turn = 0;
@@ -200,7 +213,8 @@ export async function say(text: string, lang: { id: number; code: string }, opts
   if (c.url) await play(c.url, opts.rate, sentence);
   else if (c.kind === 'system') {
     const u = new SpeechSynthesisUtterance(text);
-    u.voice = systemVoice(lang.code) ?? null;
+    u.voice = (await systemVoice(lang.code)) ?? null;
+    if (mine !== turn) return c.kind;
     u.lang = u.voice?.lang ?? lang.code;
     u.rate = (opts.rate ?? 1) * (sentence ? pace.value : 1);
     await new Promise<void>((r) => {
@@ -214,8 +228,8 @@ export async function say(text: string, lang: { id: number; code: string }, opts
 /** Whether the speech models for a language are on this computer, so sounds can be made without a download. */
 export const speechReady = (code: string): boolean => localStorage.getItem(`speech-${code}-${speech.size}`) === 'true';
 
-/** Whether the app can make its own sounds for a language now: it has a voice for it, and the download is done. */
-export const canMake = (code: string): boolean => !!VOICES[code] && speechReady(code);
+/** Whether the app can make sounds of its own in a language. Without a voice or its download, none are missing. */
+export const makesSounds = (code: string): boolean => !!VOICES[code] && speechReady(code);
 
 /** Cuts the silence that the voice leaves around a sentence, which makes reading aloud drag. */
 function trim(data: Float32Array, rate: number): Float32Array {
