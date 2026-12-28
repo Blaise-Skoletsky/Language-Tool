@@ -26,7 +26,8 @@ export const raw = send;
 
 export interface AppState {
   languages: Language[];
-  catalog: { code: string; iso3: string; name: string }[];
+  /** `voice` tells whether the app can speak it, and so whether it can be learned. */
+  catalog: { code: string; iso3: string; name: string; voice: boolean }[];
   settings: Record<string, string>;
   provider: 'claude' | 'codex';
   budget: { used: number; limit: number };

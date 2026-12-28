@@ -84,3 +84,11 @@ test('the voice is given the right tones', () => {
   assert.equal(chineseNumber('110'), '一百一十');
   assert.equal(chineseNumber('12'), '十二');
 });
+
+test('the right sounds count in a neighbouring script', () => {
+  assert.equal(checkSentence('Danas je lep dan.', 'Данас је леп дан.', 'sr').verdict, 'correct');
+  assert.equal(checkWord('ljubav', 'љубав', '', 'sr').verdict, 'correct');
+  assert.equal(checkSentence('नमस्कारं', 'నమస్కారం', 'te').verdict, 'correct');
+  assert.equal(checkWord('पानी', 'पानी', '', 'hi').verdict, 'correct');
+  assert.equal(checkWord('नमक', 'పాలు', '', 'te').verdict, 'wrong');
+});

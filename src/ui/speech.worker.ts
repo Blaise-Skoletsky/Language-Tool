@@ -1,9 +1,11 @@
 import { AutoTokenizer, env, pipeline, StyleTextToSpeech2Model, Tensor, type AutomaticSpeechRecognitionPipeline } from '@huggingface/transformers';
+import * as ort from 'onnxruntime-web/webgpu';
 import ESpeak from 'espeak-ng';
 import espeakWasm from 'espeak-ng/dist/espeak-ng.wasm?url';
 import ortModule from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url';
 import ortWasm from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url';
 import { mandarinPhonemes } from '../shared/mandarin.ts';
+import { PIPER, SUPERTONIC, speakPiper, speakSupertonic, VOICES, type PiperConfig, type Spoken, type Supertonic, type SupertonicStyle } from '../shared/voices.ts';
 import { fits, listen, framed } from './fits.ts';
 
 // Speech recognition and the computer voice both run here, on this computer.
@@ -18,19 +20,6 @@ env.fetch = (url: string | URL | Request, init?: RequestInit) => fetch(String(ur
 const wasm = env.backends.onnx!.wasm!;
 wasm.wasmPaths = { mjs: new URL(ortModule, self.location.origin).href, wasm: new URL(ortWasm, self.location.origin).href };
 wasm.numThreads = self.crossOriginIsolated ? Math.max(1, Math.min(8, navigator.hardwareConcurrency - 1)) : 1;
-
-const VOICE_ZH = 'onnx-community/Kokoro-82M-v1.1-zh-ONNX';
-const VOICE = 'onnx-community/Kokoro-82M-v1.0-ONNX';
-// The voice for each language, and a second one to try if the first take is misheard.
-const VOICES: Record<string, { model: string; names: string[]; espeak: string }> = {
-  zh: { model: VOICE_ZH, names: ['zf_001', 'zm_010'], espeak: '' },
-  fr: { model: VOICE, names: ['ff_siwis'], espeak: 'fr' },
-  en: { model: VOICE, names: ['af_heart', 'am_michael'], espeak: 'en-us' },
-  es: { model: VOICE, names: ['ef_dora', 'em_alex'], espeak: 'es' },
-  it: { model: VOICE, names: ['if_sara', 'im_nicola'], espeak: 'it' },
-  pt: { model: VOICE, names: ['pf_dora', 'pm_alex'], espeak: 'pt-br' },
-  hi: { model: VOICE, names: ['hf_alpha', 'hm_omega'], espeak: 'hi' },
-};
 
 const once = new Map<string, Promise<unknown>>();
 function keep<T>(key: string, make: () => Promise<T>): Promise<T> {
@@ -53,7 +42,7 @@ function progress(e: any) {
 const recognizer = (size: string) =>
   keep(`hear-${size}`, () => pipeline('automatic-speech-recognition', `onnx-community/whisper-${size}`, { dtype: 'q8', device: 'wasm', progress_callback: progress }) as Promise<AutomaticSpeechRecognitionPipeline>);
 
-const voice = (model: string) =>
+const kokoro = (model: string) =>
   keep(model, async () => {
     const [net, tokenizer] = await Promise.all([
       StyleTextToSpeech2Model.from_pretrained(model, { dtype: 'q8', device: 'wasm', progress_callback: progress }),
@@ -69,27 +58,78 @@ const style = (model: string, name: string) =>
     return new Float32Array(await res.arrayBuffer());
   });
 
-async function phonemes(text: string, reading: string, lang: string): Promise<string | null> {
-  if (lang === 'zh') return mandarinPhonemes(text, reading);
+/** Downloads a file and counts it in the progress bar. The app keeps it on disk. */
+async function download(path: string): Promise<Response> {
+  const res = await fetch(MODELS + path);
+  if (!res.ok || !res.body) throw new Error('voice');
+  const total = Number(res.headers.get('Content-Length'));
+  let loaded = 0;
+  return new Response(res.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, ctl) {
+      loaded += chunk.length;
+      progress({ status: 'progress', name: path, file: '', loaded, total });
+      ctl.enqueue(chunk);
+    },
+  })));
+}
+const load = async <T,>(path: string) => (await download(path)).json() as Promise<T>;
+const session = async (path: string) => ort.InferenceSession.create(new Uint8Array(await (await download(path)).arrayBuffer()), { executionProviders: ['wasm'] });
+
+const piper = (path: string) =>
+  keep(path, async () => {
+    const [config, net] = await Promise.all([load<PiperConfig>(`${PIPER}/${path}.onnx.json`), session(`${PIPER}/${path}.onnx`)]);
+    return { config, net };
+  });
+
+const supertonic = () =>
+  keep('supertonic', async (): Promise<Supertonic> => {
+    const [indexer, config, duration, text, estimator, vocoder] = await Promise.all([
+      load<number[]>(`${SUPERTONIC}/onnx/unicode_indexer.json`), load<Supertonic['config']>(`${SUPERTONIC}/onnx/tts.json`),
+      ...['duration_predictor', 'text_encoder', 'vector_estimator', 'vocoder'].map((f) => session(`${SUPERTONIC}/onnx/${f}.onnx`)),
+    ] as const) as [number[], Supertonic['config'], ...ort.InferenceSession[]];
+    return { indexer, config, duration, text, estimator, vocoder };
+  });
+const supertonicStyle = (name: string) => keep(`supertonic/${name}`, () => load<SupertonicStyle>(`${SUPERTONIC}/voice_styles/${name}.json`));
+
+/** Downloads the voice of a language, if it has one. */
+async function prepareVoice(lang: string): Promise<void> {
+  const v = VOICES[lang];
+  if (v?.engine === 'kokoro') await kokoro(v.model);
+  else if (v?.engine === 'piper') await piper(v.path);
+  else if (v) await Promise.all([supertonic(), ...v.names.map(supertonicStyle)]);
+}
+
+async function espeak(text: string, voice: string): Promise<string | null> {
   const parts = text.split(/(?<=[.!?;:,…])\s+/).filter((p) => /\p{L}/u.test(p));
   const out: string[] = [];
   for (const part of parts) {
-    const m = await ESpeak({ arguments: ['--phonout', 'out', '-q', '--ipa=3', '-v', VOICES[lang].espeak, part.replace(/^-+/, '')], locateFile: () => espeakWasm });
+    const m = await ESpeak({ arguments: ['--phonout', 'out', '-q', '--ipa=3', '-v', voice, part.replace(/^-+/, '')], locateFile: () => espeakWasm });
     const ipa = m.FS.readFile('out', { encoding: 'utf8' }).replace(/\([a-z-]+\)/g, '').replace(/[\u200d_-]/g, '').replace(/\s+/g, ' ').trim();
     out.push(ipa + (part.trim().match(/[.!?;:,…]$/)?.[0] ?? ''));
   }
   return out.join(' ') || null;
 }
 
-async function speak(text: string, reading: string, lang: string, take: number): Promise<Float32Array> {
+async function speak(text: string, reading: string, lang: string, take: number): Promise<Spoken> {
   const v = VOICES[lang];
-  const ph = v && (await phonemes(text, reading, lang));
+  if (!v) throw new Error('unspeakable');
+  if (v.engine === 'supertonic') {
+    const [model, look] = await Promise.all([supertonic(), supertonicStyle(v.names[take % v.names.length])]);
+    return speakSupertonic(ort, model, look, text, v.reads);
+  }
+  if (v.engine === 'piper') {
+    const { net, config } = await piper(v.path);
+    const ph = await espeak(text, config.espeak.voice);
+    if (!ph) throw new Error('unspeakable');
+    return speakPiper(ort, net, config, ph, take);
+  }
+  const ph = lang === 'zh' ? mandarinPhonemes(text, reading) : await espeak(text, v.espeak);
   if (!ph) throw new Error('unspeakable');
-  const [{ net, tokenizer }, styles] = await Promise.all([voice(v.model), style(v.model, v.names[take % v.names.length])]);
+  const [{ net, tokenizer }, styles] = await Promise.all([kokoro(v.model), style(v.model, v.names[take % v.names.length])]);
   const { input_ids } = tokenizer(ph, { truncation: true });
   const n = Math.min(Math.max(input_ids.dims.at(-1)! - 2, 0), 509);
   const { waveform } = await net({ input_ids, style: new Tensor('float32', styles.slice(n * 256, n * 256 + 256), [1, 256]), speed: new Tensor('float32', [1], [1]) });
-  return waveform.data as Float32Array;
+  return { data: waveform.data as Float32Array, rate: 24_000 };
 }
 
 /** Hears one word: what was written down, and whether it could be the word that was asked for. */
@@ -123,7 +163,7 @@ self.onmessage = ({ data }) => {
       const result = data.type === 'word' ? await hearWord(data.audio, data.lang, data.size, data.want, data.others)
         : data.type === 'hear' ? await hear(data.audio, data.lang, data.size)
         : data.type === 'speak' ? await speak(data.text, data.reading, data.lang, data.take)
-        : (await Promise.all([recognizer(data.size), ...(VOICES[data.lang] ? [voice(VOICES[data.lang].model)] : [])]), null);
+        : (await Promise.all([recognizer(data.size), prepareVoice(data.lang)]), null);
       self.postMessage({ id: data.id, result });
     } catch (e) {
       console.error(e);

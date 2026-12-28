@@ -3,6 +3,7 @@ import { pinyinFits } from '../shared/mandarin.ts';
 import { toSimplified } from '../shared/hanzi.ts';
 import { Db, UserError, type Row } from './db.ts';
 import { languageInfo } from './languages.ts';
+import { VOICES } from '../shared/voices.ts';
 import { keyOf, wordList, type ListWord } from './lists.ts';
 import { syncSkills } from './scheduler.ts';
 import type { Deck, Difficulty, Language, Level, Media, NewWord, Side, SideState, Stage, StageCounts, Word } from './types.ts';
@@ -61,16 +62,15 @@ export function getLanguage(db: Db, id: number): Language {
   return toLanguage(row);
 }
 
-export function addLanguage(db: Db, code: string, name: string, nativeCode: string, now = Date.now()): Language {
+export function addLanguage(db: Db, code: string, nativeCode: string, now = Date.now()): Language {
   const info = languageInfo(code);
-  const label = (info?.name ?? name).trim().slice(0, 60);
-  if (!label) throw new UserError('Type the name of the language.');
+  if (!info || !VOICES[code]) throw new UserError('Pentaglot has no voice for that language, so it cannot be learned here yet.');
   const native = languageInfo(nativeCode) ?? languageInfo('en')!;
   db.run(
     'INSERT INTO languages (code, name, native, native_code, created) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING',
-    info ? code : '', label, native.name, native.code, now,
+    code, info.name, native.name, native.code, now,
   );
-  return toLanguage(db.get('SELECT * FROM languages WHERE code = ? AND name = ?', info ? code : '', label)!);
+  return toLanguage(db.get('SELECT * FROM languages WHERE code = ? AND name = ?', code, info.name)!);
 }
 
 export function stageCounts(db: Db, langId: number): StageCounts {
