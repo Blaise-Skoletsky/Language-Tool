@@ -11,7 +11,7 @@ import { app, fakeTool } from './helpers.ts';
 
 /** Stands in for the AI and writes down what it was asked for. */
 const AI = `
-const kind = /Search the web/.test(input) ? 'web' : /separate texts|one text/.test(input) ? 'texts' : /grammar lesson/.test(input) ? 'grammar' : /listening exercise/.test(input) ? 'listening' : /example sentences/.test(input) ? 'examples' : /has just read/.test(input) ? 'questions' : 'words';
+const kind = /Search the web/.test(input) ? 'web' : /separate texts|one text/.test(input) ? 'texts' : /grammar lesson/.test(input) ? 'grammar' : /listening exercise/.test(input) ? 'listening' : /example sentences/.test(input) ? 'examples' : /has just read/.test(input) ? 'questions' : /spoken conversation/.test(input) ? 'talk' : 'words';
 const log = __dirname + '/asked.txt';
 const fs = require('fs');
 const n = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\\n').length : 0;
@@ -24,6 +24,7 @@ const reply = {
   grammar: { title: '是', compare: 'c', points: ['p'], examples: [{ text: '我是学生。', reading: 'x', translation: 't', own: 'o' }], exercises: [1, 2].map((i) => ({ kind: 'gap', prompt: '我___学生' + i, translation: 't', choices: ['是', '很'], answer: '是', why: 'w' })) },
   listening: { sentences: '一二三四五六七八九十'.split('').concat('百千万两半零'.split('')).map((c, i) => ({ text: '我有' + c + '个杯子。', reading: '', translation: 'cups ' + n + i })) },
   words: { words: [] },
+  talk: { reply: '你好！你叫什么？', reading: '', translation: 'Hello', hasMistake: false, corrected: '', note: '', usedCorrectly: [], usedWrongly: [], newWords: [] },
 }[kind];
 console.log(JSON.stringify({ type: 'result', is_error: false, structured_output: reply }));`;
 
@@ -62,16 +63,16 @@ test('a unit is always finished, and the daily limit holds back only extras', as
   await call('PUT', '/api/settings', { stockLimit: '2' });
   await call('POST', `${at}/prepare`);
   await settled(db);
-  assert.deepEqual(asked().sort(), ['grammar', 'listening', 'texts', 'texts', 'web']);
+  assert.deepEqual(asked().sort(), ['grammar', 'listening', 'talk', 'texts', 'texts', 'web']);
   const { units, preparing } = await call('GET', `${at}/ready`);
   assert.equal(preparing, false);
   assert.equal(units.length, 1);
-  assert.ok(units[0].parts.filter((p: any) => p.name !== 'Sound').every((p: any) => p.done === p.total), JSON.stringify(units));
+  assert.ok(units[0].parts.every((p: any) => p.written && !p.making), JSON.stringify(units));
   // Everything was read and heard, but the limit is used up.
   db.run('UPDATE texts SET opened = 1');
   await call('POST', `${at}/prepare`);
   await settled(db);
-  assert.equal(asked().length, 5);
+  assert.equal(asked().length, 6);
 });
 
 test('the next unit is made when three lessons are left, with its words waiting outside the cards', async () => {
@@ -84,7 +85,7 @@ test('the next unit is made when three lessons are left, with its words waiting 
   await finish(1);
   assert.equal((await call('GET', `${at}/ready`)).units.length, 1);
   assert.equal(asked().filter((k) => k === 'grammar').length, 1);
-  assert.ok(asked().slice(0, 2).includes('grammar'), 'the grammar lesson is among the first things made');
+  assert.ok(asked().slice(0, 3).includes('grammar'), 'the grammar lesson is among the first things made');
   await finish(2);
   const { units } = await call('GET', `${at}/ready`);
   assert.deepEqual(units.map((u: any) => u.unit), [1, 2]);
@@ -94,14 +95,67 @@ test('the next unit is made when three lessons are left, with its words waiting 
   assert.equal(db.get("SELECT COUNT(*) AS n FROM words WHERE kind = 'word'")!.n, 80);
 
   // Sounds are listed until they are kept.
-  const [first] = await call('GET', `${at}/ahead`);
-  assert.ok(first.word && first.reading);
+  const next = async () => (await call('GET', `${at}/ahead`)).find((s: any) => s.word);
+  const first = await next();
+  assert.ok(first.reading);
   await call('PUT', `/api/clip?lang=zh&verified=1&text=${encodeURIComponent(`${first.text} [${first.reading}]`)}`, new Uint8Array(100));
-  assert.notEqual((await call('GET', `${at}/ahead`))[0].text, first.text);
+  assert.notEqual((await next()).text, first.text);
 
   // Choosing a level brings waiting words in as known.
   await call('POST', `${at}/level`, { band: 0 });
   assert.equal(db.get('SELECT COUNT(*) AS n FROM words WHERE assumed = 1 AND prepared = 1')!.n, 0);
+});
+
+test('each stop on the path says whether it is ready, and its sounds come in the order of the path', async () => {
+  const { call, db, at } = await ready();
+  const parts = async () => Object.fromEntries((await call('GET', `${at}/ready`)).units[0].parts.map((p: any) => [p.key, p]));
+  const before = await parts();
+  assert.equal(before['lesson 1'].written, false);
+  assert.equal(before.grammar.written, false);
+  await call('POST', `${at}/prepare`);
+  await settled(db);
+  const after = await parts();
+  assert.deepEqual(Object.keys(after), ['lesson 1', 'draw', 'lesson 2', 'listen', 'lesson 3', 'grammar', 'lesson 4', 'read', 'lesson 5', 'talk']);
+  for (const key of ['lesson 1', 'listen', 'grammar', 'read', 'talk']) assert.ok(after[key].written && after[key].of > 0 && after[key].sounds < after[key].of, key);
+
+  const lesson = (await call('GET', `${at}/path`)).units[0].lessons[0].words;
+  const ahead = await call('GET', `${at}/ahead`);
+  assert.deepEqual(ahead.slice(0, 8).map((s: any) => s.text), lesson, 'the words of the first lesson are said first');
+  // One of its sounds cannot be made. The lesson does not wait for that one.
+  const own = ahead.slice(0, after['lesson 1'].of);
+  await call('POST', `${at}/silent`, { texts: [own[0].text] });
+  for (const s of own.slice(1)) await call('PUT', `/api/clip?lang=zh&verified=1&text=${encodeURIComponent(s.word ? `${s.text} [${s.reading}]` : s.text)}`, new Uint8Array(100));
+  const full = (await parts())['lesson 1'];
+  assert.equal(full.sounds, full.of);
+  assert.ok(!(await call('GET', `${at}/ahead`)).some((s: any) => own.some((o: any) => o.text === s.text)));
+});
+
+test('the first question of a conversation waits, and is used once', async () => {
+  const { call, db, at, asked } = await ready();
+  await call('POST', `${at}/prepare`);
+  await settled(db);
+  const { title } = (await call('GET', `${at}/path`)).units[0];
+  assert.deepEqual(await call('GET', `${at}/chats`), [], 'it is not listed before it is opened');
+  const n = asked().length;
+  const chat = await call('POST', `${at}/chats`, { topic: title });
+  assert.equal(chat.turns.length, 1);
+  assert.equal(asked().length, n, 'no wait for the AI');
+  assert.equal((await call('GET', `${at}/chats`)).length, 1);
+  assert.notEqual((await call('POST', `${at}/chats`, { topic: title })).id, chat.id);
+  assert.equal(asked().length, n + 1);
+});
+
+test('after a level test the listening of the unit is still written', async () => {
+  const { call, db, at, asked } = await ready('fr');
+  await call('POST', `${at}/level`, { band: 2 });
+  await settled(db);
+  assert.ok(asked().includes('listening'), asked().join());
+});
+
+test('the roadmap says why nothing is being made', async () => {
+  const { call, at } = await ready();
+  await call('PUT', '/api/settings', { stockLimit: '0' });
+  assert.match((await call('GET', `${at}/ready`)).problem, /turned off/);
 });
 
 test('a level or a language change starts on its unit at once, grammar first', async () => {
@@ -110,7 +164,7 @@ test('a level or a language change starts on its unit at once, grammar first', a
   await settled(db);
   const { current, units } = await call('GET', `${at}/path`);
   assert.ok(current > 1);
-  assert.ok(asked().slice(0, 2).includes('grammar'));
+  assert.ok(asked().slice(0, 3).includes('grammar'));
   // Every unit on the path whose grammar can be opened has it.
   const kept = db.all('SELECT unit FROM grammar').map((r) => r.unit);
   for (const u of units) if (u.steps.some((s: any) => s.kind === 'grammar' && s.state === 'open')) assert.ok(kept.includes(u.number), `unit ${u.number}`);

@@ -11,7 +11,7 @@ You need Windows 10 or 11, about 2 GB of free space and a microphone.
 1. Download `Pentaglot-Setup` from the [newest release](../../releases/latest) and open it. It needs no administrator rights.
 2. Windows may say **Windows protected your PC**, because the installer isn't signed yet. Choose **More info**, then **Run anyway**. If Smart App Control is on, Windows 11 can block the app with no such choice.
 3. Pick a language. The app then offers to install [Claude Code](https://code.claude.com/docs/en/setup) or [Codex](https://developers.openai.com/codex/cli) and to open its sign-in. Either one needs your own paid plan. The app never asks for an API key. You can skip this and do it later in Settings.
-4. Let it download its speech tools (about 350 MB, once).
+4. Let it download its speech tools (once, 300 to 650 MB depending on the language).
 
 The first lessons, flashcards, Anki decks, drawing and the Chinese dictionary work without any AI.
 
@@ -44,13 +44,21 @@ To remove the app, use **Installed apps** in Windows. Your words stay in `%APPDA
 
 ## How it uses your subscription
 
-The app makes the whole unit you are on ready in the background: its words with examples, the grammar lesson, listening sentences, texts with questions, writing questions and all their sounds. When you have two lessons left, it makes the next unit too. Everything is saved, so nothing is made twice, and the lesson path shows how far it has got. A unit takes about 5 to 8 AI requests, once. Extras between units stop at 10 requests a day. You can change this or turn it off in Settings.
+The app makes the whole unit you are on ready in the background: its words with examples, the grammar lesson, listening sentences, texts with questions, the start of a conversation, writing questions and all their sounds. When you have three lessons left, it makes the next unit too. Everything is saved, so nothing is made twice. Each stop on the lesson path has a mark that says whether it is ready to open. A unit takes about 6 to 9 AI requests, once. Extras between units stop at 10 requests a day. You can change this or turn it off in Settings.
 
 It uses the newest Sonnet with Claude Code and the newest Sol with Codex, unless you name another model in Settings. To keep the wait short, your answers are checked at low effort, and Codex uses the newest Luna for it.
 
 ## Pronunciation
 
 The app uses recordings of real people where it can find them. Otherwise a computer voice speaks, the app checks the result by listening to it, and it tells you when that check failed. For Chinese, the voice gets its tones from a pinyin dictionary and the check compares tones too. Speech recognition runs on your computer, and your voice is never sent anywhere.
+
+58 languages have a computer voice. All of them run on your computer, and each is downloaded the first time it is needed:
+
+- Kokoro speaks Chinese, English, French, Hindi, Italian, Portuguese and Spanish.
+- Supertonic 3 speaks 26 more, among them Arabic, German, Greek, Japanese, Korean, Polish, Russian, Turkish and Vietnamese. One download of about 400 MB serves them all.
+- Piper speaks another 25, among them Bengali, Catalan, Norwegian, Persian, Serbian, Swahili, Tamil and Urdu, with about 65 MB each (Kazakh is 128 MB).
+
+These are the languages you can learn. Others, such as Hebrew and Thai, are left out because there is no good free voice for them. Speech recognition knows some languages poorly, such as Georgian and Luxembourgish, so there the app often says that it could not confirm the voice.
 
 Speech recognition can't judge an accent finely. It tells you whether a listener would have understood the right word.
 
@@ -80,7 +88,7 @@ npm run check:media          # looks for real recordings and photos online
 npm run package    # makes the Windows installer in release/
 ```
 
-To release a version, raise `version` in `package.json`, merge it, and push a tag with the same number, such as `v0.6.0`. That builds the installer, tests installing, updating and removing it, and adds it to Releases. Installed apps then update to it.
+To release a version, raise `version` in `package.json`, merge it, and push a tag with the same number, such as `v0.7.0`. That builds the installer, tests installing, updating and removing it, and adds it to Releases. Installed apps then update to it.
 
 | Folder | What is in it |
 | --- | --- |

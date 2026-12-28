@@ -71,6 +71,7 @@ export async function writeTexts(db: Db, langId: number, topic: string, length: 
   const targets = soon.length ? soon.slice(0, 40) : [...sampleWords(db, langId, 'learning', 12, 'w.last_review'), ...sampleWords(db, langId, 'unknown', 5, 'w.id')].map((r) => String(r.term));
   const had = db.all('SELECT title FROM texts WHERE lang_id = ? ORDER BY id DESC LIMIT 25', langId).map((r) => r.title);
   const { texts } = await ask<{ texts: Draft[] }>(db, {
+    long: count > 1,
     schema: obj({
       texts: list(obj({
         title: str(`Title in ${lang.name}`),

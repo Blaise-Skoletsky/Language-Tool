@@ -10,7 +10,7 @@ import { mismatch, type Schema } from './schema.ts';
 // All AI work goes through the Claude Code and Codex programs that are already
 // installed and signed in on this computer. The app never sees a login token.
 
-const NAMES: Record<Provider, string> = { claude: 'Claude Code', codex: 'Codex' };
+export const NAMES: Record<Provider, string> = { claude: 'Claude Code', codex: 'Codex' };
 const SYSTEM = 'You are the language tutor inside a vocabulary app. Follow the message exactly and reply only in the requested format.';
 
 export function currentProvider(db: Db): Provider {
@@ -183,6 +183,8 @@ export interface Ask {
   web?: boolean;
   /** Use less thinking, for replies in a live conversation. */
   quick?: boolean;
+  /** Several texts at once take longer to write than anything else. */
+  long?: boolean;
   /** Says whether an answer is right, while the learner waits. Uses the fastest model, and the answer as soon as it is there. */
   check?: boolean;
 }
@@ -251,7 +253,7 @@ async function askModel<T>(db: Db, provider: Provider, path: string, model: stri
   const parent = join(db.dir, 'ai');
   mkdirSync(parent, { recursive: true });
   const cwd = mkdtempSync(join(parent, 'job-'));
-  const job: Job = { cwd, ms: req.web ? 300_000 : 180_000, closed: Promise.resolve() };
+  const job: Job = { cwd, ms: req.long ? 480_000 : req.web ? 300_000 : 180_000, closed: Promise.resolve() };
   try {
     const value = provider === 'claude' ? await askClaude(path, job, model, req) : await askCodex(path, job, model, req);
     const bad = mismatch(value, req.schema);

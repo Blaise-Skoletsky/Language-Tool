@@ -20,14 +20,15 @@ import { tokenize, WordIndex } from './text.ts';
 import { LANGUAGES } from './languages.ts';
 import { setDataRoot, listFor, wordList } from './lists.ts';
 import { checkMeaning, checkSentence, checkTyped, checkWord } from './match.ts';
+import { PIPER, SUPERTONIC, VOICES } from '../shared/voices.ts';
 import { attachPicture, ensureAudio, fetchPicture, findRecording, mediaPath, queueMedia, retryMedia, saveMedia, searchPictures, setPicture } from './media.ts';
 import { setAlikeRoot } from './options.ts';
 import { expectMeaning, expectWord } from './expect.ts';
 import { gradeWriting, levelFrom, odds, placementNext } from './placement.ts';
 import { deleteLink, findTexts, finishText, getText, listLinks, listTexts, lookUp, openText, pasteText, writeQuestions, writeText } from './reading.ts';
-import { budget, preparing, soundsAhead, topUp, unitsReady } from './stock.ts';
+import { budget, noSound, preparing, soundsAhead, topUp, unitsReady } from './stock.ts';
 import { nextCard, review, start, stats, syncSkills, undo } from './scheduler.ts';
-import { chatReply, chatTurns, judge, listChats, startChat } from './tutor.ts';
+import { chatReply, chatTurns, judge, listChats, openChat, takeChat } from './tutor.ts';
 import type { Side, TestAnswer } from './types.ts';
 import * as words from './words.ts';
 
@@ -64,7 +65,7 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string; 
   const routes: Record<string, Route> = {
     'GET /api/state': () => ({
       languages: words.listLanguages(db),
-      catalog: LANGUAGES,
+      catalog: LANGUAGES.map((l) => ({ ...l, voice: !!VOICES[l.code] })),
       settings: Object.fromEntries(SETTINGS.map((k) => [k, db.setting(k)])),
       provider: currentProvider(db),
       budget: budget(db),
@@ -89,7 +90,7 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string; 
     'POST /api/folder': ({ body }) => (opts.desktop?.openFolder(body.which === 'logs' ? 'logs' : 'data'), {}),
 
     'POST /api/languages': ({ body }) => {
-      const lang = words.addLanguage(db, String(body.code ?? ''), String(body.name ?? ''), String(body.nativeCode ?? 'en'));
+      const lang = words.addLanguage(db, String(body.code ?? ''), String(body.nativeCode ?? 'en'));
       db.setSetting('language', String(lang.id));
       return lang;
     },
@@ -324,6 +325,7 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string; 
     },
     'POST /api/languages/:id/heard': ({ id, body }) => (markHeard(db, (body.ids as unknown[]).map(Number)), topUp(db, opts.root, id), {}),
     'GET /api/languages/:id/ahead': ({ id }) => soundsAhead(db, id),
+    'POST /api/languages/:id/silent': ({ id, body }) => (noSound(db, words.getLanguage(db, id), (body.texts as unknown[]).map(String)), {}),
     'GET /api/languages/:id/ready': ({ id }) => unitsReady(db, id),
     'POST /api/languages/:id/pay': ({ id, body }) => ({ coins: body.reason === 'listen' ? pay(db, id, 'listen') : 0 }),
     'GET /api/shop': () => ({ items: SHOP, ...wallet(db) }),
@@ -349,15 +351,10 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string; 
     },
 
     'GET /api/languages/:id/chats': ({ id }) => listChats(db, id),
-    'POST /api/languages/:id/chats': async ({ id, body }) => {
+    'POST /api/languages/:id/chats': ({ id, body }) => {
       words.getLanguage(db, id);
-      const chat = startChat(db, id, String(body.topic ?? ''));
-      try {
-        return { id: chat, turns: await chatReply(db, chat, '', false) };
-      } catch (e) {
-        db.run('DELETE FROM chats WHERE id = ?', chat);
-        throw e;
-      }
+      const topic = String(body.topic ?? '');
+      return takeChat(db, id, topic) ?? openChat(db, id, topic);
     },
     'GET /api/chats/:id': ({ id }) => ({ id, turns: chatTurns(db, id) }),
     'POST /api/chats/:id': async ({ id, body }) => {
@@ -487,13 +484,16 @@ function file(dir: string, pathname: string): Response {
   return new Response(readFileSync(path) as BodyInit, { headers: { 'Content-Type': TYPES[extname(path)] ?? 'application/octet-stream' } });
 }
 
+/** The only files that may be downloaded: speech recognition and the computer voices (see src/shared/voices.ts). */
+const MODEL = new RegExp(`^(onnx-community/(whisper-(base|small)|Kokoro-82M-v1\\.0-ONNX|Kokoro-82M-v1\\.1-zh-ONNX)/resolve/main|${PIPER}|${SUPERTONIC})/[\\w./-]+$`);
+
 /**
  * Serves the speech models from disk and downloads each file from
  * Hugging Face the first time, so speech works offline afterwards.
  */
 async function model(dir: string, name: string): Promise<Response> {
-  if (!/^onnx-community\/(whisper-(base|small)|Kokoro-82M-v1\.0-ONNX|Kokoro-82M-v1\.1-zh-ONNX)\/resolve\/main\/[\w./-]+$/.test(name) || name.includes('..')) return new Response('Not found', { status: 404 });
-  const path = join(dir, name.replace('/resolve/main', ''));
+  if (!MODEL.test(name) || name.includes('..')) return new Response('Not found', { status: 404 });
+  const path = join(dir, name.replace(/\/resolve\/\w+/, ''));
   if (existsSync(path)) {
     return new Response(Readable.toWeb(createReadStream(path)) as unknown as BodyInit, { headers: { 'Content-Length': String(statSync(path).size) } });
   }

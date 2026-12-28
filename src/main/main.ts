@@ -75,7 +75,11 @@ function openWindow(root: string): BrowserWindow {
   const window = new BrowserWindow({
     width: Math.min(1280, width), height: Math.min(860, height), minWidth: Math.min(760, width), minHeight: Math.min(600, height),
     backgroundColor: '#1b1a19', title: 'Pentaglot', show: false, icon: join(root, 'dist', 'ui', 'icon.png'),
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
+    webPreferences: {
+      contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false,
+      // Sounds are made in the page. Without this Windows slows them to one a minute while the app is behind another window.
+      backgroundThrottling: false,
+    },
   });
   const page = window.webContents;
   window.once('ready-to-show', () => window.show());

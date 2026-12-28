@@ -125,6 +125,8 @@ CREATE TABLE IF NOT EXISTS links (
 /** Columns that came after the first version, for word bases made before them. */
 const ADDED: [string, string, string][] = [
   ['languages', 'script', "TEXT NOT NULL DEFAULT 'simplified'"],
+  // 1 while a conversation the app opened ahead of time waits for the learner.
+  ['chats', 'waiting', 'INTEGER NOT NULL DEFAULT 0'],
   ['texts', 'url', "TEXT NOT NULL DEFAULT ''"],
   ['texts', 'opened', 'INTEGER NOT NULL DEFAULT 0'],
   ['words', 'heard', 'INTEGER NOT NULL DEFAULT 0'],
