@@ -6,17 +6,24 @@ import ortModule from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url';
 import ortWasm from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url';
 import { mandarinPhonemes } from '../shared/mandarin.ts';
 import { PIPER, SUPERTONIC, speakPiper, speakSupertonic, VOICES, type PiperConfig, type Spoken, type Supertonic, type SupertonicStyle } from '../shared/voices.ts';
-import { fits, listen, framed } from './fits.ts';
+import { anyLength } from '../shared/whisper.ts';
+import { fits, framed, listen, ready } from './fits.ts';
 
-// Speech recognition and the computer voice both run here, on this computer.
+// Speech recognition and the computer voice run here, on this computer. The app
+// starts this twice, so that making a sound never holds up hearing the learner.
 // The models come through the app, which keeps them on disk.
 env.allowLocalModels = false;
 env.useBrowserCache = false;
 // The library skips files whose address is not http, so it is given one and each request is sent to the app instead.
 const HOST = 'https://models.invalid/';
 const MODELS = `${self.location.origin}/api/models/`;
+const ENCODER = /whisper.*encoder_model.*\.onnx$/;
 env.remoteHost = HOST;
-env.fetch = (url: string | URL | Request, init?: RequestInit) => fetch(String(url).replace(HOST, MODELS), init);
+env.fetch = async (url: string | URL | Request, init?: RequestInit) => {
+  if (!ENCODER.test(String(url))) return fetch(String(url).replace(HOST, MODELS), init);
+  const model = anyLength(new Uint8Array(await (await download(String(url).replace(HOST, ''))).arrayBuffer()));
+  return new Response(model, { headers: { 'Content-Length': String(model.length) } });
+};
 const wasm = env.backends.onnx!.wasm!;
 wasm.wasmPaths = { mjs: new URL(ortModule, self.location.origin).href, wasm: new URL(ortWasm, self.location.origin).href };
 wasm.numThreads = self.crossOriginIsolated ? Math.max(1, Math.min(8, navigator.hardwareConcurrency - 1)) : 1;
@@ -33,7 +40,8 @@ function keep<T>(key: string, make: () => Promise<T>): Promise<T> {
 
 const sizes = new Map<string, { loaded: number; total: number }>();
 function progress(e: any) {
-  if (e.status !== 'progress' || !e.total) return;
+  // The encoder is counted while it downloads, not again when the library gets it.
+  if (e.status !== 'progress' || !e.total || (e.file && ENCODER.test(`${e.name}/${e.file}`))) return;
   sizes.set(`${e.name}/${e.file}`, { loaded: e.loaded, total: e.total });
   const all = [...sizes.values()];
   self.postMessage({ progress: { loaded: all.reduce((n, s) => n + s.loaded, 0), total: all.reduce((n, s) => n + s.total, 0) } });
@@ -132,15 +140,16 @@ async function speak(text: string, reading: string, lang: string, take: number):
   return { data: waveform.data as Float32Array, rate: 24_000 };
 }
 
-/** Hears one word: what was written down, and whether it could be the word that was asked for. */
-async function hearWord(audio: Float32Array, lang: string, size: string, want: string[], others: string[]): Promise<{ text: string; fits: boolean }> {
+/** Whether a recording could be one of the wanted words. */
+async function hearWord(audio: Float32Array, lang: string, size: string, want: string[], others: string[]): Promise<boolean> {
   const run: any = await recognizer(size);
-  const heard = await listen(run, framed(audio));
-  const right = want.length > 0 && others.length >= 6 && (await fits(run, heard.part, lang, want, others));
-  // What it sounds like is only worth the time when it does not fit.
-  if (right) return { text: want[0], fits: true };
-  const out = await run.model.generate({ input_features: heard.features, encoder_outputs: heard.whole, language: lang, task: 'transcribe', max_new_tokens: 40 });
-  return { text: spoken(run.tokenizer.batch_decode(out, { skip_special_tokens: true })[0]), fits: false };
+  return fits(run, (await listen(run, framed(audio))).part, lang, want, others);
+}
+
+/** Loads the recognition and does the part of a word's check that doesn't need the recording. */
+async function getReady(lang: string, size: string, words: string[]): Promise<null> {
+  await ready(await recognizer(size), lang, words);
+  return null;
 }
 
 /** On silence the model tends to write stock phrases from video subtitles. */
@@ -149,10 +158,19 @@ function spoken(text: unknown): string {
   return /^[[(♪]|字幕|sous-titr|thanks for watching|amara\.org/i.test(s) ? '' : s;
 }
 
-async function hear(audio: Float32Array, lang: string, size: string): Promise<string> {
-  const run = await recognizer(size);
-  const out: any = await run(audio, { language: lang, task: 'transcribe', max_new_tokens: 120 } as any);
-  return spoken(out.text);
+// Writing something down goes wrong when the recording ends right after the words: the last of them is
+// repeated many times. Some seconds of quiet prevent it, and take far less time than filling up all thirty.
+const ROOM = { word: 6, text: 10 };
+
+async function hear(audio: Float32Array, lang: string, size: string, room: keyof typeof ROOM): Promise<string> {
+  const run: any = await recognizer(size);
+  const write = async (seconds: number) => {
+    const { features, whole } = await listen(run, audio, seconds);
+    const out = await run.model.generate({ input_features: features, encoder_outputs: whole, language: lang, task: 'transcribe', max_new_tokens: 120 });
+    return spoken(run.tokenizer.batch_decode(out, { skip_special_tokens: true })[0]);
+  };
+  const text = await write(audio.length / 16_000 + ROOM[room]);
+  return /(.{1,30}?)\1{4}/u.test(text) ? write(30) : text;
 }
 
 // One job at a time: two at once would fight over the same processor threads.
@@ -161,9 +179,11 @@ self.onmessage = ({ data }) => {
   line = line.then(async () => {
     try {
       const result = data.type === 'word' ? await hearWord(data.audio, data.lang, data.size, data.want, data.others)
-        : data.type === 'hear' ? await hear(data.audio, data.lang, data.size)
+        : data.type === 'ready' ? await getReady(data.lang, data.size, data.words)
+        : data.type === 'hear' ? await hear(data.audio, data.lang, data.size, data.room)
         : data.type === 'speak' ? await speak(data.text, data.reading, data.lang, data.take)
-        : (await Promise.all([recognizer(data.size), prepareVoice(data.lang)]), null);
+        : data.type === 'voice' ? await prepareVoice(data.lang)
+        : (await recognizer(data.size), null);
       self.postMessage({ id: data.id, result });
     } catch (e) {
       console.error(e);
