@@ -1,6 +1,7 @@
 import { DatabaseSync, type SQLInputValue, type StatementSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { keepCopy } from './backup.ts';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -99,6 +100,12 @@ CREATE TABLE IF NOT EXISTS drawings (
   last INTEGER NOT NULL, best INTEGER NOT NULL, times INTEGER NOT NULL, days INTEGER NOT NULL, due INTEGER NOT NULL,
   PRIMARY KEY (lang_id, char)
 );
+-- Pairs of words that the learner took for each other, the lower id first. due is 0 while it may have been a guess.
+CREATE TABLE IF NOT EXISTS mixups (
+  a INTEGER NOT NULL REFERENCES words(id) ON DELETE CASCADE, b INTEGER NOT NULL REFERENCES words(id) ON DELETE CASCADE,
+  times INTEGER NOT NULL, clean INTEGER NOT NULL DEFAULT 0, due INTEGER NOT NULL, PRIMARY KEY (a, b)
+);
+CREATE INDEX IF NOT EXISTS mixups_b ON mixups (b);
 -- What was made for each unit of the path, so that nothing is asked for twice.
 CREATE TABLE IF NOT EXISTS unit_stock (
   lang_id INTEGER NOT NULL REFERENCES languages(id) ON DELETE CASCADE, unit INTEGER NOT NULL, kind TEXT NOT NULL,
@@ -153,11 +160,17 @@ export class Db {
     this.dir = dir;
     mkdirSync(join(dir, 'media'), { recursive: true });
     this.sql = new DatabaseSync(join(dir, 'words.db'));
-    this.sql.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
-    this.sql.exec(SCHEMA);
-    for (const [table, column, type] of ADDED) {
-      const has = this.sql.prepare(`SELECT 1 FROM pragma_table_info('${table}') WHERE name = '${column}'`).get();
-      if (!has) this.sql.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+    try {
+      this.sql.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+      keepCopy(dir, this.sql); // Before a new version changes the tables.
+      this.sql.exec(SCHEMA);
+      for (const [table, column, type] of ADDED) {
+        const has = this.sql.prepare(`SELECT 1 FROM pragma_table_info('${table}') WHERE name = '${column}'`).get();
+        if (!has) this.sql.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+      }
+    } catch (e) {
+      this.close(); // Windows can't move a file that is still open.
+      throw e;
     }
   }
 

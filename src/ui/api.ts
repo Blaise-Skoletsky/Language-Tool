@@ -46,4 +46,6 @@ export interface Home {
   labels: Labels;
   /** Enough words are started to write with. */
   writing: boolean;
+  /** Pairs of words that the learner mixes up and that wait for a round. */
+  mixups: { count: number; pairs: [string, string][] };
 }

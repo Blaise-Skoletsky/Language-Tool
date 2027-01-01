@@ -39,6 +39,7 @@ Next time, open it from the Start menu, like any other app.
 - **Decks from a request.** "All HSK 1 words", "sentences from the 1,000 most common words", or anything you can describe.
 - **Answers that keep up with you.** The better you know a word, the closer the wrong choices get: today, tomorrow and last week for "yesterday".
 - **"I know this word."** Stops the questions about a word, unless you keep missing it.
+- **Words you mix up.** The app remembers which words you take for each other, such as 买 and 卖 or *dessus* and *dessous*, and drills them side by side until you can tell them apart.
 
 **Lessons**
 
@@ -51,7 +52,7 @@ Next time, open it from the Start menu, like any other app.
 - **Talk.** Hold a conversation by voice, on a subject you pick, and see your mistakes corrected.
 - **Listen and read.** Sentences and texts made from your words plus a few new ones, and real pages from the web. Click any word for its meaning. Read-aloud runs from 0.5x to 2x.
 - **Write.** Answer questions in the language and get them back corrected. For Chinese, pinyin without tones is fine.
-- **Draw.** Watch the strokes of a Chinese character, trace it, then draw it from memory.
+- **Draw.** Watch the strokes of a Chinese word, trace them, then draw the word from memory. Whole sentences join in as you improve.
 
 **And**
 

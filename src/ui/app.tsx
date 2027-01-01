@@ -4,6 +4,7 @@ import type { StepKind } from '../core/lessons.ts';
 import type { DictEntry, Language, StudyCard } from '../core/types.ts';
 import { get, post, put, type AppState, type Home } from './api.ts';
 import { Context, type AppContext, type Focus, type Page } from './context.ts';
+import { UpdateReady } from './about.tsx';
 import { LanguageSwitch, T } from './label.tsx';
 import { Icon, type IconName } from './icons.tsx';
 import { Burst, Waiting } from './parts.tsx';
@@ -14,6 +15,7 @@ import { Draw } from './pages/draw.tsx';
 import { Grammar } from './pages/grammar.tsx';
 import { Checkpoint, Lesson } from './pages/lesson.tsx';
 import { Listen } from './pages/listen.tsx';
+import { Lookalikes } from './pages/lookalikes.tsx';
 import { Read } from './pages/read.tsx';
 import { Settings, Shop } from './pages/settings.tsx';
 import { Placement } from './pages/placement.tsx';
@@ -230,6 +232,7 @@ export function App() {
                   <button onClick={() => setShop(true)} title="Spend coins"><span className="coin" />{home.wallet.coins}</button>
                 </div>
               )}
+              <UpdateReady />
               <LanguageSwitch />
               <NavButton item={['dictionary', 'Dictionary', 'dictionary']} page={shown} go={go} />
               <NavButton item={['settings', 'Settings', 'settings']} page={shown} go={go} />
@@ -244,6 +247,7 @@ export function App() {
       {focus?.kind === 'cards' && <Study key={`cards-${focus.deck}`} deck={focus.deck} daily={focus.daily} />}
       {focus?.kind === 'lesson' && <Lesson key={focus.number} number={focus.number} />}
       {focus?.kind === 'checkpoint' && <Checkpoint key={focus.number} number={focus.number} />}
+      {focus?.kind === 'lookalikes' && <Lookalikes />}
       {focus?.kind === 'grammar' && <Grammar key={focus.unit} unit={focus.unit} />}
       {focus?.kind === 'placement' && <Placement />}
       {looked && <Entry entry={looked} onClose={() => setLooked(null)} />}

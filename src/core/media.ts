@@ -1,3 +1,4 @@
+import { AGENT } from './agent.ts';
 import { createHash } from 'node:crypto';
 import { existsSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
@@ -14,7 +15,6 @@ const SOUND: Record<string, string> = {
 };
 const IMAGE: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif', '.webp': 'image/webp' };
 const MAX_BYTES = 4_000_000;
-const AGENT = 'LanguageTool/0.1 (personal vocabulary app)';
 
 interface Credit {
   kind: 'person' | 'deck' | 'own';
