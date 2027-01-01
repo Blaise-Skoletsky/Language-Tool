@@ -26,6 +26,7 @@ import { expectMeaning, expectWord } from './expect.ts';
 import { gradeWriting, levelFrom, odds, placementNext } from './placement.ts';
 import { deleteLink, findTexts, finishText, getText, listLinks, listTexts, lookUp, openText, pasteText, writeQuestions, writeText } from './reading.ts';
 import { budget, noSound, preparing, soundsAhead, topUp, unitsReady } from './stock.ts';
+import { aboutOther, finishLookalikes, lookalikes, mixedUp, mixedUpWith, notMixedUp, waitingPairs, wordSaid } from './mixups.ts';
 import { nextCard, review, start, stats, syncSkills, undo } from './scheduler.ts';
 import { chatReply, chatTurns, judge, listChats, openChat, takeChat } from './tutor.ts';
 import type { Side, TestAnswer } from './types.ts';
@@ -122,7 +123,7 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
     'GET /api/languages/:id/home': ({ id }) => ({
       counts: words.stageCounts(db, id), decks: words.listDecks(db, id), stats: stats(db, id), level: words.currentLevel(db, words.getLanguage(db, id)),
       wallet: wallet(db), streak: streak(db), levelUp: noteLevel(db, id),
-      jobs: listJobs(db, id), hasLists: !!wordList(words.getLanguage(db, id).code), labels: labelsFor(db, opts.root, id), writing: writingOpen(db, id),
+      jobs: listJobs(db, id), hasLists: !!wordList(words.getLanguage(db, id).code), labels: labelsFor(db, opts.root, id), writing: writingOpen(db, id), mixups: waitingPairs(db, id),
     }),
     'GET /api/languages/:id/jobs': ({ id }) => listJobs(db, id),
     'DELETE /api/jobs/:id': ({ id }) => (stopJob(db, id), {}),
@@ -199,9 +200,13 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
       const lang = words.getLanguage(db, w.langId);
       // The recording fits the word better than others. Recognition alone mishears about half of all single words.
       if (body.fits && w.kind === 'word') return { verdict: 'correct', heard: body.side === 'meaning' ? w.meaning : w.term, note: '' };
-      if (body.typed && body.side !== 'meaning') return checkTyped(heard, w.term, w.reading, lang.code, w.kind === 'sentence');
-      if (body.side === 'meaning') return w.kind === 'sentence' ? checkSentence(heard, w.meaning, lang.nativeCode) : checkMeaning(heard, w.meaning);
-      return w.kind === 'sentence' ? checkSentence(heard, w.term, lang.code) : checkWord(heard, w.term, w.reading, lang.code);
+      const meant = body.side === 'meaning';
+      const out = body.typed && !meant ? checkTyped(heard, w.term, w.reading, lang.code, w.kind === 'sentence')
+        : meant ? (w.kind === 'sentence' ? checkSentence(heard, w.meaning, lang.nativeCode) : checkMeaning(heard, w.meaning))
+        : w.kind === 'sentence' ? checkSentence(heard, w.term, lang.code) : checkWord(heard, w.term, w.reading, lang.code);
+      if (out.verdict === 'correct' || (!meant && !body.typed)) return out;
+      const other = wordSaid(db, w, heard, meant ? 'meaning' : 'word');
+      return other && mixedUp(db, id, other.id) ? { ...out, note: aboutOther(lang, other), other: other.id } : out;
     },
     'GET /api/words/:id/expect': ({ id, query }) => {
       const w = words.getWord(db, id);
@@ -214,6 +219,10 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
       const { code } = words.getLanguage(db, id);
       return body.fits ? { verdict: 'correct', heard: String(body.term), note: '' } : checkWord(String(body.heard ?? ''), String(body.term), String(body.reading ?? ''), code);
     },
+    // A wrong pick in a lesson names the other word. `undo` takes back what a check noted.
+    'POST /api/words/:id/mixup': ({ id, body }) => (body.undo ? notMixedUp(db, id, Number(body.undo)) : mixedUpWith(db, id, String(body.term ?? '')), {}),
+    'GET /api/languages/:id/lookalikes': ({ id, query }) => lookalikes(db, id, Math.max(1, Math.min(5, Number(query.get('limit')) || 3))),
+    'POST /api/languages/:id/lookalikes': ({ id, body }) => finishLookalikes(db, id, body.results),
     'POST /api/words/:id/judge': ({ id, body }) => judge(db, id, body.side === 'meaning' ? 'meaning' : 'word', String(body.heard ?? '')),
     'POST /api/words/:id/review': ({ id, body }) => {
       const word = review(db, id, side(body.side), body.rating);

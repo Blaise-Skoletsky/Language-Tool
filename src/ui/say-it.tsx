@@ -32,9 +32,12 @@ export function SayIt({ word, parts, said, onSaid, control }: {
     chime(a.verdict === 'correct' ? 'right' : 'wrong');
     onSaid(part, { ...a, typed: keys, passed: a.verdict === 'correct' });
   }
+  /** The answer was right after all, so it was no mix-up. */
+  const overrule = (part: Part) => said[part]?.other && post(`/words/${word.id}/mixup`, { undo: said[part]!.other }).catch(() => {});
   async function judge(part: Part) {
     setJudging(part);
     const j = await run(() => post<{ correct: boolean; note: string }>(`/words/${word.id}/judge`, { side: part, heard: said[part]!.heard }));
+    if (j?.correct) overrule(part);
     if (j) onSaid(part, { ...said[part]!, verdict: j.correct ? 'correct' : 'wrong', note: j.note, passed: j.correct });
     setJudging(null);
   }
@@ -57,7 +60,7 @@ export function SayIt({ word, parts, said, onSaid, control }: {
               {a && !a.passed && (
                 <div className="row" style={{ gap: 14 }}>
                   <button className="btn bare" onClick={() => judge(part)} disabled={judging === part}>{judging === part ? 'Checking' : 'Ask AI'}</button>
-                  <button className="btn bare" onClick={() => onSaid(part, { ...a, passed: true, note: 'You marked this as right.' })}><T>I was right</T></button>
+                  <button className="btn bare" onClick={() => (overrule(part), onSaid(part, { ...a, passed: true, note: 'You marked this as right.' }))}><T>I was right</T></button>
                 </div>
               )}
             </div>

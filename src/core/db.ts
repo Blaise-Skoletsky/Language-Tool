@@ -99,6 +99,12 @@ CREATE TABLE IF NOT EXISTS drawings (
   last INTEGER NOT NULL, best INTEGER NOT NULL, times INTEGER NOT NULL, days INTEGER NOT NULL, due INTEGER NOT NULL,
   PRIMARY KEY (lang_id, char)
 );
+-- Pairs of words that the learner took for each other, the lower id first. due is 0 while it may have been a guess.
+CREATE TABLE IF NOT EXISTS mixups (
+  a INTEGER NOT NULL REFERENCES words(id) ON DELETE CASCADE, b INTEGER NOT NULL REFERENCES words(id) ON DELETE CASCADE,
+  times INTEGER NOT NULL, clean INTEGER NOT NULL DEFAULT 0, due INTEGER NOT NULL, PRIMARY KEY (a, b)
+);
+CREATE INDEX IF NOT EXISTS mixups_b ON mixups (b);
 -- What was made for each unit of the path, so that nothing is asked for twice.
 CREATE TABLE IF NOT EXISTS unit_stock (
   lang_id INTEGER NOT NULL REFERENCES languages(id) ON DELETE CASCADE, unit INTEGER NOT NULL, kind TEXT NOT NULL,

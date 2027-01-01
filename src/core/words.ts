@@ -230,6 +230,7 @@ export function restart(db: Db, langId: number): void {
     db.run('DELETE FROM words WHERE lang_id = ? AND assumed = 1 AND id NOT IN (SELECT word_id FROM deck_words)', langId);
     for (const w of db.all('SELECT id FROM words WHERE lang_id = ?', langId)) assume(db, w.id, false);
     db.run('DELETE FROM reviews WHERE word_id IN (SELECT id FROM words WHERE lang_id = ?)', langId);
+    db.run('DELETE FROM mixups WHERE a IN (SELECT id FROM words WHERE lang_id = ?)', langId);
     for (const table of ['checkpoints', 'chats', 'texts', 'links', 'steps', 'drawings', 'writings', 'unit_stock']) db.run(`DELETE FROM ${table} WHERE lang_id = ?`, langId);
     // Sentences the app wrote for listening fitted the old level.
     db.run("DELETE FROM words WHERE lang_id = ? AND kind = 'sentence' AND suspended = 1 AND id NOT IN (SELECT word_id FROM deck_words)", langId);
