@@ -19,6 +19,7 @@
     "test:app": "node scripts/smoke.mjs",
     "check:ai": "node scripts/check.mjs ai",
     "check:answers": "node scripts/check.mjs answers",
+    "check:speech": "node scripts/check-speech.mjs",
     "check:media": "node scripts/check.mjs media",
     "downloads": "node scripts/downloads.mjs",
     "package": "npm run build && electron-builder --win nsis --publish never"
