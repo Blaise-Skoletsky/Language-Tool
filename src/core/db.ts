@@ -1,6 +1,7 @@
 import { DatabaseSync, type SQLInputValue, type StatementSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { keepCopy } from './backup.ts';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -159,11 +160,17 @@ export class Db {
     this.dir = dir;
     mkdirSync(join(dir, 'media'), { recursive: true });
     this.sql = new DatabaseSync(join(dir, 'words.db'));
-    this.sql.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
-    this.sql.exec(SCHEMA);
-    for (const [table, column, type] of ADDED) {
-      const has = this.sql.prepare(`SELECT 1 FROM pragma_table_info('${table}') WHERE name = '${column}'`).get();
-      if (!has) this.sql.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+    try {
+      this.sql.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+      keepCopy(dir, this.sql); // Before a new version changes the tables.
+      this.sql.exec(SCHEMA);
+      for (const [table, column, type] of ADDED) {
+        const has = this.sql.prepare(`SELECT 1 FROM pragma_table_info('${table}') WHERE name = '${column}'`).get();
+        if (!has) this.sql.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+      }
+    } catch (e) {
+      this.close(); // Windows can't move a file that is still open.
+      throw e;
     }
   }
 

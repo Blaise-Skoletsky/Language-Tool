@@ -1,3 +1,4 @@
+import { AGENT } from './agent.ts';
 import { readFileSync } from 'node:fs';
 import { convert } from '../shared/pinyin.ts';
 import { join } from 'node:path';
@@ -140,7 +141,7 @@ export async function wiktionary(db: Db, langId: number, term: string): Promise<
   for (const name of names) {
     let res: Response;
     try {
-      res = await fetch(`https://en.wiktionary.org/api/rest_v1/page/definition/${encodeURIComponent(name.replace(/ /g, '_'))}`, { headers: { 'User-Agent': 'LanguageTool/0.1 (personal vocabulary app)', Accept: 'application/json' }, signal: AbortSignal.timeout(12_000) });
+      res = await fetch(`https://en.wiktionary.org/api/rest_v1/page/definition/${encodeURIComponent(name.replace(/ /g, '_'))}`, { headers: { 'User-Agent': AGENT, Accept: 'application/json' }, signal: AbortSignal.timeout(12_000) });
     } catch {
       throw new UserError('Wiktionary could not be reached. Check your internet connection.', 503);
     }

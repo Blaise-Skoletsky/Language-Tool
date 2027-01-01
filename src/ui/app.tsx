@@ -4,6 +4,7 @@ import type { StepKind } from '../core/lessons.ts';
 import type { DictEntry, Language, StudyCard } from '../core/types.ts';
 import { get, post, put, type AppState, type Home } from './api.ts';
 import { Context, type AppContext, type Focus, type Page } from './context.ts';
+import { UpdateReady } from './about.tsx';
 import { LanguageSwitch, T } from './label.tsx';
 import { Icon, type IconName } from './icons.tsx';
 import { Burst, Waiting } from './parts.tsx';
@@ -231,6 +232,7 @@ export function App() {
                   <button onClick={() => setShop(true)} title="Spend coins"><span className="coin" />{home.wallet.coins}</button>
                 </div>
               )}
+              <UpdateReady />
               <LanguageSwitch />
               <NavButton item={['dictionary', 'Dictionary', 'dictionary']} page={shown} go={go} />
               <NavButton item={['settings', 'Settings', 'settings']} page={shown} go={go} />

@@ -1,5 +1,6 @@
 // Looks for real recordings and photos the way the app does, and prints what it finds. Uses no AI.
 // Uses an empty data folder that it deletes afterwards. Usage: npm run check:media
+import { AGENT } from '../src/core/agent.ts';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -35,7 +36,7 @@ for (const [code, term] of words) {
   await check(`recording of ${term} (${code})`, async () => {
     const found = await searchCommons(term, code, '');
     if (!found) return 'none on Wikimedia Commons';
-    const res = await fetch(found.url, { headers: { 'User-Agent': 'LanguageTool/0.1 (personal vocabulary app)' } });
+    const res = await fetch(found.url, { headers: { 'User-Agent': AGENT } });
     if (!res.ok) throw new Error(`${found.name} answered ${res.status}`);
     return `${found.name}, by ${found.author}, ${found.license}; ${store(new Uint8Array(await res.arrayBuffer()), found.url)}`;
   });
