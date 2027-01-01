@@ -20,6 +20,7 @@
     "check:ai": "node scripts/check.mjs ai",
     "check:answers": "node scripts/check.mjs answers",
     "check:media": "node scripts/check.mjs media",
+    "downloads": "node scripts/downloads.mjs",
     "package": "npm run build && electron-builder --win nsis --publish never"
   },
   "devDependencies": {

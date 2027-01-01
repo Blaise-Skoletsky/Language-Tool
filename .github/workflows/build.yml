@@ -64,6 +64,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+      # People download the copy without a number, which keeps one address for every version and its own count.
+      # Installed apps update with the numbered one. See scripts/downloads.mjs.
+      - run: for f in files/*-Setup-*.exe; do cp "$f" "${f%%-Setup-*}-Setup.exe"; done
       - run: gh release create "$GITHUB_REF_NAME" files/* --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
