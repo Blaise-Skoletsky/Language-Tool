@@ -162,6 +162,8 @@ export interface Answer {
   verdict: Verdict;
   heard: string;
   note: string;
+  /** The id of the word that the answer belongs to, when it is one the learner mixes up with this one. */
+  other?: number;
 }
 
 // ---- Text ------------------------------------------------------------------

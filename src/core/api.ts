@@ -6,12 +6,13 @@ import { dirname, extname, join, normalize, sep } from 'node:path';
 import { Readable } from 'node:stream';
 import { importDeck, parseApkg, preview, type ImportOptions, type ParsedDeck } from './anki/import.ts';
 import { exportDeck } from './anki/export.ts';
-import { currentProvider, openLogin, providerStatus } from './ai/cli.ts';
+import type { Desktop } from './desktop.ts';
+import { currentProvider, openInstaller, openLogin, providerStatus } from './ai/cli.ts';
 import { listJobs, makeDeck, stopJob } from './decks.ts';
 import { Db, UserError } from './db.ts';
 import { buy, pay, SHOP, streak, wallet } from './game.ts';
 import { askDictionary, dictionaryLinks, examplesFor, fillWords, searchDictionary, wiktionary, writeExamples } from './dictionary.ts';
-import { drawSet, saveDrawing, strokes } from './draw.ts';
+import { drawSet, saveDrawings, strokes } from './draw.ts';
 import { finishGrammar, listGrammar, openGrammar } from './grammar.ts';
 import { finishCheckpoint, finishLesson, markStep, noteLevel, openCheckpoint, openLesson, path } from './lessons.ts';
 import { listenSet, markHeard, unheard, writeListening } from './listening.ts';
@@ -26,6 +27,7 @@ import { expectMeaning, expectWord } from './expect.ts';
 import { gradeWriting, levelFrom, odds, placementNext } from './placement.ts';
 import { deleteLink, findTexts, finishText, getText, listLinks, listTexts, lookUp, openText, pasteText, writeQuestions, writeText } from './reading.ts';
 import { budget, noSound, preparing, soundsAhead, topUp, unitsReady } from './stock.ts';
+import { aboutOther, finishLookalikes, lookalikes, mixedUp, mixedUpWith, notMixedUp, waitingPairs, wordSaid } from './mixups.ts';
 import { nextCard, review, start, stats, syncSkills, undo } from './scheduler.ts';
 import { chatReply, chatTurns, judge, listChats, openChat, takeChat } from './tutor.ts';
 import type { Side, TestAnswer } from './types.ts';
@@ -48,13 +50,13 @@ const HEADERS = {
 type Params = { id: number; body: any; query: URLSearchParams; req: Request };
 type Route = (p: Params) => unknown;
 
-const SETTINGS = ['provider', 'claudeModel', 'codexModel', 'claudeCheckModel', 'codexCheckModel', 'claudePath', 'codexPath', 'speechModel', 'autoplay', 'quiet', 'theme', 'language', 'stockLimit', 'immersion'];
+const SETTINGS = ['provider', 'claudeModel', 'codexModel', 'claudeCheckModel', 'codexCheckModel', 'claudePath', 'codexPath', 'speechModel', 'autoplay', 'quiet', 'theme', 'language', 'stockLimit', 'immersion', 'autoUpdate'];
 
 /**
  * The whole backend as one function from request to response. Electron calls it
  * for the app:// address, so no network port is opened.
  */
-export function createApp(opts: { dataDir: string; root: string; uiDir: string }) {
+export function createApp(opts: { dataDir: string; root: string; uiDir: string; desktop?: Desktop }) {
   setDataRoot(opts.root);
   setAlikeRoot(opts.root);
   const db = new Db(opts.dataDir);
@@ -79,6 +81,14 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
       return { claude, codex };
     },
     'POST /api/ai/login': ({ body }) => openLogin(db, body.provider === 'codex' ? 'codex' : 'claude'),
+
+    'POST /api/ai/install': ({ body }) => openInstaller(body.provider === 'codex' ? 'codex' : 'claude'),
+
+    'GET /api/about': () => ({ version: opts.desktop?.version ?? '', update: opts.desktop?.update() ?? { state: 'off', version: '' } }),
+    'POST /api/update/check': () => (opts.desktop?.checkForUpdate(), {}),
+    'POST /api/update/install': () => (opts.desktop?.installUpdate(), {}),
+    'POST /api/update/auto': ({ body }) => (db.setSetting('autoUpdate', body.on ? '1' : '0'), {}),
+    'POST /api/folder': ({ body }) => (opts.desktop?.openFolder(body.which === 'logs' ? 'logs' : 'data'), {}),
 
     'POST /api/languages': ({ body }) => {
       const lang = words.addLanguage(db, String(body.code ?? ''), String(body.nativeCode ?? 'en'));
@@ -122,7 +132,7 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
     'GET /api/languages/:id/home': ({ id }) => ({
       counts: words.stageCounts(db, id), decks: words.listDecks(db, id), stats: stats(db, id), level: words.currentLevel(db, words.getLanguage(db, id)),
       wallet: wallet(db), streak: streak(db), levelUp: noteLevel(db, id),
-      jobs: listJobs(db, id), hasLists: !!wordList(words.getLanguage(db, id).code), labels: labelsFor(db, opts.root, id), writing: writingOpen(db, id),
+      jobs: listJobs(db, id), hasLists: !!wordList(words.getLanguage(db, id).code), labels: labelsFor(db, opts.root, id), writing: writingOpen(db, id), mixups: waitingPairs(db, id),
     }),
     'GET /api/languages/:id/jobs': ({ id }) => listJobs(db, id),
     'DELETE /api/jobs/:id': ({ id }) => (stopJob(db, id), {}),
@@ -199,9 +209,13 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
       const lang = words.getLanguage(db, w.langId);
       // The recording fits the word better than others. Recognition alone mishears about half of all single words.
       if (body.fits && w.kind === 'word') return { verdict: 'correct', heard: body.side === 'meaning' ? w.meaning : w.term, note: '' };
-      if (body.typed && body.side !== 'meaning') return checkTyped(heard, w.term, w.reading, lang.code, w.kind === 'sentence');
-      if (body.side === 'meaning') return w.kind === 'sentence' ? checkSentence(heard, w.meaning, lang.nativeCode) : checkMeaning(heard, w.meaning);
-      return w.kind === 'sentence' ? checkSentence(heard, w.term, lang.code) : checkWord(heard, w.term, w.reading, lang.code);
+      const meant = body.side === 'meaning';
+      const out = body.typed && !meant ? checkTyped(heard, w.term, w.reading, lang.code, w.kind === 'sentence')
+        : meant ? (w.kind === 'sentence' ? checkSentence(heard, w.meaning, lang.nativeCode) : checkMeaning(heard, w.meaning))
+        : w.kind === 'sentence' ? checkSentence(heard, w.term, lang.code) : checkWord(heard, w.term, w.reading, lang.code);
+      if (out.verdict === 'correct' || (!meant && !body.typed)) return out;
+      const other = wordSaid(db, w, heard, meant ? 'meaning' : 'word');
+      return other && mixedUp(db, id, other.id) ? { ...out, note: aboutOther(lang, other), other: other.id } : out;
     },
     'GET /api/words/:id/expect': ({ id, query }) => {
       const w = words.getWord(db, id);
@@ -214,6 +228,10 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
       const { code } = words.getLanguage(db, id);
       return body.fits ? { verdict: 'correct', heard: String(body.term), note: '' } : checkWord(String(body.heard ?? ''), String(body.term), String(body.reading ?? ''), code);
     },
+    // A wrong pick in a lesson names the other word. `undo` takes back what a check noted.
+    'POST /api/words/:id/mixup': ({ id, body }) => (body.undo ? notMixedUp(db, id, Number(body.undo)) : mixedUpWith(db, id, String(body.term ?? '')), {}),
+    'GET /api/languages/:id/lookalikes': ({ id, query }) => lookalikes(db, id, Math.max(1, Math.min(5, Number(query.get('limit')) || 3))),
+    'POST /api/languages/:id/lookalikes': ({ id, body }) => finishLookalikes(db, id, body.results),
     'POST /api/words/:id/judge': ({ id, body }) => judge(db, id, body.side === 'meaning' ? 'meaning' : 'word', String(body.heard ?? '')),
     'POST /api/words/:id/review': ({ id, body }) => {
       const word = review(db, id, side(body.side), body.rating);
@@ -292,8 +310,9 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
     'POST /api/languages/:id/grammar/done': ({ id, body }) => (markStep(db, id, Number(body.unit), 'grammar', 'done'), finishGrammar(db, id, Number(body.unit))),
     'GET /api/languages/:id/draw': ({ id, query }) => drawSet(db, opts.root, id, query.get('text') ?? ''),
     'POST /api/languages/:id/draw': ({ id, body }) => {
-      saveDrawing(db, id, String(body.char), Number(body.score));
-      return { coins: Number(body.score) >= 80 ? pay(db, id, 'draw') : 0 };
+      let coins = 0;
+      for (let n = saveDrawings(db, id, Array.isArray(body.chars) ? body.chars : []); n > 0; n--) coins += pay(db, id, 'draw');
+      return { coins };
     },
     'GET /api/strokes': ({ query }) => new Response(strokes(opts.root, query.get('char') ?? ''), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=31536000' } }),
 

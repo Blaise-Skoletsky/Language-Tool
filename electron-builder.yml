@@ -1,6 +1,6 @@
-# The app was called Language Tool first. This id stays, so an update replaces it.
+# The app was called Language Tool first, then Pentaglot. This id stays, so an update replaces it.
 appId: io.github.blaise-skoletsky.language-tool
-productName: Pentaglot
+productName: Polyglade
 directories: { output: release, buildResources: build }
 files:
   - dist/main.cjs
@@ -16,7 +16,11 @@ files:
   - "!node_modules/**"
 extraFiles:
   - { from: LICENSE, to: LICENSE.txt }
+  - { from: node_modules/espeak-ng/LICENSE, to: LICENSE-GPL-3.0.txt }
   - THIRD-PARTY.md
+  - { from: dist/licenses.txt, to: THIRD-PARTY-LICENSES.txt }
+# Where the app looks for new versions.
+publish: { provider: github, owner: Blaise-Skoletsky, repo: Language-Tool }
 electronLanguages: [en-US]
 win:
   target: [{ target: nsis, arch: [x64] }]
@@ -24,4 +28,4 @@ win:
 nsis:
   oneClick: true
   perMachine: false
-  artifactName: Pentaglot-Setup-${version}.${ext}
+  artifactName: Polyglade-Setup-${version}.${ext}
