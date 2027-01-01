@@ -19,6 +19,8 @@ The first lessons, flashcards, Anki decks, drawing and the Chinese dictionary wo
 - **Decks from a request.** "All HSK 1 words", "sentences from the 1,000 most common words", or anything you can describe.
 - **A path of lessons.** New words, drawing, listening, grammar, reading and talking take turns, from level 0. Most units gather words on a topic such as food or travel. Skip any part you like. A level test, or picking your level, moves you ahead.
 - **A fair level test.** Words first, then speaking, understanding and writing. It shows right or wrong after each question and weighs all your answers together, so one slip does not set you back.
+- **Tone coaching for Chinese.** When you say a word, the app draws the melody of your voice over the right tones, says which one was off, and plays the speaker and you back to back. The word still counts.
+- **Shadowing.** At the end of a lesson and while listening, repeat a sentence right after the speaker, then hear both voices in a row.
 - **"I know this word."** Stops the questions about a word. It comes back only if you keep missing it.
 - **Grammar.** Short lessons that compare each point with your own language, with exercises.
 - **Listen, Talk, Read.** Sentences, conversations and texts written around your words, and real texts from the web that open in the app. Read-aloud runs from 0.5x to 2x, and each text ends with questions.
@@ -48,7 +50,7 @@ The app uses recordings of real people where it can find them. Otherwise a compu
 
 These are the languages you can learn. Others, such as Hebrew and Thai, are left out because there is no good free voice for them. Speech recognition knows some languages poorly, such as Georgian and Luxembourgish, so there the app often says that it could not confirm the voice.
 
-Speech recognition can't judge an accent finely. It tells you whether a listener would have understood the right word.
+Speech recognition can't judge an accent finely. It tells you whether a listener would have understood the right word. Chinese tones are checked separately, from the pitch of your voice. On recordings of native speakers, this noticed about 8 in 10 wrong tones in clear single syllables and about 4 in 10 in longer words, and called a right tone wrong 2 to 5 times in 100. When it isn't sure, it says so.
 
 ## Using your own subscription
 

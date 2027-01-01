@@ -385,3 +385,22 @@ button .t, a .t, label .t, summary .t { cursor: inherit; }
 .passage { font-size: 21px; line-height: 1.75; white-space: pre-wrap; }
 .feedback { gap: 26px; }
 .btn > .t, .chip > .t { white-space: nowrap; }
+
+/* The melody of a voice: the right one as a wide band, the learner's as a thin line */
+.tones { display: grid; justify-items: center; gap: 12px; text-align: center; }
+.shapes { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; }
+.shapes figure { margin: 0; display: grid; justify-items: center; gap: 4px; font-size: 19px; }
+.shapes figure svg:first-child { background: var(--deep); border-radius: 14px; border: 2px solid transparent; }
+.shapes figure.off svg:first-child { border-color: var(--wrong); }
+.shapes figcaption { display: inline-flex; align-items: center; gap: 5px; }
+.shapes figcaption .icon { width: 16px; height: 16px; color: var(--right); stroke-width: 3; }
+.shapes polyline, .melodies polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke: var(--text); stroke-width: 3.5; }
+.shapes polyline.wanted { stroke: color-mix(in srgb, var(--reading) 55%, var(--deep)); stroke-width: 13; }
+.key { list-style: none; margin: 0 0 0 6px; padding: 0; display: grid; gap: 6px; text-align: left; }
+.key li { display: flex; align-items: center; gap: 8px; }
+.key li::before { content: ''; width: 20px; height: 3.5px; border-radius: 9px; background: var(--text); }
+.key li.wanted::before { height: 11px; background: color-mix(in srgb, var(--reading) 55%, var(--deep)); }
+.melodies { display: grid; gap: 6px; width: min(600px, 100%); }
+.melodies > div { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; text-align: left; background: var(--deep); border-radius: 12px; padding: 4px 10px; }
+.melodies svg { width: 100%; display: block; }
+.melodies .wanted polyline { stroke: var(--reading); }

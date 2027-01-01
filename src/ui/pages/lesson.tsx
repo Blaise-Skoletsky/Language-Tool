@@ -6,13 +6,16 @@ import { Meaning, T } from '../label.tsx';
 import { Icon } from '../icons.tsx';
 import { Burst, FocusScreen, hueOf, KnowWord, Picture, Ring, sayWord, VoiceNote, Waiting, warm } from '../parts.tsx';
 import { SayIt, useSaid } from '../say-it.tsx';
-import { chime, stopSound, type VoiceKind } from '../speech.ts';
+import { Shadow } from '../shadow.tsx';
+import { chime, clip, stopSound, type VoiceKind } from '../speech.ts';
 import { Back } from './study.tsx';
 
-type Step =
+type Exercise =
   | { kind: 'meet'; word: Word }
   | { kind: 'hear' | 'read' | 'find'; word: Word; choices: Option[] } // Pick the meaning by ear, by eye, or pick the word for a meaning.
   | { kind: 'say'; word: Word };
+/** `shadow` is the example sentence, said right after the speaker. */
+type Step = Exercise | { kind: 'shadow'; word: Word };
 
 const mix = <T,>(a: T[]): T[] => a.map((v) => [Math.random(), v] as const).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
 
@@ -21,10 +24,14 @@ interface Data {
   quizzes: Record<number, Quiz>;
 }
 
-const quiz = (kind: keyof Quiz, word: Word, data: Data): Step => ({ kind, word, choices: data.quizzes[word.id][kind] });
+const quiz = (kind: keyof Quiz, word: Word, data: Data): Exercise => ({ kind, word, choices: data.quizzes[word.id][kind] });
 
-/** Meet four words, use them, meet four more, then mix them all. */
-function plan(data: Data): Step[] {
+const SHADOWED = 2;
+/** The shortest example sentences, to say after the speaker once all of their words have been practised. */
+const shortest = (words: Word[]): Word[] => words.filter((w) => w.example && w.example.length <= 60).sort((a, b) => a.example.length - b.example.length).slice(0, SHADOWED);
+
+/** Meet four words, use them, meet four more, mix them all, then say whole sentences. */
+function plan(data: Data, quiet: boolean): Step[] {
   const { words } = data;
   const steps: Step[] = [];
   for (let i = 0; i < words.length; i += 4) {
@@ -34,11 +41,12 @@ function plan(data: Data): Step[] {
     steps.push(...mix(own).map((word): Step => ({ kind: 'say', word })));
   }
   steps.push(...mix(words).map((w, i) => quiz(i % 2 ? 'find' : 'read', w, data)));
+  if (!quiet) steps.push(...shortest(words).map((word): Step => ({ kind: 'shadow', word })));
   return steps;
 }
 
 export function Lesson({ number }: { number: number }) {
-  const { lang, focus, refresh, run, reward } = useApp();
+  const { lang, state, focus, refresh, run, reward } = useApp();
   const { data, error, again } = useLoad(() => post<Data>(`/languages/${lang.id}/lesson`, { number }), [number]);
   const [steps, setSteps] = useState<Step[]>([]);
   const [at, setAt] = useState(0);
@@ -47,9 +55,10 @@ export function Lesson({ number }: { number: number }) {
   const [won, setWon] = useState<number | null>(null);
   useEffect(() => {
     if (!data) return;
-    setSteps(plan(data));
+    setSteps(plan(data, state.settings.quiet === '1'));
     setAt(0);
     warm(data.words, lang);
+    shortest(data.words).forEach((w) => clip(w.example, lang).catch(() => {}));
   }, [data]);
   const close = () => (stopSound(), focus(null), refresh());
 
@@ -75,11 +84,14 @@ export function Lesson({ number }: { number: number }) {
     setWon(out.coins);
     reward(out.coins, true);
   }
+  const now = steps[at];
   return (
     <FocusScreen onClose={close} progress={won !== null ? 1 : steps.length ? at / steps.length : 0}>
       {error && <Failed error={error} again={again} />}
       {!data && !error && <Waiting>Preparing the lesson</Waiting>}
-      {won === null && steps[at] && <Fragment key={`${at}-${turn}`}><StepView step={steps[at]} onDone={next} /><KnowWord word={steps[at].word} onKnown={() => known(steps[at].word)} /></Fragment>}
+      {won === null && now && <Fragment key={`${at}-${turn}`}>{now.kind === 'shadow'
+        ? <Shadow text={now.word.example} reading={now.word.exampleReading} meaning={now.word.exampleMeaning} onDone={() => next(true)} />
+        : <><StepView step={now} onDone={next} /><KnowWord word={now.word} onKnown={() => known(now.word)} /></>}</Fragment>}
       {won !== null && data && (
         <div className="win">
           <Ring size={150} width={12} parts={(['written', 'reading', 'meaning', 'sound', 'picture'] as const).map((s) => ({ hue: hueOf(s), fill: 1 }))} />
@@ -97,7 +109,7 @@ const Failed = ({ error, again }: { error: string; again: () => void }) => (
   <div className="win"><p className="error">{error}</p><button className="btn main" onClick={again}><T>Try again</T></button></div>
 );
 
-function StepView({ step, onDone, test }: { step: Step; onDone: (right: boolean) => void; test?: boolean }) {
+function StepView({ step, onDone, test }: { step: Exercise; onDone: (right: boolean) => void; test?: boolean }) {
   const { lang, state } = useApp();
   const [voice, setVoice] = useState<VoiceKind | null>(null);
   const [picked, setPicked] = useState<Option | null>(null);
@@ -190,7 +202,7 @@ export function Checkpoint({ number }: { number: number }) {
   const { data, error, again } = useLoad(() => post<Data>(`/languages/${lang.id}/checkpoint`, { number }), [number]);
   const steps = useMemo(() => {
     const kinds = state.settings.quiet === '1' ? (['read', 'find'] as const) : (['say', 'hear', 'read', 'find'] as const);
-    return (data?.words ?? []).map((w, i): Step => {
+    return (data?.words ?? []).map((w, i): Exercise => {
       const kind = kinds[i % kinds.length];
       return kind === 'say' ? { kind, word: w } : quiz(kind, w, data!);
     });

@@ -4,11 +4,12 @@ import { get, post } from '../api.ts';
 import { useApp, useKeys, useLoad, tag } from '../context.ts';
 import { Icon } from '../icons.tsx';
 import { T } from '../label.tsx';
+import { Shadow } from '../shadow.tsx';
 import { Burst, MicButton, Pace, Practice, SoundButton, Text, VoiceNote, Waiting, type Answer } from '../parts.tsx';
 import { chime, clip, say, stopSound, type VoiceKind } from '../speech.ts';
 
 export function Listen() {
-  const { lang, go, run, refresh, reward, finishStep } = useApp();
+  const { lang, state, go, run, refresh, reward, finishStep } = useApp();
   const { data, error, set } = useLoad(() => get<ListenItem[]>(`/languages/${lang.id}/listen`), [lang.id]);
   const [writing, setWriting] = useState(false);
   const [at, setAt] = useState(0);
@@ -41,7 +42,7 @@ export function Listen() {
     <Practice progress={data?.length ? at / data.length : 0} tools={<Pace />}>
       {error && <p className="error">{error}</p>}
       {!data && !error && <Waiting>Choosing sentences</Waiting>}
-      {writing ? <Waiting>Getting new sentences</Waiting> : data && (item ? <Item key={`${at}-${item.text}`} item={item} onDone={next} /> : (
+      {writing ? <Waiting>Getting new sentences</Waiting> : data && (item?.shadow && state.settings.quiet !== '1' ? <Shadow key={`${at}-${item.text}`} text={item.text} reading={item.reading} meaning={item.translation} audio={item.audio} onDone={next} /> : item ? <Item key={`${at}-${item.text}`} item={item} onDone={next} /> : (
         <div className="win">
           <div className="emoji">🎧</div>
           <h1>{data.length ? `${right} of ${data.length} understood` : 'No sentences to listen to yet'}</h1>

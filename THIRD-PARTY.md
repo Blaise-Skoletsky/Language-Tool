@@ -19,4 +19,5 @@ The app's own code is under the Apache License 2.0 (see `LICENSE`). The installe
 | Stroke data from [Make Me a Hanzi](https://github.com/skishore/makemeahanzi), through [hanzi-writer-data](https://github.com/chanind/hanzi-writer-data) | Drawing | Arphic Public License (`data/strokes/ARPHICPL.TXT`) |
 | [wordfreq](https://github.com/rspeer/wordfreq) and [simplemma](https://github.com/adbar/simplemma) | Word order and dictionary forms in the other lists | CC BY-SA 4.0, MIT |
 | [paraphrase-multilingual-MiniLM-L12-v2](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2) | Made `data/topics.json`; not part of the app | Apache-2.0 |
+| [AISHELL-3](https://huggingface.co/datasets/AISHELL/AISHELL-3) and [pinyin-mp3](https://www.npmjs.com/package/@hanzikite/pinyin-mp3) | Recordings used to fit and measure the tone check in `src/shared/tones.ts`; not part of the app | Apache-2.0, Unlicense |
 | [Gabarito](https://github.com/naipefoundry/gabarito) and [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) | Fonts | SIL OFL 1.1 |
