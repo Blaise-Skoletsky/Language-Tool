@@ -24,5 +24,5 @@ export function keepLog(dir: string, version: string): void {
   }
   process.on('uncaughtException', (e) => console.error('Uncaught', e));
   process.on('unhandledRejection', (e) => console.error('Unhandled', e));
-  write('info', [`Pentaglot ${version} on ${process.platform} ${process.getSystemVersion?.() ?? ''} ${process.arch}`]);
+  write('info', [`Polyglade ${version} on ${process.platform} ${process.getSystemVersion?.() ?? ''} ${process.arch}`]);
 }

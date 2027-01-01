@@ -1,6 +1,6 @@
 {
   "name": "language-tool",
-  "productName": "Pentaglot",
+  "productName": "Polyglade",
   "version": "0.7.0",
   "private": true,
   "description": "A desktop language tutor built around one shared word base",

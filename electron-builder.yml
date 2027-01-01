@@ -1,6 +1,6 @@
-# The app was called Language Tool first. This id stays, so an update replaces it.
+# The app was called Language Tool first, then Pentaglot. This id stays, so an update replaces it.
 appId: io.github.blaise-skoletsky.language-tool
-productName: Pentaglot
+productName: Polyglade
 directories: { output: release, buildResources: build }
 files:
   - dist/main.cjs
@@ -27,4 +27,4 @@ win:
 nsis:
   oneClick: true
   perMachine: false
-  artifactName: Pentaglot-Setup-${version}.${ext}
+  artifactName: Polyglade-Setup-${version}.${ext}

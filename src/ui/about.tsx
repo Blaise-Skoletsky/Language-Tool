@@ -39,7 +39,7 @@ export function About() {
     <section className="stack">
       <h2>About</h2>
       <div className="row wrap">
-        <span>Pentaglot {data.version}</span>
+        <span>Polyglade {data.version}</span>
         {news && <span className="soft">{news}</span>}
         {at === 'ready' ? <button className="btn main" onClick={() => run(() => post('/update/install'))}>Restart to update</button>
           : at !== 'off' && <button className="btn" disabled={at === 'checking' || at === 'downloading'} onClick={() => run(async () => (await post('/update/check'), again()))}>Check for updates</button>}

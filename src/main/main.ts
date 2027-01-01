@@ -10,7 +10,7 @@ import { checkForUpdate, installUpdate, update, watchForUpdates } from './update
 // The page is served from app://tool. Nothing listens on the network.
 const ORIGIN = 'app://tool';
 
-app.setName('Pentaglot');
+app.setName('Polyglade');
 // The folder keeps the app's first name, so words and progress stay where they are.
 app.setPath('userData', process.env.LANGUAGE_TOOL_DATA ?? join(app.getPath('appData'), 'Language Tool'));
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -37,7 +37,7 @@ function openApp(root: string): ReturnType<typeof createApp> | null {
     const [day] = damaged(e) ? copies(dataDir) : [];
     if (day) {
       const choice = dialog.showMessageBoxSync({
-        type: 'warning', title: 'Pentaglot', message: 'The file with your words is damaged.', noLink: true, defaultId: 0, cancelId: 1,
+        type: 'warning', title: 'Polyglade', message: 'The file with your words is damaged.', noLink: true, defaultId: 0, cancelId: 1,
         detail: `The app can go back to its copy from ${day}. What you did after that is missing from it. The damaged file is kept.`,
         buttons: ['Go back to the copy', 'Close'],
       });
@@ -50,7 +50,7 @@ function openApp(root: string): ReturnType<typeof createApp> | null {
       }
     }
     const choice = dialog.showMessageBoxSync({
-      type: 'error', title: 'Pentaglot', message: 'Pentaglot could not open your data.', noLink: true, defaultId: 0, cancelId: 0,
+      type: 'error', title: 'Polyglade', message: 'Polyglade could not open your data.', noLink: true, defaultId: 0, cancelId: 0,
       detail: `Restart your computer and check that the disk is not full. Nothing was deleted.\n\n${String((e as Error).message ?? e).slice(0, 300)}`,
       buttons: ['Close', 'Open the folder with the log'],
     });
@@ -74,7 +74,7 @@ function openWindow(root: string): BrowserWindow {
   const { width, height } = screen.getPrimaryDisplay().workAreaSize;
   const window = new BrowserWindow({
     width: Math.min(1280, width), height: Math.min(860, height), minWidth: Math.min(760, width), minHeight: Math.min(600, height),
-    backgroundColor: '#1b1a19', title: 'Pentaglot', show: false, icon: join(root, 'dist', 'ui', 'icon.png'),
+    backgroundColor: '#1b1a19', title: 'Polyglade', show: false, icon: join(root, 'dist', 'ui', 'icon.png'),
     webPreferences: {
       contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false,
       // Sounds are made in the page. Without this Windows slows them to one a minute while the app is behind another window.
@@ -99,7 +99,7 @@ function openWindow(root: string): BrowserWindow {
     console.error(`The page closed by itself: ${reason} ${exitCode}`);
     if (Date.now() - last > 60_000) page.reload();
     else {
-      dialog.showMessageBoxSync({ type: 'error', title: 'Pentaglot', message: 'Pentaglot keeps closing its page.', detail: 'Your words are saved. Close other programs to free memory and open the app again.', buttons: ['Close'] });
+      dialog.showMessageBoxSync({ type: 'error', title: 'Polyglade', message: 'Polyglade keeps closing its page.', detail: 'Your words are saved. Close other programs to free memory and open the app again.', buttons: ['Close'] });
       app.quit();
     }
     last = Date.now();
@@ -137,7 +137,7 @@ else {
     watchForUpdates(() => tool.db.setting('autoUpdate') !== '0');
   }).catch((e) => {
     console.error('The app could not start.', e);
-    dialog.showErrorBox('Pentaglot could not start', String(e?.message ?? e));
+    dialog.showErrorBox('Polyglade could not start', String(e?.message ?? e));
     app.quit();
   });
 }

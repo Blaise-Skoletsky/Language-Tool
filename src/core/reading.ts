@@ -161,7 +161,7 @@ async function readPage(raw: string): Promise<Article | null> {
   for (let hop = 0; url && hop < 5; hop++) {
     let res: Response;
     try {
-      res = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(15_000), headers: { 'User-Agent': 'Mozilla/5.0 (LanguageTool personal reader)', Accept: 'text/html' } });
+      res = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(15_000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Polyglade reader)', Accept: 'text/html' } });
     } catch {
       return null;
     }

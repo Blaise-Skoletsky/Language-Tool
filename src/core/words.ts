@@ -64,7 +64,7 @@ export function getLanguage(db: Db, id: number): Language {
 
 export function addLanguage(db: Db, code: string, nativeCode: string, now = Date.now()): Language {
   const info = languageInfo(code);
-  if (!info || !VOICES[code]) throw new UserError('Pentaglot has no voice for that language, so it cannot be learned here yet.');
+  if (!info || !VOICES[code]) throw new UserError('Polyglade has no voice for that language, so it cannot be learned here yet.');
   const native = languageInfo(nativeCode) ?? languageInfo('en')!;
   db.run(
     'INSERT INTO languages (code, name, native, native_code, created) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING',

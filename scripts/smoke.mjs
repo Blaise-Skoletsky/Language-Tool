@@ -1,5 +1,5 @@
 // Opens the real desktop app with an empty data folder and walks through the first minutes.
-// Pass a path to test a packaged app: node scripts/smoke.mjs "release/win-unpacked/Pentaglot.exe"
+// Pass a path to test a packaged app: node scripts/smoke.mjs "release/win-unpacked/Polyglade.exe"
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -49,7 +49,7 @@ step('the dictionary and the strokes are in the app');
 const about = await run(`fetch('/api/about').then((r) => r.json())`);
 assert.match(about.version, /^\d+\.\d+\.\d+$/);
 assert.equal(about.update.state, 'off'); // A test must not replace itself.
-assert.match(readFileSync(join(data, 'logs', 'app.log'), 'utf8'), /info Pentaglot \d/);
+assert.match(readFileSync(join(data, 'logs', 'app.log'), 'utf8'), /info Polyglade \d/);
 step('the version and the problem log are there');
 
 await end();

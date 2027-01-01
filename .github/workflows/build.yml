@@ -35,11 +35,11 @@ jobs:
       - run: Get-Item release/latest.yml, release/*.exe.blockmap, release/win-unpacked/resources/app-update.yml, release/win-unpacked/LICENSE.txt, release/win-unpacked/LICENSE-GPL-3.0.txt -ErrorAction Stop
       - run: node scripts/install.mjs
         timeout-minutes: 5
-      - run: node scripts/smoke.mjs "release/win-unpacked/Pentaglot.exe"
+      - run: node scripts/smoke.mjs "release/win-unpacked/Polyglade.exe"
         timeout-minutes: 3
       - uses: actions/upload-artifact@v7
         with:
-          name: Pentaglot-Setup
+          name: Polyglade-Setup
           path: |
             release/*.exe
             release/*.exe.blockmap
@@ -60,7 +60,7 @@ jobs:
       contents: write
       actions: read
     steps:
-      - run: gh run download "$GITHUB_RUN_ID" --name Pentaglot-Setup --dir files
+      - run: gh run download "$GITHUB_RUN_ID" --name Polyglade-Setup --dir files
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
