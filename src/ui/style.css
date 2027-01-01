@@ -359,7 +359,11 @@ rt { font: 500 0.42em var(--body); color: var(--soft); user-select: none; }
 .pieces .btn { font-size: 20px; font-weight: 500; }
 
 /* Drawing */
-.pad { width: 320px; height: 320px; background: var(--paper, #fbfaf6); border-radius: 20px; position: relative; touch-action: none; cursor: crosshair; overflow: hidden; }
+.pads { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 14px; }
+.pads .cell { display: grid; justify-items: center; gap: 4px; }
+.pads .group { display: flex; align-items: flex-end; gap: 8px; }
+.pads .given { font-size: 44px; line-height: 1.2; }
+.pad { background: var(--paper, #fbfaf6); border-radius: 20px; position: relative; touch-action: none; cursor: crosshair; overflow: hidden; }
 .pad::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(#d8574733, #d8574733) 50% 0 / 1.5px 100% no-repeat, linear-gradient(#d8574733, #d8574733) 0 50% / 100% 1.5px no-repeat; }
 .pad svg { display: block; position: relative; }
 .score { font: 700 40px var(--display); }

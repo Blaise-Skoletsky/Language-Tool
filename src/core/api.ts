@@ -11,7 +11,7 @@ import { listJobs, makeDeck, stopJob } from './decks.ts';
 import { Db, UserError } from './db.ts';
 import { buy, pay, SHOP, streak, wallet } from './game.ts';
 import { askDictionary, dictionaryLinks, examplesFor, fillWords, searchDictionary, wiktionary, writeExamples } from './dictionary.ts';
-import { drawSet, saveDrawing, strokes } from './draw.ts';
+import { drawSet, saveDrawings, strokes } from './draw.ts';
 import { finishGrammar, listGrammar, openGrammar } from './grammar.ts';
 import { finishCheckpoint, finishLesson, markStep, noteLevel, openCheckpoint, openLesson, path } from './lessons.ts';
 import { listenSet, markHeard, unheard, writeListening } from './listening.ts';
@@ -292,8 +292,9 @@ export function createApp(opts: { dataDir: string; root: string; uiDir: string }
     'POST /api/languages/:id/grammar/done': ({ id, body }) => (markStep(db, id, Number(body.unit), 'grammar', 'done'), finishGrammar(db, id, Number(body.unit))),
     'GET /api/languages/:id/draw': ({ id, query }) => drawSet(db, opts.root, id, query.get('text') ?? ''),
     'POST /api/languages/:id/draw': ({ id, body }) => {
-      saveDrawing(db, id, String(body.char), Number(body.score));
-      return { coins: Number(body.score) >= 80 ? pay(db, id, 'draw') : 0 };
+      let coins = 0;
+      for (let n = saveDrawings(db, id, Array.isArray(body.chars) ? body.chars : []); n > 0; n--) coins += pay(db, id, 'draw');
+      return { coins };
     },
     'GET /api/strokes': ({ query }) => new Response(strokes(opts.root, query.get('char') ?? ''), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=31536000' } }),
 

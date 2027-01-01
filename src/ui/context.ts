@@ -23,7 +23,7 @@ export interface AppContext {
   refresh: () => Promise<void>;
   reload: () => Promise<void>;
   go: (page: Page) => void;
-  /** Opens the drawing page with the characters of one word. */
+  /** Opens the drawing page to write one word. */
   draw: (text: string) => void;
   focus: (f: Focus | null) => void;
   toast: (text: string, bad?: boolean) => void;

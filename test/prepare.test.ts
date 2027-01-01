@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { sentencePlan } from '../src/core/draw.ts';
 import { usable } from '../src/core/grammar.ts';
 import { checkTyped } from '../src/core/match.ts';
 import { settled } from '../src/core/stock.ts';
@@ -222,7 +223,7 @@ test('both kinds of Chinese characters are the same word', async () => {
   const { words } = await call('GET', `${at}/words`);
   assert.deepEqual(words.map((w: any) => w.term), ['汉语']);
   assert.equal((await call('PUT', at, { script: 'traditional' })).script, 'traditional');
-  assert.equal((await call('GET', `${at}/draw?text=${encodeURIComponent('汉')}`))[0].char, '漢');
+  assert.equal((await call('GET', `${at}/draw?text=${encodeURIComponent('汉')}`))[0].text, '漢');
 });
 
 test('the Chinese dictionary is searched by characters, pinyin and English', async () => {
@@ -245,14 +246,57 @@ test('Wiktionary replies are read as plain text', () => {
 
 test('drawing scores decide when a character comes back', async () => {
   const { call, at, db } = await ready();
-  const [item] = await call('GET', `${at}/draw?text=${encodeURIComponent('水')}`);
-  assert.ok(item.fresh);
+  const water = async () => (await call('GET', `${at}/draw?text=${encodeURIComponent('水')}`))[0].cells[0];
+  const draw = (score: number) => call('POST', `${at}/draw`, { chars: [{ char: '水', score }] });
+  const row = () => db.get("SELECT due, days FROM drawings WHERE char = '水'")!;
+  assert.ok((await water()).fresh);
   assert.ok((await call('GET', `/api/strokes?char=${encodeURIComponent('水')}`)).strokes.length === 4);
-  await call('POST', `${at}/draw`, { char: '水', score: 90 });
-  assert.equal((await call('GET', `${at}/draw?text=${encodeURIComponent('水')}`))[0].fresh, false);
-  assert.ok(db.get("SELECT due FROM drawings WHERE char = '水'")!.due > Date.now());
-  await call('POST', `${at}/draw`, { char: '水', score: 40 });
-  assert.ok(db.get("SELECT due FROM drawings WHERE char = '水'")!.due <= Date.now());
+  await draw(90);
+  assert.equal((await water()).fresh, false);
+  assert.ok(row().due > Date.now());
+  const before = row();
+  await draw(95);
+  assert.deepEqual(row(), before, 'drawn again before it is due, it does not move further away');
+  await draw(40);
+  assert.ok(row().due <= Date.now());
+});
+
+test('a word is drawn whole, with one space for each character', async () => {
+  const { call, at, db } = await ready();
+  const text = async (t: string) => (await call('GET', `${at}/draw?text=${encodeURIComponent(t)}`)) as any[];
+  const [start, ...more] = await text('开始');
+  assert.equal(more.length, 0);
+  assert.deepEqual([start.text, start.word.reading, start.cells.map((c: any) => c.char)], ['开始', 'kāi shǐ', ['开', '始']]);
+  const [shirt] = await text('T恤。');
+  assert.deepEqual([shirt.before, shirt.cells.map((c: any) => [c.char, c.after])], ['T', [['恤', '。']]]);
+  assert.deepEqual((await text('妈妈'))[0].cells.map((c: any) => c.fresh), [true, false]);
+
+  for (const i of await call('GET', `${at}/draw`)) assert.equal(i.cells.map((c: any) => c.char).join(''), i.text);
+
+  // 开 is a word of its own here, and 始 is new. It was 开, then only the 始 of 开始.
+  const id = Number(at.split('/').pop());
+  for (const [n, term] of ['开', '开始', '水', '水果', '人'].entries()) db.run("INSERT INTO words (lang_id, term, key, stage, started, created) VALUES (?, ?, ?, 'learning', ?, 1)", id, term, term, n + 1);
+  const words = async () => (await call('GET', `${at}/draw`)).map((i: any) => i.text);
+  assert.deepEqual(await words(), ['开', '开始', '水', '水果']);
+  await call('POST', `${at}/draw`, { chars: [...'开始水果人'].map((char) => ({ char, score: 90 })) });
+  db.run("UPDATE drawings SET due = 1 WHERE char = '始'");
+  assert.equal((await words())[0], '开始', 'a character comes back inside its word');
+});
+
+test('sentences to draw come with the level, from characters that are drawn well', async () => {
+  const { call, at, db } = await ready();
+  const id = Number(at.split('/').pop());
+  const sentences = async () => (await call('GET', `${at}/draw`)).filter((i: any) => i.kind === 'sentence');
+  await call('POST', `${at}/words`, { words: [{ term: '水', meaning: 'water' }] });
+  db.run("UPDATE words SET stage = 'known', example = '我喝水。', example_reading = 'wǒ hē shuǐ.', example_meaning = 'I drink water.' WHERE term = '水'");
+  await call('POST', `${at}/draw`, { chars: [...'我喝水'].map((char) => ({ char, score: 90 })) });
+  assert.equal((await sentences()).length, 0, 'not at level 0');
+  await call('POST', `${at}/level`, { band: 0 });
+  const [s] = await sentences();
+  assert.deepEqual([s.text, s.word.meaning, s.cells.length, s.cells[2].after], ['我喝水。', 'I drink water.', 3, '。']);
+  db.run("UPDATE drawings SET last = 50 WHERE lang_id = ? AND char = '喝'", id);
+  assert.equal((await sentences()).length, 0, 'not with a character that is still weak');
+  assert.ok(sentencePlan(4).length > sentencePlan(1).length);
 });
 
 test('exercises that cannot be answered are left out', () => {

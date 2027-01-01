@@ -134,6 +134,8 @@ Correct | 对 了 ！ | Correct ! | correct
 Not quite | 不 对 | Pas tout à fait | tout
 New word | 新 词 | Nouveau mot | nouveau, mot
 Write this character | 写 这 个 字 | Écris ce caractère | écrire, caractère
+Write this word | 写 这 个 词 | Écris ce mot | écrire, mot
+Write this sentence | 写 这 个 句子 | Écris cette phrase | écrire, phrase
 Watch the strokes | 看 怎么 写 | Regarde les traits | regarder, trait
 Well done | 很 好 ！ | Très bien ! | très, bien
 Read it to me | 读 给 我 听 | Lis-moi le texte | lire, texte
