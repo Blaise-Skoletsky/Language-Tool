@@ -11,7 +11,7 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "build": "vite build && node scripts/build-main.mjs",
+    "build": "vite build && node scripts/build-main.mjs && node scripts/build-licenses.mjs",
     "start": "npm run build && electron .",
     "dev:web": "npm run build && node scripts/serve.ts",
     "typecheck": "tsc --noEmit",

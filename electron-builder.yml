@@ -17,6 +17,7 @@ files:
 extraFiles:
   - { from: LICENSE, to: LICENSE.txt }
   - THIRD-PARTY.md
+  - { from: dist/licenses.txt, to: THIRD-PARTY-LICENSES.txt }
 electronLanguages: [en-US]
 win:
   target: [{ target: nsis, arch: [x64] }]

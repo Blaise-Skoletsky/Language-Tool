@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Stage, Word } from '../../core/types.ts';
+import type { Media, Stage, Word } from '../../core/types.ts';
 import { get, post, put, raw } from '../api.ts';
 import { plural, sideName, STAGES, useApp, useLoad, tag, glyphs } from '../context.ts';
 import { T, useT } from '../label.tsx';
@@ -101,6 +101,12 @@ function Add({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** Who made a recording or photo, under which licence, with a link to where it came from. */
+function Credit({ of }: { of: Media }) {
+  const text = credit(of) || 'Source';
+  return <span className="small soft">{of.source.startsWith('https://') ? <a href={of.source} target="_blank" rel="noreferrer">{text}</a> : credit(of)}</span>;
+}
+
 function Edit({ word, onClose }: { word: Word; onClose: () => void }) {
   const { lang, run, refresh } = useApp();
   const [w, setW] = useState(word);
@@ -126,10 +132,11 @@ function Edit({ word, onClose }: { word: Word; onClose: () => void }) {
       <div className="stack wide">
         {fields.map(([key, label, foreign]) => <label key={key} className="field">{label}<input type="text" value={String(w[key] ?? '')} lang={foreign ? tag(lang) : undefined} onChange={(e) => setW({ ...w, [key]: e.target.value })} /></label>)}
       </div>
+      {w.audio?.kind === 'person' && <span className="small soft">Recording: <Credit of={w.audio} /></span>}
       <div className="stack wide">
         <h3><T>Picture</T></h3>
         <Picture word={w} />
-        {w.picture && <span className="small soft">{credit(w.picture)}</span>}
+        {w.picture && <Credit of={w.picture} />}
         <form className="row wide wrap" onSubmit={(e) => (e.preventDefault(), search())}>
           <input className="grow" type="text" value={find} onChange={(e) => setFind(e.target.value)} placeholder={w.meaning.split(/[;,(]/)[0]} aria-label="Find a picture" />
           <button className="btn" disabled={busy}><T>Find photos</T></button>
