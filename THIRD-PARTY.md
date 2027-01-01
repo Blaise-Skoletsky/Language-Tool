@@ -1,4 +1,4 @@
-# Third-party work in Pentaglot
+# Third-party work in Polyglade
 
 The app's own code is under the Apache License 2.0 (see `LICENSE`). The installer also contains espeak-ng, which is under GPL-3.0, so the installed app as a whole is distributed under the terms of the GPL-3.0 (`LICENSE-GPL-3.0.txt` in the installed app). The source is at https://github.com/Blaise-Skoletsky/Language-Tool.
 

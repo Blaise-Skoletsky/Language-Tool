@@ -1,5 +1,5 @@
 <!-- The app's name is in this title, the installer's file name below and the title of THIRD-PARTY.md. -->
-# Pentaglot
+# Polyglade
 
 A free, open-source Windows app for learning **Chinese** and **French**. Flashcards, lessons, listening, conversation, reading and writing all share one list of the words you know, so everything stays at your level and gets harder as you do.
 
@@ -13,7 +13,7 @@ The lessons, texts and conversations are written for you by AI, through the Chat
 
 You need Windows 10 or 11, about 2 GB of free space and a microphone.
 
-1. Download [`Pentaglot-Setup.exe`](../../releases/latest/download/Pentaglot-Setup.exe) and open it. It needs no administrator rights.
+1. Download [`Polyglade-Setup.exe`](../../releases/latest/download/Polyglade-Setup.exe) and open it. It needs no administrator rights.
 2. Windows may say **Windows protected your PC**, because the installer isn't signed. Choose **More info**, then **Run anyway**. If Smart App Control is on, Windows 11 can block the app with no such choice.
 3. Pick a language. The app offers to install [Codex](https://developers.openai.com/codex/cli) or [Claude Code](https://code.claude.com/docs/en/setup) and to open its sign-in. You can skip this and do it later in Settings.
 4. Let it download its speech tools. This happens once, and takes 300 to 650 MB depending on the language.
