@@ -1,6 +1,6 @@
 ---
 name: anki-deck
-description: Write a vocabulary deck from a learner's request, in the word format that Pentaglot imports and exports to Anki.
+description: Write a vocabulary deck from a learner's request, in the word format that Polyglade imports and exports to Anki.
 ---
 
 # Writing an Anki deck

@@ -60,4 +60,4 @@ for (const code of codes) {
   out[code] = best.map((b) => (b.score > cut ? String.fromCharCode(97 + Math.max(0, names.indexOf(b.name === 'feelings' ? 'people' : b.name))) : '.')).join('');
   console.log(code);
 }
-writeFileSync(file, `${JSON.stringify(Object.fromEntries(Object.entries(out).sort()), null, 0)}\n`);
+writeFileSync(file, `{\n${Object.entries(out).sort().map(([code, letters]) => `${JSON.stringify(code)}: ${JSON.stringify(letters)}`).join(',\n')}\n}\n`);

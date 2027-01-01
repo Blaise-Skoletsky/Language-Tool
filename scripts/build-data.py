@@ -2,28 +2,35 @@
 
     pip install wordfreq simplemma pypinyin emoji
     python scripts/build-data.py path/to/complete.min.json
+    python scripts/build-data.py --french path/to/Lexique383.tsv
+    node scripts/build-topics.mjs fr
 
-The argument is complete.min.json from github.com/drkameleon/complete-hsk-vocabulary.
+The first file is complete.min.json from github.com/drkameleon/complete-hsk-vocabulary.
+The second is the table of Lexique 3.83, from lexique.org. The list of French needs
+no packages. Topics follow the order of a list, so build them again after a list changes.
 """
+import csv
 import json
 import re
 import sys
+from collections import Counter, defaultdict
 from pathlib import Path
-
-import emoji
-import simplemma
-import wordfreq
-from pypinyin import Style, pinyin
 
 OUT = Path(__file__).resolve().parent.parent / "data"
 SIZE = 8000
 
 # Single letters that are words. Everything else of one letter is a clipped form such as "l'".
-SHORT = {"fr": {"à", "y"}, "es": {"y", "a", "o"}, "it": {"e", "a", "o", "è"}, "pt": {"e", "a", "o", "é", "à"}, "en": {"a", "i"}}
-# Clipped forms, abbreviations and vulgar words that do not belong in lessons.
-ODD = {"fr": set("qu etc ii iii ci ah oh ben ok mec merde putain cul foutre con connard connerie bordel chier salope pute enculer hein the of and in to it is you for on my be this that at by st dr mm km kg cm or via vs of france paris québec canada europe françois louis pierre jean paul jacques marie michel nicolas macron sarkozy hollande montréal lyon marseille bruxelles belgique suisse allemagne italie espagne angleterre russie chine japon afrique algérie maroc tunisie syrie israël trump new the no me my pari miser".split()) - {"or", "on"}}
-# Pronouns the lemmatizer folds together, though a learner needs each one.
-KEEP = {"fr": set("je tu il elle nous vous ils elles on".split())}
+SHORT = {"es": {"y", "a", "o"}, "it": {"e", "a", "o", "è"}, "pt": {"e", "a", "o", "é", "à"}, "en": {"a", "i"}}
+# French: words that do not belong in lessons. Coarse words, then clipped forms and bits of other languages.
+ODD = set("""merde merdique emmerder emmerdeur putain pute cul foutre foutu con conne connard connasse connerie déconner bordel chier chiant chiotte salope salaud saloperie
+enculer enculé baiser niquer bite couille branler branleur pisser nichon garce gouine pédé pd tapette nègre négro bougnoule youpin bâtard enfoiré trou-du-cul sodomiser
+l'un l'une d'autres est ben mme faîte jules pissou parce-qu jusqu lorsqu puisqu quoiqu sous-titrage sous-titre etc ii iii ci st dr mm cm km kg ok ya the of and in to it is you for on my be this that at by via vs do go if us as no""".split()) - {"on"}
+# Sounds and cries are left out, apart from these.
+CRIES = {"merci", "pardon", "allô", "bravo", "hélas", "chut"}
+PHRASES = {"est-ce que", "parce que", "tandis que", "afin de", "la plupart"}
+# The counts are from before 2007. These words are everyday ones now, or the app needs them itself, so they come at this place at the latest.
+NEWER = {"ordinateur": 700, "internet": 750, "site": 900, "portable": 950, "message": 600, "écran": 1100, "mail": 1200, "application": 1300, "réseau": 1300, "euro": 800, "télécharger": 1450, "connexion": 1450,
+         "grammaire": 2500, "paramètre": 2500, "prononciation": 3000, "automatiquement": 4500, "exporter": 4800}
 RENAME = {"nb": "no", "fil": "tl", "sh": "sr"}
 
 # Readings that a learner meets first, where the dictionary order says otherwise.
@@ -59,6 +66,8 @@ def gloss(parts):
 
 
 def emoji_names():
+    import emoji
+
     names = {}
     for char, data in emoji.EMOJI_DATA.items():
         if data.get("status") != emoji.STATUS["fully_qualified"] or len(char.replace("\ufe0f", "")) != 1:
@@ -97,6 +106,8 @@ def fixes():
 
 
 def chinese(path):
+    from pypinyin import Style, pinyin
+
     names = emoji_names()
     fixed = fixes()
     rows = []
@@ -130,9 +141,43 @@ def write(name, rows):
     (OUT / "lists" / f"{name}.json").write_text(text, encoding="utf-8")
 
 
+def french(path):
+    """The dictionary forms of Lexique, by how often they are said in films and written in books."""
+    raw = Path(path).read_bytes()
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        text = raw.decode("latin-1")
+    number = lambda s: float(s.replace(",", ".") or 0)
+    use, kinds = Counter(), defaultdict(Counter)
+    for row in csv.DictReader(text.splitlines(), delimiter="\t"):
+        row = {re.sub(r"^\d+_", "", k): v for k, v in row.items() if k}
+        # A spreadsheet once turned two of the words into capitals. The table has no œ.
+        word = re.sub(r"oe(?=[ui])", "œ", row["lemme"].lower())
+        said, written = number(row["freqfilms2"]), number(row["freqlivres"])
+        use[word] += said * 0.75 + written * 0.25
+        kinds[word][row["cgram"]] += said + written
+    out = []
+    for word, _ in use.most_common():
+        kind = kinds[word].most_common(1)[0][0]
+        if word in ODD or word.endswith("'") or (len(word) == 1 and word not in "ày") or (" " in word and word not in PHRASES) or (kind == "ONO" and word not in CRIES):
+            continue
+        out.append(word)
+    for word, place in sorted(NEWER.items(), key=lambda p: p[1]):
+        if word not in out[:place]:
+            if word in out:
+                out.remove(word)
+            out.insert(place - 1, word)
+    write("fr", out[:SIZE])
+    print("fr", len(out[:SIZE]))
+
+
 def frequency():
+    import simplemma
+    import wordfreq
+
     for lang in wordfreq.available_languages("best"):
-        if lang == "zh":
+        if lang in ("zh", "fr"):
             continue
         try:
             simplemma.lemmatize("test", lang="hbs" if lang == "sh" else lang)
@@ -150,8 +195,8 @@ def frequency():
                 continue
             if len(word) == 1 and re.match(r"[a-zà-ÿа-я]", word) and word not in SHORT.get(lang, ()):
                 continue
-            base = word if word in KEEP.get(lang, ()) else lemma(word)
-            if not real(base) or base in ODD.get(lang, ()):
+            base = lemma(word)
+            if not real(base):
                 continue
             if base in seen or word in seen:
                 continue
@@ -163,6 +208,9 @@ def frequency():
         print(lang, len(out), end="; ")
 
 
-chinese(sys.argv[1])
-if "--chinese-only" not in sys.argv:
-    frequency()
+if sys.argv[1] == "--french":
+    french(sys.argv[2])
+else:
+    chinese(sys.argv[1])
+    if "--chinese-only" not in sys.argv:
+        frequency()

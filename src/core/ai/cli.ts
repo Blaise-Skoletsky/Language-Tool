@@ -1,5 +1,5 @@
 import { spawn } from 'cross-spawn';
-import { spawn as spawnRaw } from 'node:child_process';
+import { spawn as spawnRaw, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
@@ -62,6 +62,19 @@ interface Output {
   stderr: string;
 }
 
+const running = new Set<ChildProcess>();
+
+function stop(child: ChildProcess): void {
+  // On Windows a .cmd shim starts a child of its own, which must stop too.
+  if (process.platform === 'win32' && child.pid) spawnRaw('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true }).on('error', () => {});
+  else child.kill();
+}
+
+/** Called when the app closes, so that no request goes on using the plan for an answer nobody reads. */
+export function stopPrograms(): void {
+  for (const child of running) stop(child);
+}
+
 /** One run of a tool in a folder of its own. */
 interface Job {
   cwd: string;
@@ -74,6 +87,7 @@ interface Job {
 function execute(path: string, args: string[], input: string, cwd: string, ms: number, job?: Job, enough?: (stdout: string) => boolean): Promise<Output> {
   return new Promise((resolve, reject) => {
     const child = spawn(path, args, { cwd, env: subscriptionEnv(), windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    running.add(child);
     let stdout = '';
     let stderr = '';
     let late = false;
@@ -81,9 +95,7 @@ function execute(path: string, args: string[], input: string, cwd: string, ms: n
     if (job) job.closed = new Promise((r) => (ended = r));
     const timer = setTimeout(() => {
       late = true;
-      // On Windows a .cmd shim starts a child of its own, which must stop too.
-      if (process.platform === 'win32' && child.pid) spawnRaw('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true });
-      else child.kill();
+      stop(child);
     }, ms);
     child.stdout!.setEncoding('utf8').on('data', (d) => {
       stdout += d;
@@ -94,11 +106,13 @@ function execute(path: string, args: string[], input: string, cwd: string, ms: n
     child.stdin!.on('error', () => {}); // The program may exit before it reads everything.
     child.on('error', (e) => {
       clearTimeout(timer);
+      running.delete(child);
       ended();
       reject(e);
     });
     child.on('close', (code) => {
       clearTimeout(timer);
+      running.delete(child);
       ended();
       if (late) reject(new UserError('The AI took too long to answer. Try again, or ask for something shorter.', 504));
       else resolve({ code, stdout, stderr });
@@ -131,6 +145,21 @@ export async function providerStatus(db: Db, provider: Provider): Promise<Provid
   } catch {
     return { installed: true, signedIn: false, subscription: false, detail: 'Installed, but it did not report its sign-in', path, model };
   }
+}
+
+// The install commands that Anthropic and OpenAI give for Windows.
+const INSTALL: Record<Provider, string> = { claude: 'irm https://claude.ai/install.ps1 | iex', codex: 'irm https://chatgpt.com/codex/install.ps1 | iex' };
+
+/** Runs the maker's own installer in a window where the person can follow it. */
+export function openInstaller(provider: Provider): { command: string; opened: boolean } {
+  const command = INSTALL[provider];
+  if (process.platform !== 'win32') return { command, opened: false };
+  const child = spawnRaw('cmd.exe', ['/d', '/c', `start "Install ${NAMES[provider]}" powershell -NoExit -NoProfile -ExecutionPolicy Bypass -Command "${command}"`], {
+    detached: true, stdio: 'ignore', windowsVerbatimArguments: true, windowsHide: true, env: subscriptionEnv(),
+  });
+  child.on('error', () => {});
+  child.unref();
+  return { command, opened: true };
 }
 
 /** Opens the tool's own sign-in in a terminal window. */

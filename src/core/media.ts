@@ -1,3 +1,4 @@
+import { AGENT } from './agent.ts';
 import { createHash } from 'node:crypto';
 import { existsSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
@@ -14,7 +15,6 @@ const SOUND: Record<string, string> = {
 };
 const IMAGE: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif', '.webp': 'image/webp' };
 const MAX_BYTES = 4_000_000;
-const AGENT = 'LanguageTool/0.1 (personal vocabulary app)';
 
 interface Credit {
   kind: 'person' | 'deck' | 'own';
@@ -152,7 +152,7 @@ async function searchMandarin(term: string, reading: string): Promise<Found | nu
   for (const t of tries) {
     const res = await get(t.url);
     await res.body?.cancel();
-    if (res.ok) return { ...t, name: 'word.mp3', license: 'CC BY-SA', source: 'https://github.com/hugolpz/audio-cmn' };
+    if (res.ok) return { ...t, name: 'word.mp3', license: 'CC BY-SA 4.0', source: 'https://github.com/hugolpz/audio-cmn' };
     if (res.status !== 404) throw new TryLater();
   }
   return null;
