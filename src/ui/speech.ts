@@ -403,7 +403,9 @@ export async function listenTo(onLevel: (level: number) => void, lang: string, e
       return heard.then((h) => h.fits);
     });
     const done = take.done.then((audio) => audio && { audio, heard: early.find((e) => e.still())?.heard ?? recognize(audio, () => true) });
-    return { stop: take.stop, done: done.finally(() => setLive(false)) };
+    const free = () => setLive(false);
+    done.then((answer) => answer?.heard).then(free, free);
+    return { stop: take.stop, done };
   } catch (e) {
     setLive(false);
     throw e;
