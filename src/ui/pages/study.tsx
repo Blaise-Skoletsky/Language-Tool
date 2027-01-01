@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Rating, Side, StudyCard, Word } from '../../core/types.ts';
+import type { LookalikePair, Rating, Side, StudyCard, Word } from '../../core/types.ts';
 import { get, post } from '../api.ts';
-import { plural, sideName, useApp, useKeys, tag, glyphs } from '../context.ts';
+import { plural, sideName, useApp, useKeys, useLoad, tag, glyphs } from '../context.ts';
 import { Meaning, T } from '../label.tsx';
 import { Icon } from '../icons.tsx';
 import { Burst, FocusScreen, hueOf, Picture, KnowWord, SoundButton, Text, VoiceNote, Waiting, warm, WordRing, sayWord } from '../parts.tsx';
@@ -212,7 +212,8 @@ export function Back({ word, prompt, onPlay, voice }: { word: Word; prompt?: Sid
 }
 
 function Finished({ done, count, daily, onClose, onReward }: { done: Done; count: number; daily?: boolean; onClose: () => void; onReward: (n: number, big?: boolean) => void }) {
-  const { home, focus, go } = useApp();
+  const { home, focus, go, lang } = useApp();
+  const { data: mixed } = useLoad(() => get<LookalikePair[]>(`/languages/${lang.id}/lookalikes`), []);
   useEffect(() => {
     if (count) onReward(count, true);
   }, []);
@@ -232,6 +233,7 @@ function Finished({ done, count, daily, onClose, onReward }: { done: Done; count
       </p>
       <div className="row wrap" style={{ justifyContent: 'center' }}>
         <button className={`btn big ${home?.hasLists && daily ? '' : 'main'}`} onClick={onClose}><T>{daily ? 'See the roadmap' : 'Done'}</T></button>
+        {!!mixed?.length && <button className="btn big" onClick={() => focus({ kind: 'lookalikes' })}><T>Words you mix up</T></button>}
         <button className="btn big" onClick={() => (focus(null), go('listen'))}><T>Practise listening</T></button>
       </div>
     </div>

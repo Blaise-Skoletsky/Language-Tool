@@ -69,6 +69,12 @@ function near(meaning: string): string[] {
   return [];
 }
 
+/** Whether two meanings are in one set, such as "yesterday" and "tomorrow". */
+export const closeMeaning = (a: string, b: string): boolean => {
+  const other = senses(b);
+  return senses(a).some((s) => alike?.sets.get(s)?.some((set) => set.some((m) => m.some((n) => other.includes(plain(n))))));
+};
+
 export function shuffle<T>(items: readonly T[]): T[] {
   const a = [...items];
   for (let i = a.length - 1; i > 0; i--) {

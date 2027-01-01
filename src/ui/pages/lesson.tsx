@@ -1,12 +1,13 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import type { Option, Quiz, Word } from '../../core/types.ts';
-import { post } from '../api.ts';
+import type { LookalikePair, Option, Quiz, Word } from '../../core/types.ts';
+import { get, post } from '../api.ts';
 import { plural, useApp, useKeys, useLoad, tag, glyphs } from '../context.ts';
 import { Meaning, T } from '../label.tsx';
 import { Icon } from '../icons.tsx';
 import { Burst, FocusScreen, hueOf, KnowWord, Picture, Ring, sayWord, VoiceNote, Waiting, warm } from '../parts.tsx';
 import { SayIt, useSaid } from '../say-it.tsx';
 import { chime, stopSound, type VoiceKind } from '../speech.ts';
+import { Round } from './lookalikes.tsx';
 import { Back } from './study.tsx';
 
 type Step =
@@ -45,6 +46,7 @@ export function Lesson({ number }: { number: number }) {
   const [turn, setTurn] = useState(0);
   const [slips, setSlips] = useState(0);
   const [won, setWon] = useState<number | null>(null);
+  const [pairs, setPairs] = useState<LookalikePair[]>([]);
   useEffect(() => {
     if (!data) return;
     setSteps(plan(data));
@@ -72,15 +74,23 @@ export function Lesson({ number }: { number: number }) {
   async function finish() {
     const out = await run(() => post<{ coins: number }>(`/languages/${lang.id}/lesson/done`, { words: data!.words.map((w) => w.id) }));
     if (!out) return;
+    // A short round on words the learner mixes up closes the lesson. The lesson counts without it.
+    const mixed = await get<LookalikePair[]>(`/languages/${lang.id}/lookalikes?limit=2`).catch(() => []);
+    setPairs(mixed);
     setWon(out.coins);
-    reward(out.coins, true);
+    if (!mixed.length) reward(out.coins, true);
   }
+  const sorted = (coins: number) => {
+    setPairs([]);
+    reward(won! + coins, true);
+  };
   return (
     <FocusScreen onClose={close} progress={won !== null ? 1 : steps.length ? at / steps.length : 0}>
       {error && <Failed error={error} again={again} />}
       {!data && !error && <Waiting>Preparing the lesson</Waiting>}
       {won === null && steps[at] && <Fragment key={`${at}-${turn}`}><StepView step={steps[at]} onDone={next} /><KnowWord word={steps[at].word} onKnown={() => known(steps[at].word)} /></Fragment>}
-      {won !== null && data && (
+      {won !== null && pairs.length > 0 && <Round pairs={pairs} onDone={sorted} />}
+      {won !== null && !pairs.length && data && (
         <div className="win">
           <Ring size={150} width={12} parts={(['written', 'reading', 'meaning', 'sound', 'picture'] as const).map((s) => ({ hue: hueOf(s), fill: 1 }))} />
           <h1><T n={number}>{'Lesson {n} done'}</T></h1>
@@ -116,6 +126,7 @@ function StepView({ step, onDone, test }: { step: Step; onDone: (right: boolean)
     if (picked) return;
     setPicked(o);
     chime(isRight(o) ? 'right' : 'wrong');
+    if (!isRight(o) && o.term) post(`/words/${word.id}/mixup`, { term: o.term }).catch(() => {});
     if (step.kind !== 'hear' && !quiet) setTimeout(() => play(), 300);
   }
   const spoken = said.word;

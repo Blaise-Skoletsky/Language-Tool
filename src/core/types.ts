@@ -122,6 +122,20 @@ export interface Option {
 /** Four answers for each way of asking: by ear, by eye, and for the word itself. */
 export type Quiz = Record<'hear' | 'read' | 'find', Option[]>;
 
+/** One question about a pair: pick the word by ear, pick it by its meaning, or pick the meaning. */
+export interface LookalikeAsk {
+  kind: 'hear' | 'find' | 'read';
+  /** The id of the right answer. */
+  word: number;
+}
+
+/** Two words that the learner mixes up. */
+export interface LookalikePair {
+  a: Word;
+  b: Word;
+  asks: LookalikeAsk[];
+}
+
 export type StageCounts = Record<Stage, number>;
 
 export interface Deck {

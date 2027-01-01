@@ -14,6 +14,7 @@ import { Draw } from './pages/draw.tsx';
 import { Grammar } from './pages/grammar.tsx';
 import { Checkpoint, Lesson } from './pages/lesson.tsx';
 import { Listen } from './pages/listen.tsx';
+import { Lookalikes } from './pages/lookalikes.tsx';
 import { Read } from './pages/read.tsx';
 import { Settings, Shop } from './pages/settings.tsx';
 import { Placement } from './pages/placement.tsx';
@@ -244,6 +245,7 @@ export function App() {
       {focus?.kind === 'cards' && <Study key={`cards-${focus.deck}`} deck={focus.deck} daily={focus.daily} />}
       {focus?.kind === 'lesson' && <Lesson key={focus.number} number={focus.number} />}
       {focus?.kind === 'checkpoint' && <Checkpoint key={focus.number} number={focus.number} />}
+      {focus?.kind === 'lookalikes' && <Lookalikes />}
       {focus?.kind === 'grammar' && <Grammar key={focus.unit} unit={focus.unit} />}
       {focus?.kind === 'placement' && <Placement />}
       {looked && <Entry entry={looked} onClose={() => setLooked(null)} />}

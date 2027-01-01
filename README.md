@@ -20,6 +20,7 @@ The first lessons, flashcards, Anki decks, drawing and the Chinese dictionary wo
 - **A path of lessons.** New words, drawing, listening, grammar, reading and talking take turns, from level 0. Most units gather words on a topic such as food or travel. Skip any part you like. A level test, or picking your level, moves you ahead.
 - **A fair level test.** Words first, then speaking, understanding and writing. It shows right or wrong after each question and weighs all your answers together, so one slip does not set you back.
 - **"I know this word."** Stops the questions about a word. It comes back only if you keep missing it.
+- **Words you mix up.** The app remembers which words you take for each other, such as 买 and 卖 or *dessus* and *dessous*. A short round at the end of a lesson puts the two side by side with the difference marked, then asks which is which, by ear and by eye. A pair goes away after three clean rounds on different days. You can also start a round from the roadmap or after your cards.
 - **Grammar.** Short lessons that compare each point with your own language, with exercises.
 - **Listen, Talk, Read.** Sentences, conversations and texts written around your words, and real texts from the web that open in the app. Read-aloud runs from 0.5x to 2x, and each text ends with questions.
 - **Write.** Once you know about 60 words, the app asks questions and you type the answers. They grow from one sentence to long texts, and each comes back corrected, with a better way to say it. For Chinese, pinyin without tones is fine.

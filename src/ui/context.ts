@@ -11,6 +11,7 @@ export type Focus =
   | { kind: 'cards'; deck?: number; daily?: boolean }
   | { kind: 'lesson'; number: number }
   | { kind: 'checkpoint'; number: number }
+  | { kind: 'lookalikes' }
   | { kind: 'grammar'; unit: number }
   | { kind: 'placement' };
 

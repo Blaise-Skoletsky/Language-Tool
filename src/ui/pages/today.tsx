@@ -95,6 +95,13 @@ export function Today() {
             <div className="row between wide"><h2><T>Your words</T></h2><button className="btn bare" onClick={() => go('dictionary')}><T>See all</T></button></div>
             <StageBar counts={home.counts} />
           </div>
+          {home.mixups.count > 0 && (
+            <div className="panel stack wide">
+              <h2><T>Words you mix up</T></h2>
+              <div className="row wrap" style={{ gap: 8 }}>{home.mixups.pairs.map(([a, b]) => <span key={`${a} ${b}`} className="chip" style={{ cursor: 'default' }} lang={tag(lang)}>{glyphs(lang, a)} / {glyphs(lang, b)}</span>)}</div>
+              <button className="btn" onClick={() => focus({ kind: 'lookalikes' })}><T>Practise it</T></button>
+            </div>
+          )}
           <Forecast days={home.stats.forecast} recall={home.stats.recall} />
         </aside>
       </div>
