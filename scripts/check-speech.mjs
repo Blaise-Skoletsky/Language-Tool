@@ -1,4 +1,5 @@
 // Times the check of a spoken word in the real app, with a recording as the microphone. Run npm run build first.
+// It makes no sound, and its window is opened minimized.
 // Usage: npm run check:speech [folder that holds the downloaded speech models]
 // The recording is 你 from audio-cmn by Yue Tan (CC BY-SA).
 import { spawn } from 'node:child_process';
@@ -12,11 +13,14 @@ const ENDS = 1556; // The word ends this many milliseconds into the recording.
 const data = mkdtempSync(join(tmpdir(), 'language-tool-speech-'));
 if (process.argv[2]) cpSync(process.argv[2], join(data, 'data', 'models'), { recursive: true });
 const wav = resolve(import.meta.dirname, '../test/fixtures/ni.wav');
-const child = spawn(electron, ['.', '--remote-debugging-port=0', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${wav}%noloop`, ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
+const child = spawn(electron, ['-r', resolve(import.meta.dirname, 'out-of-the-way.cjs'), '.', '--remote-debugging-port=0', '--mute-audio', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${wav}%noloop`, ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
   { env: { ...process.env, LANGUAGE_TOOL_DATA: data }, stdio: ['ignore', 'ignore', 'pipe'] });
 let log = '';
 child.stderr.on('data', (d) => (log += d));
 let code = 1;
+// A test that is cut off must not leave its window open.
+process.on('exit', () => child.kill());
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => process.exit(1));
 try {
   const until = async (what, get, seconds = 30) => {
     for (const end = Date.now() + seconds * 1000; Date.now() < end; await wait(100)) {
@@ -30,17 +34,18 @@ try {
   const socket = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((done) => (socket.onopen = done));
   let id = 0;
-  const run = (expression) => new Promise((done) => {
+  const send = (method, params) => new Promise((done) => {
     const mine = ++id;
     const answer = ({ data: raw }) => {
       const m = JSON.parse(raw);
       if (m.id !== mine) return;
       socket.removeEventListener('message', answer);
-      done(m.result?.result?.value);
+      done(m.result);
     };
     socket.addEventListener('message', answer);
-    socket.send(JSON.stringify({ id: mine, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
+    socket.send(JSON.stringify({ id: mine, method, params }));
   });
+  const run = async (expression) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }))?.result?.value;
   const click = (text) => until(`"${text}"`, () => run(`(() => { const b = [...document.querySelectorAll('button:not(:disabled)')].find((b) => b.innerText.includes(${JSON.stringify(text)})); b?.click(); return !!b; })()`));
   await click('Chinese');
   // Whichever word the lesson asks for, the answer is compared with the one in the recording.
