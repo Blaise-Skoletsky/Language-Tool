@@ -10,6 +10,7 @@ The data below keeps its own licences. Where one says ShareAlike (SA), a changed
 | --- | --- | --- |
 | [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict), published by MDBG | The Chinese dictionary (`data/dict/zh.json.gz`) and the meanings in `data/lists/zh.json`. Changed: pinyin rewritten in tone marks, meanings shortened in the list | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | [complete-hsk-vocabulary](https://github.com/drkameleon/complete-hsk-vocabulary) by Yanis Zafirópulos | HSK levels in `data/lists/zh.json` | MIT |
+| [Lexique 3.83](http://www.lexique.org) by Boris New, Christophe Pallier, Ronald Peereman, Sophie Dufour, Christian Lachaud and others ([how to cite it](#how-to-cite-lexique)) | The French word list, `data/lists/fr.json`. Changed: the 8,000 most used dictionary forms, ordered by use in films and books, without coarse words and with a few modern words moved up | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | [wordfreq](https://github.com/rspeer/wordfreq) by Robyn Speer | Order of the words in the other files in `data/lists`. Changed: the 8,000 most common words, as dictionary forms, without numbers | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), see [its sources](#sources-of-wordfreq) |
 | [simplemma](https://github.com/adbar/simplemma) by Adrien Barbaresi | Dictionary forms in those files | MIT, with [data under open licences](https://github.com/adbar/simplemma/tree/main/licenses) |
 | [Make Me a Hanzi](https://github.com/skishore/makemeahanzi) by Shaunak Kishore, through [hanzi-writer-data](https://github.com/chanind/hanzi-writer-data) | Strokes (`data/strokes` in the installed app), from the fonts AR PL KaitiM GB and AR PL UKai, © 1999 Arphic Technology Co., Ltd. | Arphic Public License (`data/strokes/ARPHICPL.TXT`) |
@@ -65,6 +66,11 @@ Some recordings on Tatoeba are for non-commercial use only. Keep that in mind if
 ## Used to make the data, not in the app
 
 [paraphrase-multilingual-MiniLM-L12-v2](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2) (Apache-2.0) sorted words into topics for `data/topics.json`. [pypinyin](https://github.com/mozillazg/python-pinyin) (MIT) helped choose readings.
+
+## How to cite Lexique
+
+- New, Boris, Christophe Pallier, Marc Brysbaert and Ludovic Ferrand. 2004. "Lexique 2: A New French Lexical Database." *Behavior Research Methods, Instruments, & Computers* 36 (3): 516–524.
+- New, Boris, Marc Brysbaert, Jean Veronis and Christophe Pallier. 2007. "The Use of Film Subtitles to Estimate Word Frequencies." *Applied Psycholinguistics* 28 (4): 661–677. https://doi.org/10.1017/S014271640707035X
 
 ## Sources of wordfreq
 

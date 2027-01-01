@@ -157,7 +157,7 @@ export function Settings() {
       <section className="stack small soft">
         <h3>Where things come from</h3>
         <p>Recordings of Chinese: Audio-CMN (CC BY-SA 4.0, 2015), Chen Wang, Yue Tan, Nicolas Vion, Hugo Pierre Lopez. Other recordings and photos: volunteers on Wikimedia Commons, Lingua Libre and Tatoeba. Edit a word to see who made its recording and picture.</p>
-        <p>Computer voices: Kokoro, Supertonic 3 by Supertone, and Piper. Speech recognition: Whisper. Example sentences: Tatoeba (CC BY 2.0 FR). Chinese dictionary: CC-CEDICT (CC BY-SA 4.0). HSK lists: complete-hsk-vocabulary, after the 2026 standard. Other definitions: Wiktionary (CC BY-SA 4.0). Other word lists: wordfreq by Robyn Speer (CC BY-SA 4.0). Stroke order: Make Me a Hanzi and Hanzi Writer, from fonts by Arphic Technology. Cards are timed with FSRS.</p>
+        <p>Computer voices: Kokoro, Supertonic 3 by Supertone, and Piper. Speech recognition: Whisper. Example sentences: Tatoeba (CC BY 2.0 FR). Chinese dictionary: CC-CEDICT (CC BY-SA 4.0). HSK lists: complete-hsk-vocabulary, after the 2026 standard. Other definitions: Wiktionary (CC BY-SA 4.0). French word list: Lexique 3.83 (CC BY-SA 4.0). Other word lists: wordfreq by Robyn Speer (CC BY-SA 4.0). Stroke order: Make Me a Hanzi and Hanzi Writer, from fonts by Arphic Technology. Cards are timed with FSRS.</p>
         <p><a href="https://github.com/Blaise-Skoletsky/Language-Tool/blob/main/THIRD-PARTY.md" target="_blank" rel="noreferrer">The full list, with every licence</a></p>
       </section>
       {ending && <Ending action={ending} onClose={() => setEnding(null)} />}

@@ -115,6 +115,7 @@ Ideas, bug reports and pull requests are welcome. You don't need to write code: 
 | The built-in first lessons | `data/starters/zh.txt`, `data/starters/fr.txt` |
 | The app's own words in Chinese and French | `data/labels.txt` |
 | A wrong meaning or reading in the Chinese list | `data/zh-fixes.txt`, then run `scripts/build-data.py` |
+| Words missing from the French list, or that don't belong there | The lists at the top of `scripts/build-data.py` |
 | Wrong choices that are too alike, or not alike enough | `data/alike.txt` |
 | How the AI writes cards | `skills/anki-deck/SKILL.md` |
 | What the AI is asked in each mode | `src/core`: `decks.ts`, `grammar.ts`, `listening.ts`, `reading.ts`, `tutor.ts`, `writing.ts` |
@@ -146,7 +147,7 @@ This app stands on the work of many people who shared theirs:
 - **Photos:** Wikimedia Commons. The app shows the author and licence of each photo and recording when you edit a word.
 - **Computer voices:** [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) for Chinese and French, [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) and [Piper](https://huggingface.co/rhasspy/piper-voices) for others, with pronunciation by [espeak-ng](https://github.com/espeak-ng/espeak-ng).
 - **Speech recognition:** [Whisper](https://github.com/openai/whisper) by OpenAI.
-- **Words:** [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict), [complete-hsk-vocabulary](https://github.com/drkameleon/complete-hsk-vocabulary), [Wiktionary](https://en.wiktionary.org) and [wordfreq](https://github.com/rspeer/wordfreq) by Robyn Speer.
+- **Words:** [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict), [complete-hsk-vocabulary](https://github.com/drkameleon/complete-hsk-vocabulary), [Lexique 3.83](http://www.lexique.org) by Boris New, Christophe Pallier and others for French, [Wiktionary](https://en.wiktionary.org), and [wordfreq](https://github.com/rspeer/wordfreq) by Robyn Speer for the other languages.
 - **Sentences:** Tatoeba.
 - **Strokes:** [Make Me a Hanzi](https://github.com/skishore/makemeahanzi) and [Hanzi Writer](https://github.com/chanind/hanzi-writer), from fonts by Arphic Technology.
 - **Timing of cards:** [FSRS](https://github.com/open-spaced-repetition), by the Open Spaced Repetition group.

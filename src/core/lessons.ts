@@ -158,7 +158,8 @@ export function path(db: Db, langId: number, all = false): { units: PathUnit[]; 
       // A word missed in the level test comes back as a card. It must not send the learner back to its lesson.
       const done = covers(words) || words.every((w) => begun.has(keyOf(w.term, lang.code)));
       unit.lessons.push({ number: u * PER_UNIT + i + 1, words: words.map((w) => w.term), state: done ? 'done' : open ? 'open' : 'locked' });
-      if (!done && u >= covered) open = false;
+      // After a word list changes, a unit that was passed can hold new words. They must not close the units after it.
+      if (!done && u >= covered && !passed.has(u + 1)) open = false;
     });
     for (const [kind, after] of ORDER) {
       if ((kind === 'draw' && !canDraw(lang.code)) || (kind === 'write' && u + 1 < WRITE_FROM)) continue;

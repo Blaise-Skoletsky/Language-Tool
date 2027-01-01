@@ -29,6 +29,21 @@ test('lessons unlock in order, with a checkpoint after five', async () => {
   assert.equal(p.units[1].lessons[0].state, 'open');
 });
 
+test('new words in a unit that was passed do not close the units after it', async () => {
+  const { call, db } = app();
+  const { id } = await call('POST', '/api/languages', { code: 'fr', nativeCode: 'en' });
+  for (let n = 1; n <= 5; n++) {
+    const { words } = await call('POST', `/api/languages/${id}/lesson`, { number: n });
+    await call('POST', `/api/languages/${id}/lesson/done`, { words: words.map((w: any) => w.id) });
+  }
+  const { words } = await call('POST', `/api/languages/${id}/checkpoint`, { number: 1 });
+  await call('POST', `/api/languages/${id}/checkpoint/done`, { number: 1, results: words.map((w: any) => ({ id: w.id, correct: true })) });
+  // As after an update of the word list: the learner never met this word, though its unit is behind them.
+  db.run("DELETE FROM words WHERE lang_id = ? AND term = 'merci'", id);
+  const { units, current } = await call('GET', `/api/languages/${id}/path`);
+  assert.deepEqual([current, units[0].lessons[0].state, units[1].lessons[0].state], [2, 'open', 'open']);
+});
+
 const LEVELS = { zh: 7, fr: 5 };
 
 /** Takes the whole test as someone at a level would, except for the answers that `slip` picks. */
