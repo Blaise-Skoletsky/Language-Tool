@@ -1,26 +1,34 @@
-<!-- The app's name is in this title, the installer's file name below and the title of THIRD-PARTY.md. -->
+<!-- The app's name is in this title, the download section and the title of THIRD-PARTY.md. -->
 # Polyglade
 
 A free, open-source Windows app for learning **Chinese** and **French**. Flashcards, lessons, listening, conversation, reading and writing all share one list of the words you know, so everything stays at your level and gets harder as you do.
 
 The lessons, texts and conversations are written for you by AI, through the ChatGPT or Claude plan you already have. There is no account to make, nothing to buy and no API key.
 
+## Download and run it
+
+**[⬇ Download Polyglade for Windows](../../releases/latest/download/Polyglade-Setup.exe)** (free, Windows 10 or 11, no GitHub account needed)
+
+1. Click the download link above. If your browser warns about the file, choose **Keep**.
+2. Open **Polyglade-Setup.exe** from your Downloads folder.
+3. If a blue box says **Windows protected your PC**, click **More info**, then **Run anyway**. Windows shows this for apps without a paid certificate, and this one has none.
+4. Polyglade installs and opens by itself. Pick a language and follow the steps on screen.
+
+Next time, open it from the Start menu, like any other app.
+
+**To update:** do nothing. New versions download by themselves and go in when you close the app. To update right away, click **Restart to update** when it shows up in the menu. If that ever fails, download the file above again and open it. Your progress stays.
+
 ![The lesson path](docs/today.png)
 
-[Install](#install) · [What it does](#what-it-does) · [How it uses your AI plan](#how-it-uses-your-ai-plan) · [How it works](#how-it-works) · [Change it or help](#change-it-or-help) · [Credits](#credits)
+[What it does](#what-it-does) · [Good to know](#good-to-know) · [How it uses your AI plan](#how-it-uses-your-ai-plan) · [How it works](#how-it-works) · [Change it or help](#change-it-or-help) · [Credits](#credits)
 
-## Install
+### Good to know
 
-You need Windows 10 or 11, about 2 GB of free space and a microphone.
-
-1. Download [`Polyglade-Setup.exe`](../../releases/latest/download/Polyglade-Setup.exe) and open it. It needs no administrator rights.
-2. Windows may say **Windows protected your PC**, because the installer isn't signed. Choose **More info**, then **Run anyway**. If Smart App Control is on, Windows 11 can block the app with no such choice.
-3. Pick a language. The app offers to install [Codex](https://developers.openai.com/codex/cli) or [Claude Code](https://code.claude.com/docs/en/setup) and to open its sign-in. You can skip this and do it later in Settings.
-4. Let it download its speech tools. This happens once, and takes 300 to 650 MB depending on the language.
-
-The first lessons, flashcards, Anki decks, drawing and the Chinese dictionary work without any AI.
-
-New versions download by themselves and go in when you close the app. You can turn that off in Settings, under About.
+- **Your AI plan.** On first start the app offers to install [Codex](https://developers.openai.com/codex/cli) or [Claude Code](https://code.claude.com/docs/en/setup) and to open its sign-in. You can skip this and do it later in Settings. The first lessons, flashcards, Anki decks, drawing and the Chinese dictionary work without any AI.
+- **One bigger download.** The app fetches its speech tools once, 300 to 650 MB depending on the language. Have about 2 GB free, and a microphone for speaking.
+- **If Windows won't let you run it at all,** Smart App Control is probably on. It blocks apps without a certificate and gives no way around it for one app.
+- **To remove it,** use **Installed apps** in the Windows settings.
+- **Something wrong?** Choose **Report a problem** in Settings, under About, or open an [issue](../../issues).
 
 ## What it does
 
@@ -137,7 +145,7 @@ npm run package      # makes the Windows installer in release/
 
 For a pull request, run `npm run typecheck` and `npm test` first. GitHub then builds and tests the Windows app. Anything you add is shared under the licence below, so only add data and sounds whose licence allows that, and list them in [THIRD-PARTY.md](THIRD-PARTY.md).
 
-To release, raise `version` in `package.json`, merge, and push a tag with the same number, such as `v0.7.0`.
+To release, raise `version` in `package.json`, merge, and push a tag with the same number, such as `v1.0.0`.
 
 ## Credits
 
