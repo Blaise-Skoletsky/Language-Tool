@@ -7,7 +7,7 @@ import ortWasm from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url';
 import { mandarinPhonemes } from '../shared/mandarin.ts';
 import { PIPER, SUPERTONIC, speakPiper, speakSupertonic, VOICES, type PiperConfig, type Spoken, type Supertonic, type SupertonicStyle } from '../shared/voices.ts';
 import { anyLength } from '../shared/whisper.ts';
-import { fits, framed, listen, ready } from './fits.ts';
+import { fits, framed, LEAST, listen, ready } from './fits.ts';
 
 // Speech recognition and the computer voice run here, on this computer. The app
 // starts this twice, so that making a sound never holds up hearing the learner.
@@ -53,7 +53,8 @@ const recognizer = (size: string) =>
 const kokoro = (model: string) =>
   keep(model, async () => {
     const [net, tokenizer] = await Promise.all([
-      StyleTextToSpeech2Model.from_pretrained(model, { dtype: 'q8', device: 'wasm', progress_callback: progress }),
+      // The smallest version of the Chinese voice answers most short words with silence.
+      StyleTextToSpeech2Model.from_pretrained(model, { dtype: model.includes('-zh-') ? 'q4f16' : 'q8', device: 'wasm', progress_callback: progress }),
       AutoTokenizer.from_pretrained(model, { progress_callback: progress }),
     ]);
     return { net, tokenizer };
@@ -136,14 +137,18 @@ async function speak(text: string, reading: string, lang: string, take: number):
   const [{ net, tokenizer }, styles] = await Promise.all([kokoro(v.model), style(v.model, v.names[take % v.names.length])]);
   const { input_ids } = tokenizer(ph, { truncation: true });
   const n = Math.min(Math.max(input_ids.dims.at(-1)! - 2, 0), 509);
-  const { waveform } = await net({ input_ids, style: new Tensor('float32', styles.slice(n * 256, n * 256 + 256), [1, 256]), speed: new Tensor('float32', [1], [1]) });
-  return { data: waveform.data as Float32Array, rate: 24_000 };
+  for (let tries = 0; tries < 3; tries++) {
+    const { waveform } = await net({ input_ids, style: new Tensor('float32', styles.slice(n * 256, n * 256 + 256), [1, 256]), speed: new Tensor('float32', [1], [1]) });
+    // A model that lost its way gives something that is no sound at all.
+    if (!(waveform.data as Float32Array).some(Number.isNaN)) return { data: waveform.data as Float32Array, rate: 24_000 };
+  }
+  throw new Error('unspeakable');
 }
 
 /** Whether a recording could be one of the wanted words. */
 async function hearWord(audio: Float32Array, lang: string, size: string, want: string[], others: string[]): Promise<boolean> {
   const run: any = await recognizer(size);
-  return fits(run, (await listen(run, framed(audio))).part, lang, want, others);
+  return fits(run, (await listen(run, framed(audio), LEAST(lang))).part, lang, want, others);
 }
 
 /** Loads the recognition and does the part of a word's check that doesn't need the recording. */

@@ -6,12 +6,14 @@ import { Tensor } from '@huggingface/transformers';
 
 // How far ahead of the third best other word it has to be, as a log probability.
 // Not the best one, because "on" and "en" would win over a right "homme" whenever
-// they happen to be among the others. Measured on single words said by the
-// computer voice: 99% of right words pass in French and 94% in Chinese, where the
-// text alone gave 58% and 32%. One wrong word in seven passes too, which is the
-// lesser mistake.
+// they happen to be among the others. Measured on beginner words: in Chinese all 23
+// words of a real speaker pass and 19 of 24 of the computer voice, in French 10 of 12
+// cut from real sentences and 12 of 14 of the computer voice. One wrong word in four
+// passes too, which is the lesser mistake. A word that fails is still written down and compared.
 const RIVAL = 2;
-const LEAD = (lang: string) => (lang === 'zh' ? 2 : 0.25);
+const LEAD = (lang: string) => (lang === 'zh' ? 1 : 0.25);
+/** The shortest recording, in seconds, that a word is heard in. French is heard better with some quiet after it, Chinese without. */
+export const LEAST = (lang: string) => (lang === 'zh' ? 0 : 3);
 const PRIOR = 0.5;
 const ROWS = 900; // Times the length of the recording, in frames.
 const FRAMES = 50; // Of the encoder, in a second.

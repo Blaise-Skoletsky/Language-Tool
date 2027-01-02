@@ -174,7 +174,12 @@ async function make(text: string, lang: { id: number; code: string }, opts: { wo
   const name = opts.reading && lang.code === 'zh' && opts.word ? `${text} [${opts.reading}]` : text;
   const at = `/clip?lang=${lang.code}&text=${encodeURIComponent(name)}`;
   const kept = await raw('GET', at);
-  if (kept.status === 200) return { url: URL.createObjectURL(await kept.blob()), kind: kept.headers.get('X-Verified') === '1' ? 'computer' : 'unchecked' };
+  if (kept.status === 200) {
+    const wav = await kept.blob();
+    const good = kept.headers.get('X-Verified') === '1';
+    // Up to version 0.7 the Chinese voice often saved silence. Those are made again.
+    if (good || new Uint8Array(await wav.arrayBuffer(), 44).some((b) => b)) return { url: URL.createObjectURL(wav), kind: good ? 'computer' : 'unchecked' };
+  }
   try {
     let wav: Blob | null = null;
     let good = false;
