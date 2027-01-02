@@ -1,11 +1,11 @@
 import { get, post, raw } from './api.ts';
 import type { Expected, Verdict } from '../core/types.ts';
+import tap from './tap.js?url';
 import { takes, VOICES, type Spoken } from '../shared/voices.ts';
 
 // Everything the app hears and says. A person's recording is always used when
 // there is one. The computer voice fills the gaps and is always labelled.
 
-let worker: Worker | null = null;
 let next = 1;
 const waiting = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void }>();
 const listeners = new Set<(p: { loaded: number; total: number }) => void>();
@@ -19,57 +19,76 @@ export function setPace(value: number): void {
   if (playing && paced) playing.playbackRate = value;
 }
 
-// The worker does one job at a time. What the learner is waiting for goes ahead of sounds prepared for later.
+// A worker does one job at a time. What the learner is waiting for goes ahead of sounds prepared for later.
 interface Work {
   message: Record<string, unknown>;
-  transfer: Transferable[];
   /** The clip this belongs to, or null for something the learner just did. */
   clip: string | null;
   id: number;
 }
-const line: Work[] = [];
+/** One worker hears and the other speaks, because a long sentence takes seconds to make. */
+interface Desk {
+  worker: Worker | null;
+  line: Work[];
+  busy: boolean;
+  loaded: { loaded: number; total: number };
+}
+const desk = (): Desk => ({ worker: null, line: [], busy: false, loaded: { loaded: 0, total: 0 } });
+const ears = desk();
+const mouth = desk();
 const wanted = new Set<string>();
-let busy = false;
+/** True while the learner speaks. No sounds are started then, so the whole processor is free for the answer. */
+let live = false;
 
-function advance(): void {
-  if (busy || !line.length) return;
-  // Speaking comes before checking, so that a long text never waits for the checks of its earlier sentences.
-  const rank = (w: Work) => (w.clip === null ? 3 : wanted.has(w.clip) ? (w.message.type === 'speak' ? 2 : 1) : 0);
-  const work = line.reduce((best, w) => (rank(w) > rank(best) ? w : best));
-  line.splice(line.indexOf(work), 1);
-  busy = true;
-  worker ??= startWorker();
-  worker.postMessage({ ...work.message, id: work.id }, work.transfer);
+function advance(d: Desk): void {
+  if (d.busy || !d.line.length) return;
+  const rank = (w: Work) => (w.clip === null ? 2 : wanted.has(w.clip) ? 1 : 0);
+  const work = d.line.reduce((best, w) => (rank(w) > rank(best) ? w : best));
+  if (live && work.clip !== null) return;
+  d.line.splice(d.line.indexOf(work), 1);
+  d.busy = true;
+  d.worker ??= startWorker(d);
+  d.worker.postMessage({ ...work.message, id: work.id });
 }
 
-function startWorker(): Worker {
+function setLive(on: boolean): void {
+  live = on;
+  if (!on) [ears, mouth].forEach(advance);
+}
+
+function startWorker(d: Desk): Worker {
   const w = new Worker(new URL('./speech.worker.ts', import.meta.url), { type: 'module' });
   w.onmessage = ({ data }) => {
-    if (data.progress) return listeners.forEach((f) => f(data.progress));
+    if (data.progress) {
+      d.loaded = data.progress;
+      const sum = { loaded: ears.loaded.loaded + mouth.loaded.loaded, total: ears.loaded.total + mouth.loaded.total };
+      return listeners.forEach((f) => f(sum));
+    }
     const job = waiting.get(data.id);
     waiting.delete(data.id);
-    busy = false;
+    d.busy = false;
     if (data.error) job?.reject(new Error(data.error));
     else job?.resolve(data.result);
     // The next step of the same clip is added first, so it can keep its place.
-    setTimeout(advance);
+    setTimeout(() => advance(d));
   };
   w.onerror = () => {
     waiting.forEach((j) => j.reject(new Error('worker')));
     waiting.clear();
-    line.length = 0;
-    busy = false;
-    worker = null;
+    for (const one of [ears, mouth]) {
+      one.worker?.terminate();
+      Object.assign(one, desk());
+    }
   };
   return w;
 }
 
-function call<T>(message: Record<string, unknown>, clip: string | null = null, transfer: Transferable[] = []): Promise<T> {
+function call<T>(d: Desk, message: Record<string, unknown>, clip: string | null = null): Promise<T> {
   const id = next++;
   return new Promise((resolve, reject) => {
     waiting.set(id, { resolve, reject });
-    line.push({ message, transfer, clip, id });
-    advance();
+    d.line.push({ message, clip, id });
+    advance(d);
   });
 }
 
@@ -79,12 +98,16 @@ export function onDownload(f: (p: { loaded: number; total: number }) => void): (
 }
 
 /** Downloads the speech models ahead of time. They stay on this computer. */
-export const prepareSpeech = (lang: string) => call<null>({ type: 'prepare', lang, size: speech.size });
+export const prepareSpeech = (lang: string) => Promise.all([call(ears, { type: 'prepare', size: speech.size }), call(mouth, { type: 'voice', lang })]);
 
-export const hear = (audio: Float32Array, lang: string, clip: string | null = null) => call<string>({ type: 'hear', audio, lang, size: speech.size }, clip);
+const hear = (audio: Float32Array, lang: string, room: 'word' | 'text', clip: string | null = null) => call<string>(ears, { type: 'hear', audio, lang, room, size: speech.size }, clip);
 
-/** Hears one word. `fits` says whether it could be one of the wanted ones, which is surer than the text for a lone word. */
-export const hearWord = (audio: Float32Array, lang: string, { want, others }: Expected) => call<{ text: string; fits: boolean }>({ type: 'word', audio, lang, size: speech.size, want, others });
+/** Gets ready for an answer: loads the recognition if it was downloaded, and weighs the words it will be compared with. */
+export function getReady(lang: string, { want, others }: Expected = { want: [], others: [] }): void {
+  if (Object.keys(localStorage).some((k) => k.startsWith('speech-') && k.endsWith(`-${speech.size}`) && localStorage.getItem(k) === 'true')) {
+    call(ears, { type: 'ready', lang, size: speech.size, words: [...want, ...others] }).catch(() => {});
+  }
+}
 
 // ---- Playing ---------------------------------------------------------------
 
@@ -151,18 +174,23 @@ async function make(text: string, lang: { id: number; code: string }, opts: { wo
   const name = opts.reading && lang.code === 'zh' && opts.word ? `${text} [${opts.reading}]` : text;
   const at = `/clip?lang=${lang.code}&text=${encodeURIComponent(name)}`;
   const kept = await raw('GET', at);
-  if (kept.status === 200) return { url: URL.createObjectURL(await kept.blob()), kind: kept.headers.get('X-Verified') === '1' ? 'computer' : 'unchecked' };
+  if (kept.status === 200) {
+    const wav = await kept.blob();
+    const good = kept.headers.get('X-Verified') === '1';
+    // Up to version 0.7 the Chinese voice often saved silence. Those are made again.
+    if (good || new Uint8Array(await wav.arrayBuffer(), 44).some((b) => b)) return { url: URL.createObjectURL(wav), kind: good ? 'computer' : 'unchecked' };
+  }
   try {
     let wav: Blob | null = null;
     let good = false;
     // The app listens to its own voice. If it hears something else, it tries another voice and otherwise says so.
     for (let take = 0; take < takes(voice) && !good; take++) {
-      const { data, rate } = await call<Spoken>({ type: 'speak', text, reading: opts.word ? (opts.reading ?? '') : '', lang: lang.code, take }, key);
+      const { data, rate } = await call<Spoken>(mouth, { type: 'speak', text, reading: opts.word ? (opts.reading ?? '') : '', lang: lang.code, take }, key);
       const samples = trim(data, rate);
       const attempt = toWav(samples, rate);
       wav ??= attempt;
       if (!take) opts.early?.({ url: URL.createObjectURL(attempt), kind: 'checking' });
-      const heard = await hear(await resample(samples, rate, 16_000), lang.code, key);
+      const heard = await hear(await resample(samples, rate, 16_000), lang.code, 'text', key);
       const { verdict } = await post<{ verdict: Verdict }>('/compare', { heard, text, lang: lang.code, tones: true });
       good = verdict === 'correct';
       if (good) wav = attempt;
@@ -276,57 +304,117 @@ export interface Take {
   stop: () => void;
   done: Promise<Float32Array | null>;
 }
+/** Gets the recording so far at a short pause, and ends it there by answering true. `still` says whether nothing was said since. */
+type OnPause = (audio: Float32Array, still: () => boolean) => Promise<boolean>;
 
-/** Records until the speaker goes quiet, `stop` is called or `limit` seconds pass. Resolves to null if nobody spoke. */
-export async function record(onLevel: (level: number) => void, limit = 12): Promise<Take> {
+const RATE = 16_000;
+
+/**
+ * Records until the speaker goes quiet, `stop` is called or `limit` seconds pass. Resolves to null if nobody spoke.
+ * `onPause` is called once it has been quiet for `pause` milliseconds.
+ */
+export async function record(onLevel: (level: number) => void, limit = 12, pause = 600, onPause?: OnPause): Promise<Take> {
   stopSound();
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } });
-  const ctx = new AudioContext();
-  const meter = ctx.createAnalyser();
-  meter.fftSize = 1024;
-  ctx.createMediaStreamSource(stream).connect(meter);
-  const recorder = new MediaRecorder(stream);
-  const chunks: Blob[] = [];
-  recorder.ondataavailable = (e) => chunks.push(e.data);
-  const started = performance.now();
-  let spoke = false;
-  let quietSince = 0;
-  let floor = 0.01;
-  const samples = new Float32Array(meter.fftSize);
-  const timer = setInterval(() => {
-    meter.getFloatTimeDomainData(samples);
-    const level = Math.sqrt(samples.reduce((n, v) => n + v * v, 0) / samples.length);
-    onLevel(Math.min(1, level * 8));
-    const now = performance.now();
-    if (now - started < 250) floor = Math.max(0.006, Math.min(0.03, level * 1.5));
-    if (level > floor * 2) {
-      spoke = true;
-      quietSince = 0;
-    } else quietSince ||= now;
-    const silence = spoke ? 1100 : 6000;
-    if ((quietSince && now - quietSince > silence) || now - started > limit * 1000) stop();
-  }, 50);
-  const stop = () => {
-    if (recorder.state === 'recording') recorder.stop();
+  const ctx = new AudioContext({ sampleRate: RATE });
+  const end = () => {
+    stream.getTracks().forEach((t) => t.stop());
+    ctx.close();
   };
+  try {
+    await ctx.audioWorklet.addModule(tap);
+  } catch (e) {
+    end();
+    throw e;
+  }
+  const node = new AudioWorkletNode(ctx, 'tap', { channelCount: 1, channelCountMode: 'explicit' });
+  const chunks: Float32Array[] = [];
+  const all = () => {
+    const out = new Float32Array(chunks.reduce((n, c) => n + c.length, 0));
+    let at = 0;
+    for (const c of chunks) {
+      out.set(c, at);
+      at += c.length;
+    }
+    return out;
+  };
+  let stop = () => {};
   const done = new Promise<Float32Array | null>((resolve) => {
-    recorder.onstop = async () => {
-      clearInterval(timer);
+    let spoke = false;
+    let over = false;
+    let quiet = 0; // Milliseconds since the last sound.
+    let time = 0;
+    let asked = false;
+    let sounds = 0;
+    let floor = 0.01;
+    stop = () => {
+      if (over) return;
+      over = true;
       onLevel(0);
-      stream.getTracks().forEach((t) => t.stop());
-      try {
-        const buffer = await ctx.decodeAudioData(await new Blob(chunks).arrayBuffer());
-        const mono = buffer.getChannelData(0);
-        resolve(spoke ? await resample(mono, buffer.sampleRate, 16_000) : null);
-      } catch {
-        resolve(null);
-      } finally {
-        ctx.close();
+      end();
+      resolve(spoke ? all() : null);
+    };
+    node.port.onmessage = ({ data }: MessageEvent<Float32Array>) => {
+      if (over) return;
+      chunks.push(data);
+      const length = (data.length / RATE) * 1000;
+      const level = Math.sqrt(data.reduce((n, v) => n + v * v, 0) / data.length);
+      onLevel(Math.min(1, level * 8));
+      if (time < 250) floor = Math.max(0.006, Math.min(0.03, level * 1.5));
+      time += length;
+      if (level > floor * 2) {
+        spoke = true;
+        sounds++;
+        asked = false;
+        quiet = 0;
+      } else quiet += length;
+      if (quiet > (spoke ? 1100 : 6000) || time > limit * 1000) return stop();
+      if (spoke && !asked && quiet >= pause) {
+        asked = true;
+        const then = sounds;
+        const still = () => sounds === then;
+        // If the speaker went on in the meantime, the answer was about an unfinished recording.
+        onPause?.(all(), still).then((enough) => enough && still() && stop(), () => {});
       }
     };
   });
-  recorder.start();
+  ctx.createMediaStreamSource(stream).connect(node);
   return { stop, done };
+}
+
+export interface Heard {
+  text: string;
+  /** Whether it could be one of the wanted words, which is surer than the text for a lone word. */
+  fits: boolean;
+}
+
+/**
+ * Records an answer and recognizes it. That starts at the first short pause, so it is mostly done when the
+ * recording ends. A word that fits ends it at once. Anything else gets the usual time, in case more follows.
+ */
+export async function listenTo(onLevel: (level: number) => void, lang: string, expected: Promise<Expected> | null): Promise<{ stop: () => void; done: Promise<{ audio: Float32Array; heard: Promise<Heard> } | null> }> {
+  async function recognize(audio: Float32Array, still: () => boolean): Promise<Heard> {
+    const { want, others } = (await expected) ?? { want: [], others: [] };
+    if (want.length && others.length >= 6 && (await call<boolean>(ears, { type: 'word', audio, lang, size: speech.size, want, others }))) return { text: want[0], fits: true };
+    // What it sounds like is only worth the time when it does not fit, and not when the speaker has gone on.
+    return { text: still() ? await hear(audio, lang, want.length ? 'word' : 'text') : '', fits: false };
+  }
+  const early: { heard: Promise<Heard>; still: () => boolean }[] = [];
+  setLive(true);
+  try {
+    const take = await record(onLevel, 12, expected ? 300 : 600, (audio, still) => {
+      const heard = recognize(audio, still);
+      early.push({ heard, still });
+      return heard.then((h) => h.fits);
+    });
+    const done = take.done.then((audio) => audio && { audio, heard: early.find((e) => e.still())?.heard ?? recognize(audio, () => true) });
+    const free = () => setLive(false);
+    done.then((answer) => answer?.heard).then(free, free);
+    return { stop: take.stop, done };
+  } catch (e) {
+    setLive(false);
+    throw e;
+  }
 }
 
 // ---- Effects ---------------------------------------------------------------

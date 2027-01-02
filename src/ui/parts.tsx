@@ -6,7 +6,7 @@ import { get, post } from './api.ts';
 import { STAGES, useApp, tag, glyphs } from './context.ts';
 import { LanguageSwitch, Meaning, T } from './label.tsx';
 import { Icon } from './icons.tsx';
-import { clip, hear, hearWord, pace, record, say, setPace, type Take, type VoiceKind } from './speech.ts';
+import { clip, getReady, listenTo, pace, say, setPace, type Take, type VoiceKind } from './speech.ts';
 
 // ---- Ring ------------------------------------------------------------------
 
@@ -104,7 +104,8 @@ export function MicButton({ onHeard, lang, small, disabled, control, expect }: {
 }) {
   const { toast } = useApp();
   const [mode, setMode] = useState<'idle' | 'live' | 'thinking'>('idle');
-  const take = useRef<Take | null>(null);
+  const take = useRef<Pick<Take, 'stop'> | null>(null);
+  const expected = useRef<Promise<Expected> | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const alive = useRef(true);
   useEffect(() => {
@@ -115,29 +116,38 @@ export function MicButton({ onHeard, lang, small, disabled, control, expect }: {
     };
   }, []);
 
+  /** Gets the words to compare with before they are needed, because weighing them takes a moment. */
+  function prepare() {
+    expected.current = expect ? get<Expected>(expect) : null;
+    (expected.current ?? Promise.resolve(undefined)).then((e) => alive.current && getReady(lang, e), () => (expected.current = null));
+  }
+  useEffect(prepare, [expect, lang]);
+
   async function press() {
     if (mode === 'live') return take.current?.stop();
     if (mode === 'thinking') return;
     setMode('live');
-    let t: Take;
+    if (expect && !expected.current) prepare();
+    let t: Awaited<ReturnType<typeof listenTo>>;
     try {
-      t = await record((level) => button.current?.style.setProperty('--level', String(level)));
+      t = await listenTo((level) => button.current?.style.setProperty('--level', String(level)), lang, expected.current);
     } catch {
       setMode('idle');
       return toast('No microphone is available. Plug one in, and in Windows Settings under Privacy, Microphone, allow desktop apps to use it.', true);
     }
     take.current = t;
     if (!alive.current) return t.stop();
-    const audio = await t.done;
+    const answer = await t.done;
     if (!alive.current) return;
-    if (!audio) {
+    if (!answer) {
       setMode('idle');
       return toast('Nothing was heard. Press the microphone and speak.', true);
     }
     setMode('thinking');
     try {
-      const { text, fits } = expect ? await hearWord(audio, lang, await get<Expected>(expect)) : { text: await hear(audio, lang), fits: false };
+      const { text, fits } = await answer.heard;
       if (!alive.current) return;
+      if (!fits) prepare(); // Another try is compared with other words.
       if (text || fits) onHeard(text, fits);
       else toast('No words were heard. Try again, a little closer to the microphone.', true);
     } catch {
