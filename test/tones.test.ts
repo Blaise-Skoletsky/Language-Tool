@@ -51,6 +51,13 @@ test('each tone is told from the others in a single syllable, for any voice', ()
   }
 });
 
+test('a short level tone is not taken for a falling one', () => {
+  for (const heights of [[9, 9], [9, 8.2]]) {
+    const [r] = readTones(voice([{ heights, seconds: 0.16 }], 180), [{ syllable: 'ta', tone: 1, takes: [1] }])!;
+    assert.equal(r.state, 'right');
+  }
+});
+
 test('a wrong tone is found in the right syllable of a word', () => {
   const audio = voice([SHAPES[1], SHAPES[4]], 180);
   const want = (a: Tone, b: Tone) => readTones(audio, [{ syllable: 'gāo', tone: a, takes: [a] }, { syllable: 'dà', tone: b, takes: [b] }])!.map((r) => r.state);

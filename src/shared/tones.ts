@@ -161,6 +161,15 @@ function looks(tone: Tone, s: number[]): boolean {
   return tone !== 4 || Math.max(...s.slice(0, 4)) - s.at(-1)! > 1;
 }
 
+/** Whether a single syllable moves enough to be called wrong for it. A short level tone is not a falling one. */
+function moves(like: Tone, s: number[], target: Tone): boolean {
+  const end = mean(s.slice(-2));
+  // Many people end a third tone low, which falls too, only less far.
+  if (like === 4) return Math.max(...s.slice(0, 4)) - end > (target === 3 ? 6 : 3);
+  if (like === 2) return end - Math.min(...s) > 2;
+  return like !== 3 || Math.max(s[0], s[1], end) - Math.min(...s) > 2;
+}
+
 export interface ToneResult {
   target: Target;
   /** `unclear` when the melody fits no tone well enough to say anything, or could not be read. */
@@ -197,8 +206,12 @@ export function readTones(audio: Float32Array, want: Target[]): ToneResult[] | n
     const best = Math.max(...odds);
     const behind = Math.exp(best - Math.max(...target.takes.map((t) => odds[t - 1])));
     if (behind <= CLEAR) return { ...result, state: all.length > 1 || looks(target.tone, all[0].shape!) ? 'right' : 'unclear' };
-    if (behind > (all.length === 1 ? SURE.alone : SURE.together)) return { ...result, state: 'off', like: (odds.indexOf(best) + 1) as Tone };
-    return result;
+    // A level voice that stays level is right, however short it was.
+    if (all.length === 1 && target.tone === 1 && Math.max(...all[0].shape!) - Math.min(...all[0].shape!) < 2) return { ...result, state: 'right' };
+    if (behind <= (all.length === 1 ? SURE.alone : SURE.together)) return result;
+    const like = (odds.indexOf(best) + 1) as Tone;
+    if (all.length === 1 && !moves(like, all[0].shape!, target.tone)) return result;
+    return { ...result, state: 'off', like };
   });
 }
 
