@@ -18,6 +18,8 @@ export interface ListenItem {
   answer: number;
   /** Ask for the whole sentence back in place of its meaning. */
   dictation: boolean;
+  /** Say it right after the speaker, with the text in view. */
+  shadow: boolean;
 }
 
 /** How many sentences are waiting that the learner has not heard in this mode yet. */
@@ -63,7 +65,7 @@ export function listenSet(db: Db, langId: number, count = 8): ListenItem[] {
   return chosen.map(({ fit, heard, ...s }, i) => {
     // The more of its words are known, the closer the answers.
     const choices = sentenceOptions(s.translation, pool.map((p) => p.translation), fit >= 0.95 ? 2 : fit >= 0.6 ? 1 : 0);
-    return { ...s, choices, answer: choices.indexOf(s.translation), dictation: i % 3 === 2 };
+    return { ...s, choices, answer: choices.indexOf(s.translation), dictation: i % 3 === 2, shadow: i % 4 === 3 };
   });
 }
 

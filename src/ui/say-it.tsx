@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Word } from '../core/types.ts';
+import { readTones, targets } from '../shared/tones.ts';
 import { post } from './api.ts';
 import { sideName, tag, useApp, useStored } from './context.ts';
 import { T } from './label.tsx';
 import { MicButton, type Answer } from './parts.tsx';
 import { chime } from './speech.ts';
+import { Tones, type Spoken } from './tones.tsx';
 
 export type Part = 'word' | 'meaning';
-type Reply = Answer & { passed: boolean; typed?: boolean };
+type Reply = Answer & { passed: boolean; typed?: boolean; tones?: Spoken };
 export type Said = Partial<Record<Part, Reply>>;
 
 /** Asks for each spoken part of a card and says whether it was right. */
@@ -23,6 +25,7 @@ export function SayIt({ word, parts, said, onSaid, control }: {
   const [typing, setTyping] = useStored('type-answers', false);
   const [typed, setTyped] = useState('');
   const mics = { word: useRef<(() => void) | null>(null), meaning: useRef<(() => void) | null>(null) };
+  const take = useRef<Float32Array | null>(null);
   const current = parts.find((p) => !said[p]?.passed) ?? null;
   if (control) control.current = () => current && mics[current].current?.();
 
@@ -30,7 +33,14 @@ export function SayIt({ word, parts, said, onSaid, control }: {
     const a = await run(() => post<Answer>(`/words/${word.id}/check`, { side: part, heard: text, typed: keys, fits }));
     if (!a) return;
     chime(a.verdict === 'correct' ? 'right' : 'wrong');
-    onSaid(part, { ...a, typed: keys, passed: a.verdict === 'correct' });
+    // Trying the tones again never takes back what was right.
+    onSaid(part, { ...a, typed: keys, passed: a.verdict === 'correct' || !!said[part]?.passed, tones: keys || part !== 'word' ? said[part]?.tones : tonesOf(a) });
+  }
+  /** Looks at the tones once the word itself was recognised, so the answer never waits for it. */
+  function tonesOf(a: Answer): Spoken | undefined {
+    const want = lang.code === 'zh' && word.kind === 'word' && a.verdict !== 'wrong' && take.current ? targets(word.term, word.reading) : null;
+    const results = want && readTones(take.current!, want);
+    return results ? { results, audio: take.current! } : undefined;
   }
   /** The answer was right after all, so it was no mix-up. */
   const overrule = (part: Part) => said[part]?.other && post(`/words/${word.id}/mixup`, { undo: said[part]!.other }).catch(() => {});
@@ -49,7 +59,7 @@ export function SayIt({ word, parts, said, onSaid, control }: {
         const code = part === 'word' ? lang.code : lang.nativeCode;
         return (
           <div key={part} className={`ask ${a ? (a.passed ? 'correct' : 'wrong') : part === current ? 'now' : ''}`}>
-            <MicButton small={parts.length > 1} lang={code} expect={word.kind === 'word' ? `/words/${word.id}/expect?side=${part}` : undefined} onHeard={(t, fits) => heard(part, t, false, fits)} control={mics[part]} disabled={judging === part} />
+            <MicButton small={parts.length > 1} lang={code} expect={word.kind === 'word' ? `/words/${word.id}/expect?side=${part}` : undefined} onHeard={(t, fits) => heard(part, t, false, fits)} onAudio={part === 'word' ? (audio) => (take.current = audio) : undefined} control={mics[part]} disabled={judging === part} />
             <div aria-live="polite">
               <div style={{ fontWeight: 600 }}>
                 {!a && (part === 'word' ? `Say it in ${lang.name.replace(/ \(.*/, '')}` : `Say what it means in ${sideName(lang, 'meaning')}`)}
@@ -68,6 +78,7 @@ export function SayIt({ word, parts, said, onSaid, control }: {
         );
       })}
     </div>
+    {said.word?.tones && <Tones word={word} said={said.word.tones} />}
     {typing && current && (
       <form className="type" onSubmit={(e) => (e.preventDefault(), typed.trim() && heard(current, typed, true), setTyped(''))}>
         <input type="text" autoFocus key={current} value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Your answer" lang={current === 'word' ? tag(lang) : lang.nativeCode}

@@ -1,5 +1,7 @@
 import { get, post, raw } from './api.ts';
 import type { Expected, Verdict } from '../core/types.ts';
+import { melody } from '../shared/pitch.ts';
+import { readTones, targets, type Target } from '../shared/tones.ts';
 import { takes, VOICES, type Spoken } from '../shared/voices.ts';
 
 // Everything the app hears and says. A person's recording is always used when
@@ -90,8 +92,11 @@ export const hearWord = (audio: Float32Array, lang: string, { want, others }: Ex
 
 let playing: HTMLAudioElement | null = null;
 let paced = false;
+/** Whether the last sound was stopped before its end. */
+let cut = false;
 
 export function stopSound(): void {
+  cut = !!playing;
   playing?.pause();
   playing = null;
   speechSynthesis?.cancel();
@@ -103,8 +108,12 @@ export function play(url: string, rate = 1, sentence = false): Promise<void> {
   const a = new Audio(url);
   a.playbackRate = paced ? pace.value : rate;
   playing = a;
+  cut = false;
   return new Promise((resolve) => {
-    a.onended = a.onerror = a.onpause = () => resolve();
+    a.onended = a.onerror = a.onpause = () => {
+      if (playing === a) playing = null;
+      resolve();
+    };
     a.play().catch(() => resolve());
   });
 }
@@ -149,9 +158,15 @@ async function make(text: string, lang: { id: number; code: string }, opts: { wo
   const voice = VOICES[lang.code];
   if (!voice) return { url: '', kind: (await systemVoice(lang.code)) ? 'system' : 'none' };
   const name = opts.reading && lang.code === 'zh' && opts.word ? `${text} [${opts.reading}]` : text;
+  // A short word can come out of the computer voice in a wrong tone, which speech recognition does not always notice.
+  const tones = lang.code === 'zh' && opts.word ? targets(text, opts.reading ?? '') : null;
   const at = `/clip?lang=${lang.code}&text=${encodeURIComponent(name)}`;
   const kept = await raw('GET', at);
-  if (kept.status === 200) return { url: URL.createObjectURL(await kept.blob()), kind: kept.headers.get('X-Verified') === '1' ? 'computer' : 'unchecked' };
+  if (kept.status === 200) {
+    const sound = await kept.blob();
+    const good = kept.headers.get('X-Verified') === '1' && (!tones || tonesFit(await samplesOf(sound), tones));
+    return { url: URL.createObjectURL(sound), kind: good ? 'computer' : 'unchecked' };
+  }
   try {
     let wav: Blob | null = null;
     let good = false;
@@ -162,9 +177,10 @@ async function make(text: string, lang: { id: number; code: string }, opts: { wo
       const attempt = toWav(samples, rate);
       wav ??= attempt;
       if (!take) opts.early?.({ url: URL.createObjectURL(attempt), kind: 'checking' });
-      const heard = await hear(await resample(samples, rate, 16_000), lang.code, key);
+      const sound = await resample(samples, rate, 16_000);
+      const heard = await hear(sound, lang.code, key);
       const { verdict } = await post<{ verdict: Verdict }>('/compare', { heard, text, lang: lang.code, tones: true });
-      good = verdict === 'correct';
+      good = verdict === 'correct' && (!tones || tonesFit(sound, tones));
       if (good) wav = attempt;
     }
     await raw('PUT', `${at}&verified=${good ? 1 : 0}`, wav!);
@@ -189,6 +205,32 @@ async function systemVoice(code: string): Promise<SpeechSynthesisVoice | undefin
   await listed;
   const fits = (tag: string) => (SYSTEM[code] ?? [code]).some((c) => tag === c || tag.startsWith(`${c}-`));
   return speechSynthesis.getVoices().find((v) => fits(v.lang.toLowerCase().replace('_', '-')));
+}
+
+const tonesFit = (sound: Float32Array, tones: Target[]) => !readTones(sound, tones)?.some((t) => t.state === 'off');
+
+/** A sound file as 16,000 samples a second, the way a recording comes. */
+export async function samplesOf(sound: Blob): Promise<Float32Array> {
+  const ctx = new OfflineAudioContext(1, 1, 16_000);
+  return (await ctx.decodeAudioData(await sound.arrayBuffer())).getChannelData(0);
+}
+
+/** The learner's own recording, without the quiet around it and about as loud as the other voices. */
+export function ownClip(audio: Float32Array): string {
+  const { loud } = melody(audio);
+  const near = (l: number) => l > -30;
+  const from = Math.max(0, loud.findIndex(near) * 160 - 2400);
+  const own = audio.slice(from, loud.findLastIndex(near) * 160 + 4800);
+  const most = own.reduce((n, v) => Math.max(n, Math.abs(v)), 0.02);
+  return URL.createObjectURL(toWav(own.map((v) => (v * 0.8) / most), 16_000));
+}
+
+/** Plays a voice and then the learner, unless another sound comes in between. */
+export async function playBoth(first: () => Promise<unknown>, own: string): Promise<void> {
+  const said = first();
+  const mine = turn;
+  await said;
+  if (mine === turn && !cut) await play(own);
 }
 
 let turn = 0;

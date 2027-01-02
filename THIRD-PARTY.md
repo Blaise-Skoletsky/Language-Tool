@@ -65,7 +65,7 @@ Some recordings on Tatoeba are for non-commercial use only. Keep that in mind if
 
 ## Used to make the data, not in the app
 
-[paraphrase-multilingual-MiniLM-L12-v2](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2) (Apache-2.0) sorted words into topics for `data/topics.json`. [pypinyin](https://github.com/mozillazg/python-pinyin) (MIT) helped choose readings.
+[paraphrase-multilingual-MiniLM-L12-v2](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2) (Apache-2.0) sorted words into topics for `data/topics.json`. Recordings from [AISHELL-3](https://huggingface.co/datasets/AISHELL/AISHELL-3) (Apache-2.0) and [pinyin-mp3](https://www.npmjs.com/package/@hanzikite/pinyin-mp3) (Unlicense) were used to fit and measure the tone check in `src/shared/tones.ts`. [pypinyin](https://github.com/mozillazg/python-pinyin) (MIT) helped choose readings.
 
 ## How to cite Lexique
 

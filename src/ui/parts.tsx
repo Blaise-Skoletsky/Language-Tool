@@ -92,10 +92,12 @@ export function Pace() {
 
 // ---- Microphone ------------------------------------------------------------
 
-export function MicButton({ onHeard, lang, small, disabled, control, expect }: {
+export function MicButton({ onHeard, lang, small, disabled, control, expect, onAudio }: {
   onHeard: (text: string, fits: boolean) => void;
   /** Where the words come from that a single word is compared with. */
   expect?: string;
+  /** Receives the recording itself, at 16,000 samples a second, before anyone has listened to it. */
+  onAudio?: (audio: Float32Array) => void;
   lang: string;
   small?: boolean;
   disabled?: boolean;
@@ -135,6 +137,7 @@ export function MicButton({ onHeard, lang, small, disabled, control, expect }: {
       return toast('Nothing was heard. Press the microphone and speak.', true);
     }
     setMode('thinking');
+    onAudio?.(audio);
     try {
       const { text, fits } = expect ? await hearWord(audio, lang, await get<Expected>(expect)) : { text: await hear(audio, lang), fits: false };
       if (!alive.current) return;
