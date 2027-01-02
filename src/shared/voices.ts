@@ -71,7 +71,7 @@ export const VOICES: Record<string, Voice | undefined> = {
 export const takes = (v: Voice): number => (v.engine === 'piper' ? 2 : v.names.length);
 
 /** Download size in MB, without speech recognition. */
-export const voiceSize = (code: string): number => ({ kokoro: 95, piper: 65, supertonic: 400, none: 0 })[VOICES[code]?.engine ?? 'none'];
+export const voiceSize = (code: string): number => code === 'zh' ? 170 : ({ kokoro: 95, piper: 65, supertonic: 400, none: 0 })[VOICES[code]?.engine ?? 'none'];
 
 export interface Ort {
   Tensor: typeof Tensor;
